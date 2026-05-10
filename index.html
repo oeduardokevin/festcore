@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>FestCore</title>
+    <meta name="description" content="Abraçando sonhos, transformando momentos
+Site Oficial do Espaço de Festas Lamoniê">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#2d5a3f" />
+    <meta name="facebook-domain-verification" content="gcco6zflthdsfd95ijwfwl3zka61ih" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="FestCore" />
+    <link rel="apple-touch-icon" href="/images/logo-lamonie.png" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%235B50F0'/><text y='22' x='6' font-size='18' fill='white'>🎪</text></svg>" />
+
+    <meta property="og:type" content="website" />
+    
+  
+  
+  
+  <meta property="og:image" content="https://storage.googleapis.com/gpt-engineer-file-uploads/7go7qNDY75PVYFRLDIi6NAKwaO33/social-images/social-1770689656296-Logo_Transparente_-_Lamoniê_-_1.png">
+  <meta name="twitter:image" content="https://storage.googleapis.com/gpt-engineer-file-uploads/7go7qNDY75PVYFRLDIi6NAKwaO33/social-images/social-1770689656296-Logo_Transparente_-_Lamoniê_-_1.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:title" content="Espaço Lamoniê">
+  <meta name="twitter:title" content="Espaço Lamoniê">
+  <meta property="og:description" content="Abraçando sonhos, transformando momentos
+Site Oficial do Espaço de Festas Lamoniê">
+  <meta name="twitter:description" content="Abraçando sonhos, transformando momentos
+Site Oficial do Espaço de Festas Lamoniê">
+
+</head>
+
+  <body>
+    <noscript><img height="1" width="1" style="display:none"
+      src="https://www.facebook.com/tr?id=870987769300767&ev=PageView&noscript=1"
+    ></noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // Clear all service workers to fix caching issues
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(registrations) {
+          let hasUnregistered = false;
+          for(let registration of registrations) {
+            registration.unregister();
+            hasUnregistered = true;
+          }
+          if (hasUnregistered) {
+            window.location.reload(true);
+          }
+        });
+      }
+    </script>
+  </body>
+</html>
