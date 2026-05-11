@@ -18,9 +18,8 @@ export function usePlanFeatures() {
 
     // Trial ativo: acesso a core features, MAS NÃO a integrações externas
     if (isTrialing && trialDaysLeft > 0) {
-      if (INTEGRATION_FEATURES.includes(featureId)) return false;
-      return true;
-    }
+  return FREE_FEATURES.includes(featureId);
+}
 
     // Sem plano após trial: só free
     if (!plan) return FREE_FEATURES.includes(featureId);

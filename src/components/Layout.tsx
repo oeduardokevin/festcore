@@ -193,21 +193,35 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {/* Main items */}
           <div className="space-y-0.5">
             {mainNav.map((item) => {
-              const featureId = ROUTE_FEATURES[item.to] ?? '';
-              const locked = !!featureId && !canAccess(featureId);
-              return (
-                <SidebarNavLink
-                  key={item.to}
-                  item={item}
-                  active={location.pathname === item.to}
-                  locked={locked}
-                  onClick={() => {
-                    if (locked) { toast.error(`Disponível no plano superior`); return; }
-                    setMobileOpen(false);
-                  }}
-                />
-              );
-            })}
+  const featureId =
+    ROUTE_FEATURES[item.to] ?? '';
+
+  const locked =
+    !!featureId &&
+    !canAccess(featureId);
+
+  return (
+    <SidebarNavLink
+      key={item.to}
+      item={item}
+      active={location.pathname === item.to}
+      locked={locked}
+      onClick={() => {
+
+        if (locked) {
+
+          toast.error(
+            'Disponível no plano superior'
+          );
+
+          return;
+        }
+
+        setMobileOpen(false);
+      }}
+    />
+  );
+})}
           </div>
 
           {/* Financeiro */}
@@ -220,21 +234,35 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </p>
             <div className="space-y-0.5">
               {financialNav.map((item) => {
-                const featureId = ROUTE_FEATURES[item.to] ?? '';
-                const locked = !!featureId && !canAccess(featureId);
-                return (
-                  <SidebarNavLink
-                    key={item.to}
-                    item={item}
-                    active={location.pathname === item.to}
-                    locked={locked}
-                    onClick={() => {
-                      if (locked) { toast.error(`Disponível no plano superior`); return; }
-                      setMobileOpen(false);
-                    }}
-                  />
-                );
-              })}
+  const featureId =
+    ROUTE_FEATURES[item.to] ?? '';
+
+  const locked =
+    !!featureId &&
+    !canAccess(featureId);
+
+  return (
+    <SidebarNavLink
+      key={item.to}
+      item={item}
+      active={location.pathname === item.to}
+      locked={locked}
+      onClick={() => {
+
+        if (locked) {
+
+          toast.error(
+            'Disponível no plano superior'
+          );
+
+          return;
+        }
+
+        setMobileOpen(false);
+      }}
+    />
+  );
+})}
             </div>
           </div>
 
@@ -248,21 +276,35 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </p>
             <div className="space-y-0.5">
               {growthNav.map((item) => {
-                const featureId = ROUTE_FEATURES[item.to] ?? '';
-                const locked = !!featureId && !canAccess(featureId);
-                return (
-                  <SidebarNavLink
-                    key={item.to}
-                    item={item}
-                    active={location.pathname === item.to}
-                    locked={locked}
-                    onClick={() => {
-                      if (locked) { toast.error(`Disponível no plano superior`); return; }
-                      setMobileOpen(false);
-                    }}
-                  />
-                );
-              })}
+  const featureId =
+    ROUTE_FEATURES[item.to] ?? '';
+
+  const locked =
+    !!featureId &&
+    !canAccess(featureId);
+
+  return (
+    <SidebarNavLink
+      key={item.to}
+      item={item}
+      active={location.pathname === item.to}
+      locked={locked}
+      onClick={() => {
+
+        if (locked) {
+
+          toast.error(
+            'Disponível no plano superior'
+          );
+
+          return;
+        }
+
+        setMobileOpen(false);
+      }}
+    />
+  );
+})}
             </div>
           </div>
         </nav>

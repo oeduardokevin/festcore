@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { CheckCircle2, Zap, ArrowRight, Star } from 'lucide-react';
+import {
+  CheckCircle2,
+  Zap,
+  ArrowRight,
+  Star
+} from 'lucide-react';
+
 import { FestCoreLogo } from '@/components/ui/fc-components';
 
 export default function Plans() {
@@ -8,23 +14,79 @@ export default function Plans() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    (supabase as any)
-      .from('plans')
-      .select('*')
-      .eq('is_active', true)
-      .order('sort_order')
-      .then(({ data }: { data: any[] | null }) => {
-        if (data) setPlans(data);
-        setLoading(false);
+
+  loadPlans();
+
+}, []);
+
+const loadPlans = async () => {
+
+  try {
+
+    setLoading(true);
+
+    const { data, error } = await supabase
+      .from("plans")
+      .select("*")
+      .eq("is_active", true)
+      .order("price_monthly", {
+        ascending: true,
       });
-  }, []);
+
+    console.log("PLANS DATA:", data);
+    console.log("PLANS ERROR:", error);
+
+    if (error) {
+      throw error;
+    }
+
+    setPlans(data || []);
+
+  } catch (err) {
+
+    console.error("Erro carregando planos:", err);
+
+  } finally {
+
+    setLoading(false);
+
+  }
+
+};
 
   return (
     <div className="min-h-screen" style={{ background: '#F7F8FA' }}>
       {/* Header */}
       <div className="bg-white border-b" style={{ borderColor: '#EAECF0' }}>
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
-          <FestCoreLogo />
+          <div className="flex items-center gap-3">
+  <div
+    className="
+      w-10
+      h-10
+      rounded-2xl
+      flex
+      items-center
+      justify-center
+      text-white
+      font-bold
+    "
+    style={{
+      background: '#5B50F0',
+    }}
+  >
+    ★
+  </div>
+
+  <span
+    className="text-xl font-extrabold"
+    style={{
+      color: '#0F1117',
+    }}
+  >
+    FestCore
+  </span>
+</div>
           <a
             href="/auth"
             className="text-sm font-semibold transition-colors"
@@ -54,151 +116,437 @@ export default function Plans() {
           Cancele quando quiser.
         </p>
       </div>
+      
+{/* Cards de planos */}
+{loading ? (
 
-      {/* Cards de planos */}
-      {loading ? (
-        <div className="flex justify-center pb-20">
+  <div className="flex justify-center pb-20">
+    <div
+      className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
+      style={{
+        borderColor: '#5B50F0',
+        borderTopColor: 'transparent',
+      }}
+    />
+  </div>
+
+) : (
+
+  <div className="max-w-6xl mx-auto px-6 pb-20">
+
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+
+      {plans.map((plan) => {
+
+        const isPopular =
+          plan.name === 'pro';
+
+        const isFree =
+          Number(plan.price_monthly) === 0;
+
+        const isEnterprise =
+          plan.name === 'enterprise';
+
+        const features =
+          (plan.features as string[]) ?? [];
+
+        const integrations = features.filter(
+          (f: string) =>
+            String(f).toLowerCase().includes('google') ||
+            String(f).toLowerCase().includes('mercado') ||
+            String(f).toLowerCase().includes('whatsapp')
+        );
+
+        return (
+
           <div
-            className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: '#5B50F0', borderTopColor: 'transparent' }}
-          />
-        </div>
-      ) : (
-        <div className="max-w-5xl mx-auto px-6 pb-20">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {plans.map(plan => {
-              const isPopular = plan.name === 'pro';
-              const isFree    = plan.price_monthly === 0;
-              const features  = plan.features as string[] ?? [];
+            key={plan.id}
+            className="
+              relative
+              overflow-hidden
+              rounded-3xl
+              border
+              bg-white
+              transition-all
+              duration-300
+              hover:-translate-y-1
+            "
+            style={{
+              borderColor: isPopular
+                ? plan.color
+                : '#EAECF0',
 
-              return (
+              borderWidth:
+                isPopular ? 2 : 1,
+
+              boxShadow: isPopular
+                ? `0 10px 35px ${plan.color}25`
+                : '0 4px 12px rgba(0,0,0,0.05)',
+            }}
+          >
+
+            {/* Badge */}
+            {isPopular && (
+
+              <div
+                className="
+                  absolute
+                  top-4
+                  right-4
+                  rounded-full
+                  px-3
+                  py-1
+                  text-xs
+                  font-bold
+                  text-white
+                "
+                style={{
+                  background: `
+                    linear-gradient(
+                      135deg,
+                      ${plan.color},
+                      #9333EA
+                    )
+                  `,
+                }}
+              >
+                🔥 Mais popular
+              </div>
+
+            )}
+
+            <div className="flex flex-col h-full p-6">
+
+              {/* Header */}
+              <div className="mb-6">
+
                 <div
-                  key={plan.id}
-                  className="relative bg-white rounded-3xl border flex flex-col overflow-hidden transition-transform hover:-translate-y-1"
+                  className="
+                    w-12
+                    h-12
+                    rounded-2xl
+                    flex
+                    items-center
+                    justify-center
+                    mb-4
+                  "
                   style={{
-                    borderColor:  isPopular ? plan.color : '#EAECF0',
-                    borderWidth:  isPopular ? 2 : 1,
-                    boxShadow:    isPopular
-                      ? `0 8px 32px ${plan.color}25`
-                      : '0 2px 8px rgba(0,0,0,0.05)',
+                    background: `${plan.color}18`,
                   }}
                 >
-                  {/* Badge popular */}
-                  {isPopular && (
-                    <div
-                      className="absolute top-0 left-0 right-0 py-1.5 text-center text-xs font-bold text-white"
-                      style={{ background: plan.color }}
-                    >
-                      ⭐ Mais popular
-                    </div>
+
+                  {isEnterprise ? (
+
+                    <Zap
+                      size={22}
+                      color={plan.color}
+                    />
+
+                  ) : (
+
+                    <Star
+                      size={22}
+                      color={plan.color}
+                    />
+
                   )}
 
-                  <div className={`p-6 flex flex-col flex-1 ${isPopular ? 'pt-10' : ''}`}>
-                    {/* Header do plano */}
-                    <div className="mb-5">
-                      <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center mb-3"
-                        style={{ background: `${plan.color ?? '#5B50F0'}18` }}
-                      >
-                        <Star size={20} color={plan.color ?? '#5B50F0'} />
-                      </div>
-                      <h3
-                        className="text-lg font-extrabold mb-0.5"
-                        style={{ color: '#0F1117' }}
-                      >
-                        {plan.display_name}
-                      </h3>
-                      <p className="text-xs" style={{ color: '#98A2B3' }}>
-                        {plan.description}
-                      </p>
-                    </div>
+                </div>
 
-                    {/* Preço */}
-                    <div className="mb-5">
-                      {isFree ? (
-                        <p
-                          className="text-3xl font-extrabold"
-                          style={{ color: '#0F1117', letterSpacing: '-0.5px' }}
-                        >
-                          Grátis
-                        </p>
-                      ) : (
-                        <div className="flex items-end gap-1">
-                          <span
-                            className="text-xs font-semibold mt-1"
-                            style={{ color: '#98A2B3' }}
-                          >
-                            R$
-                          </span>
-                          <span
-                            className="text-3xl font-extrabold"
-                            style={{ color: '#0F1117', letterSpacing: '-0.5px' }}
-                          >
-                            {plan.price_monthly.toLocaleString('pt-BR')}
-                          </span>
-                          <span
-                            className="text-xs font-medium mb-1"
-                            style={{ color: '#98A2B3' }}
-                          >
-                            /mês
-                          </span>
-                        </div>
-                      )}
-                      <p className="text-xs mt-1" style={{ color: '#98A2B3' }}>
-                        {plan.max_users_count === 999
-                          ? 'Usuários ilimitados'
-                          : `Até ${plan.max_users_count} usuário${plan.max_users_count > 1 ? 's' : ''}`
-                        }
-                      </p>
-                    </div>
+                <h3
+                  className="
+                    text-2xl
+                    font-extrabold
+                    tracking-tight
+                  "
+                  style={{
+                    color: '#101828',
+                  }}
+                >
+                  {plan.display_name}
+                </h3>
 
-                    {/* Features */}
-                    <div className="space-y-2 flex-1 mb-6">
-                      {features.map((f: string) => (
-                        <div key={f} className="flex items-center gap-2 text-sm">
-                          <CheckCircle2
-                            size={14}
-                            color={plan.color ?? '#5B50F0'}
-                            className="flex-shrink-0"
-                          />
-                          <span style={{ color: '#344054' }}>{f}</span>
-                        </div>
-                      ))}
-                    </div>
+                <p
+                  className="mt-1 text-sm"
+                  style={{
+                    color: '#98A2B3',
+                  }}
+                >
+                  {plan.description}
+                </p>
 
-                    {/* CTA */}
-                    <a
-                      href={isFree ? '/cadastro' : `/cadastro?plano=${plan.name}`}
-                      className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-bold transition-all hover:opacity-90"
+              </div>
+
+              {/* Price */}
+              <div className="mb-6">
+
+                {isFree ? (
+
+                  <div
+                    className="
+                      text-4xl
+                      font-extrabold
+                      tracking-tight
+                    "
+                    style={{
+                      color: '#101828',
+                    }}
+                  >
+                    Grátis
+                  </div>
+
+                ) : (
+
+                  <div className="flex items-end gap-1">
+
+                    <span
+                      className="
+                        text-sm
+                        font-semibold
+                        mb-1
+                      "
                       style={{
-                        background: isPopular
-                          ? `linear-gradient(135deg, ${plan.color}, #9333EA)`
-                          : isFree
-                            ? '#F7F8FA'
-                            : `${plan.color}18`,
-                        color: isPopular
-                          ? 'white'
-                          : isFree
-                            ? '#344054'
-                            : plan.color,
+                        color: '#98A2B3',
                       }}
                     >
-                      {isFree ? 'Começar grátis' : 'Assinar agora'}
-                      <ArrowRight size={15} />
-                    </a>
+                      R$
+                    </span>
+
+                    <span
+                      className="
+                        text-4xl
+                        font-extrabold
+                        tracking-tight
+                      "
+                      style={{
+                        color: '#101828',
+                      }}
+                    >
+                      {Number(
+                        plan.price_monthly
+                      ).toFixed(0)}
+                    </span>
+
+                    <span
+                      className="
+                        text-sm
+                        mb-1
+                      "
+                      style={{
+                        color: '#98A2B3',
+                      }}
+                    >
+                      /mês
+                    </span>
+
                   </div>
+
+                )}
+
+                {/* Users */}
+                <div
+                  className="
+                    mt-4
+                    rounded-xl
+                    border
+                    border-[#EAECF0]
+                    bg-[#F9FAFB]
+                    px-3
+                    py-2
+                    text-sm
+                    font-medium
+                  "
+                  style={{
+                    color: '#475467',
+                  }}
+                >
+
+                  👥 {
+                    plan.max_users_count === 999
+                      ? 'Usuários ilimitados'
+                      : `Até ${plan.max_users_count} usuário${
+                          plan.max_users_count > 1
+                            ? 's'
+                            : ''
+                        }`
+                  }
+
                 </div>
-              );
-            })}
+
+              </div>
+
+              {/* Features */}
+              <div className="space-y-3 mb-6 flex-1">
+
+                {features.map(
+                  (feature: string) => (
+
+                    <div
+                      key={feature}
+                      className="
+                        flex
+                        items-start
+                        gap-3
+                        rounded-xl
+                        bg-[#F9FAFB]
+                        px-3
+                        py-2
+                      "
+                    >
+
+                      <CheckCircle2
+                        size={18}
+                        className="mt-0.5 shrink-0"
+                        style={{
+                          color: plan.color,
+                        }}
+                      />
+
+                      <span
+                        className="
+                          text-sm
+                          font-medium
+                          leading-relaxed
+                        "
+                        style={{
+                          color: '#344054',
+                        }}
+                      >
+                        {feature}
+                      </span>
+
+                    </div>
+
+                  )
+                )}
+
+              </div>
+
+              {/* Integrations */}
+              {integrations.length > 0 && (
+
+                <div className="mb-6">
+
+                  <p
+                    className="
+                      mb-3
+                      text-xs
+                      font-bold
+                      uppercase
+                      tracking-wide
+                    "
+                    style={{
+                      color: '#98A2B3',
+                    }}
+                  >
+                    Integrações
+                  </p>
+
+                  <div className="flex flex-wrap gap-2">
+
+                    {integrations.map(
+                      (item: string) => (
+
+                        <div
+                          key={item}
+                          className="
+                            rounded-full
+                            px-3
+                            py-1
+                            text-xs
+                            font-semibold
+                          "
+                          style={{
+                            background: `${plan.color}18`,
+                            color: plan.color,
+                          }}
+                        >
+                          {item}
+                        </div>
+
+                      )
+                    )}
+
+                  </div>
+
+                </div>
+
+              )}
+
+              {/* CTA */}
+              <a
+                href={
+                  isFree
+                    ? '/cadastro'
+                    : `/cadastro?plano=${plan.name}`
+                }
+                className="
+                  mt-auto
+                  flex
+                  items-center
+                  justify-center
+                  gap-2
+                  rounded-2xl
+                  py-3
+                  text-sm
+                  font-bold
+                  transition-all
+                  duration-200
+                  hover:scale-[1.02]
+                "
+                style={{
+                  background: isPopular
+                    ? plan.color
+                    : '#F4F3FF',
+
+                  color: isPopular
+                    ? '#fff'
+                    : '#5B50F0',
+
+                  boxShadow: isPopular
+                    ? `0 10px 25px ${plan.color}35`
+                    : 'none',
+                }}
+              >
+
+                {isFree
+                  ? 'Começar grátis'
+                  : 'Escolher plano'}
+
+                <ArrowRight size={16} />
+
+              </a>
+
+            </div>
+
           </div>
 
-          {/* Nota de rodapé */}
-          <p className="text-center text-sm mt-8" style={{ color: '#98A2B3' }}>
-            Todos os planos incluem 7 dias de trial gratuito com acesso completo.
-            Não é necessário cartão de crédito para começar.
-          </p>
-        </div>
-      )}
+        );
+
+      })}
+
     </div>
-  );
+
+    {/* Footer */}
+    <p
+      className="
+        text-center
+        text-sm
+        mt-10
+      "
+      style={{
+        color: '#98A2B3',
+      }}
+    >
+      Todos os planos incluem 7 dias de
+      trial gratuito.
+      Não é necessário cartão de crédito.
+    </p>
+
+  </div>
+
+)}
+
+</div>
+);
 }
