@@ -169,7 +169,7 @@ const loadPlans = async () => {
               bg-white
               transition-all
               duration-300
-              hover:-translate-y-1
+              hover:-translate-y-2 hover:scale-[1.01]
             "
             style={{
               borderColor: isPopular
@@ -378,7 +378,7 @@ const loadPlans = async () => {
               {/* Features */}
               <div className="space-y-3 mb-6 flex-1">
 
-                {features.map(
+                {features.slice(0, 6).map(
                   (feature: string) => (
 
                     <div
@@ -417,7 +417,25 @@ const loadPlans = async () => {
 
                     </div>
 
-                  )
+                                    )
+                )}
+
+                {features.length > 6 && (
+
+                  <div
+                    className="
+                      text-sm
+                      font-semibold
+                      mt-1
+                      px-1
+                    "
+                    style={{
+                      color: plan.color,
+                    }}
+                  >
+                    + {features.length - 6} recursos
+                  </div>
+
                 )}
 
               </div>

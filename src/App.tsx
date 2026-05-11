@@ -197,7 +197,6 @@ const App = () => {
       <Toaster />
       <Sonner />
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <TenantProvider>
           <Suspense
   fallback={
     <div className="flex min-h-screen items-center justify-center bg-background">
@@ -246,47 +245,58 @@ const App = () => {
                 }
               />
               <Route
-                path="/*"
-                element={
-                  <ProtectedRoute>
-                    <ErrorBoundary>
-                      <Layout>
-                        <Suspense
-  fallback={
-    <div className="flex min-h-[40vh] items-center justify-center">
-      <div className="flex flex-col items-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-        <p className="text-sm text-muted-foreground">
-          Carregando página...
-        </p>
-      </div>
-    </div>
+  path="/*"
+  element={
+    <TenantProvider>
+
+      <ProtectedRoute>
+
+        <ErrorBoundary>
+          <Layout>
+
+            <Suspense
+              fallback={
+                <div className="flex min-h-[40vh] items-center justify-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+
+                    <p className="text-sm text-muted-foreground">
+                      Carregando página...
+                    </p>
+                  </div>
+                </div>
+              }
+            >
+
+              <Routes>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/clients" element={<Clients />} />
+                <Route path="/contracts" element={<Contracts />} />
+                <Route path="/financial" element={<Financial />} />
+                <Route path="/financial-ai" element={<FinancialAI />} />
+                <Route path="/agenda" element={<Agenda />} />
+                <Route path="/reports" element={<Reports />} />
+                <Route path="/budgets" element={<Budgets />} />
+                <Route path="/visits" element={<Visits />} />
+                <Route path="/marketing" element={<Marketing />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+
+            </Suspense>
+
+          </Layout>
+        </ErrorBoundary>
+
+        <PushNotificationPrompt />
+
+      </ProtectedRoute>
+
+    </TenantProvider>
   }
->
-                          <Routes>
-                            <Route path="/" element={<Dashboard />} />
-                            <Route path="/clients" element={<Clients />} />
-                            <Route path="/contracts" element={<Contracts />} />
-                            <Route path="/financial" element={<Financial />} />
-                            <Route path="/financial-ai" element={<FinancialAI />} />
-                            <Route path="/agenda" element={<Agenda />} />
-                            <Route path="/reports" element={<Reports />} />
-                            <Route path="/budgets" element={<Budgets />} />
-                            <Route path="/visits" element={<Visits />} />
-                            <Route path="/marketing" element={<Marketing />} />
-                            <Route path="/settings" element={<Settings />} />
-                            <Route path="*" element={<NotFound />} />
-                          </Routes>
-                        </Suspense>
-                      </Layout>
-                    </ErrorBoundary>
-                    <PushNotificationPrompt />
-                  </ProtectedRoute>
-                }
-              />
+/>
             </Routes>
           </Suspense>
-        </TenantProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
