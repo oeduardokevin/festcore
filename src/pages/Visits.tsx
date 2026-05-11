@@ -1072,8 +1072,8 @@ export default function Visits() {
   <div className="space-y-3 stagger-fade-in">
     {filtered.length === 0 ? (
       <div className="text-center text-muted-foreground py-16 text-sm">
-        ...
-      </div>
+  Nenhuma visita encontrada
+</div>
     ) : (
       filtered.map((v) => (
         <VisitCard
@@ -1091,8 +1091,144 @@ export default function Visits() {
     )}
   </div>
 ) : (
-  <div>
-    Desktop
+  <div className="rounded-3xl border border-border bg-white overflow-hidden shadow-sm">
+    <table className="w-full">
+      <thead className="bg-muted/30 border-b border-border">
+        <tr>
+          <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            Cliente
+          </th>
+
+          <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            Data
+          </th>
+
+          <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            Status
+          </th>
+
+          <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            Origem
+          </th>
+
+          <th className="text-right px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            Ações
+          </th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {filtered.length === 0 ? (
+          <tr>
+            <td
+              colSpan={5}
+              className="py-16 text-center text-muted-foreground"
+            >
+              Nenhuma visita encontrada
+            </td>
+          </tr>
+        ) : (
+          filtered.map((visit) => (
+            <tr
+              key={visit.id}
+              className="
+                border-b border-border/60
+                hover:bg-muted/20
+                transition-colors
+              "
+            >
+              {/* CLIENTE */}
+              <td className="px-6 py-5">
+                <div className="flex flex-col">
+                  <span className="font-semibold text-[15px]">
+                    {visit.clientName}
+                  </span>
+
+                  <span className="text-sm text-muted-foreground mt-1">
+                    {formatPhone(visit.clientPhone)}
+                  </span>
+                </div>
+              </td>
+
+              {/* DATA */}
+              <td className="px-6 py-5">
+                <div className="flex flex-col">
+                  <span className="font-medium">
+                    {format(
+                      new Date(
+                        visit.visitDate + "T12:00:00"
+                      ),
+                      "dd/MM/yyyy"
+                    )}
+                  </span>
+
+                  <span className="text-sm text-muted-foreground mt-1">
+                    {visit.visitTime?.slice(0, 5)}
+                  </span>
+                </div>
+              </td>
+
+              {/* STATUS */}
+              <td className="px-6 py-5">
+                <Badge
+                  className={`
+                    px-3 py-1 rounded-full border text-xs font-semibold
+                    ${VISIT_STATUS_COLORS[
+                      visit.status as VisitStatus
+                    ]}
+                  `}
+                >
+                  {visit.status}
+                </Badge>
+              </td>
+
+              {/* ORIGEM */}
+              <td className="px-6 py-5">
+                <AttributionBadge
+                  origin={visit.leadSource}
+                  utmSource={visit.utmSource}
+                  utmCampaign={visit.utmCampaign}
+                  utmMedium={visit.utmMedium}
+                  metaAdId={visit.metaAdId}
+                  metaAdsetId={visit.metaAdsetId}
+                  compact
+                />
+              </td>
+
+              {/* AÇÕES */}
+              <td className="px-6 py-5">
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-10 w-10 rounded-xl"
+                    onClick={() =>
+                      setDetailVisit(visit)
+                    }
+                  >
+                    <Eye size={16} />
+                  </Button>
+
+                  <Button
+                    size="icon"
+                    variant="destructive"
+                    className="h-10 w-10 rounded-xl"
+                    onClick={() =>
+                      handleStatusChange(
+                        visit,
+                        "Cancelada"
+                      )
+                    }
+                  >
+                    <XIcon size={16} />
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          ))
+        )}
+      </tbody>
+    </table>
   </div>
 )}
 
