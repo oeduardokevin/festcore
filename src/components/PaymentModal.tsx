@@ -1,4 +1,11 @@
 import { useState } from "react";
+
+import {
+  X,
+  Copy,
+  Upload,
+} from "lucide-react";
+
 import { supabase } from "@/integrations/supabase/client";
 
 interface Props {
@@ -15,7 +22,8 @@ export default function PaymentModal({
   tenant,
 }: Props) {
 
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] =
+    useState<File | null>(null);
 
   const [loading, setLoading] =
     useState(false);
@@ -35,9 +43,38 @@ export default function PaymentModal({
 
   if (!open || !plan) return null;
 
+  const pixCode =
+    PIX_KEYS[
+      plan?.name as keyof typeof PIX_KEYS
+    ];
+
+  const handleCopyPix = async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+        pixCode
+      );
+
+      alert("PIX copiado!");
+
+    } catch {
+
+      alert("Erro ao copiar PIX");
+
+    }
+
+  };
+
   const handleUpload = async () => {
 
-    if (!file) return;
+    if (!file) {
+
+      alert("Selecione um comprovante");
+
+      return;
+
+    }
 
     try {
 
@@ -52,7 +89,9 @@ export default function PaymentModal({
           .upload(filePath, file);
 
       if (upload.error) {
+
         throw upload.error;
+
       }
 
       const { data } =
@@ -92,7 +131,7 @@ export default function PaymentModal({
 
       alert("Plano liberado com sucesso!");
 
-      window.location.reload();
+      window.location.href = "/settings?tab=plan";
 
     } catch (err: any) {
 
@@ -113,104 +152,349 @@ export default function PaymentModal({
 
   return (
 
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div className="
+      fixed
+      inset-0
+      z-50
+      bg-black/60
+      backdrop-blur-sm
+      flex
+      items-center
+      justify-center
+      p-4
+    ">
 
-      <div className="bg-white rounded-3xl p-6 w-full max-w-md">
+      <div className="
+        bg-white
+        rounded-3xl
+        w-full
+        max-w-md
+        max-h-[92vh]
+        overflow-y-auto
+        shadow-2xl
+      ">
 
-        <h2 className="text-2xl font-bold mb-2">
-          Assinar {plan.display_name}
-        </h2>
+        {/* HEADER */}
 
-        <p className="text-muted-foreground mb-6">
-          Faça o pagamento via PIX e envie o comprovante.
-        </p>
+        <div className="
+          sticky
+          top-0
+          z-10
+          bg-white
+          border-b
+          px-5
+          py-4
+          flex
+          items-center
+          justify-between
+        ">
 
-        {/* QR CODE */}
+          <div>
 
-        <img
+            <h2 className="
+              text-2xl
+              font-bold
+              leading-tight
+            ">
+              Assinar {plan.display_name}
+            </h2>
 
-          src={
+            <p className="
+              text-sm
+              text-muted-foreground
+              mt-1
+            ">
+              Faça o pagamento via PIX
+            </p>
 
-            plan.name === "essencial"
-              ? "/pix-essencial.png"
-
-              : plan.name === "impulso"
-                ? "/pix-impulso.png"
-
-                : "/pix-elite.png"
-
-          }
-
-          className="
-            w-56
-            h-56
-            object-contain
-            mx-auto
-            mb-4
-          "
-
-        />
-
-        {/* PIX */}
-
-        <div className="bg-muted rounded-2xl p-3 text-sm break-all mb-4">
-
-          {PIX_KEYS[
-            plan.name as keyof typeof PIX_KEYS
-          ]}
-
-        </div>
-
-        <input
-          type="file"
-          accept="image/*,.pdf"
-          onChange={(e) =>
-            setFile(
-              e.target.files?.[0] || null
-            )
-          }
-          className="mb-4"
-        />
-
-        <p className="text-xs text-muted-foreground mb-5">
-
-          Seu acesso será liberado automaticamente após envio do comprovante.
-
-          Pagamentos falsos resultam em bloqueio da conta.
-
-        </p>
-
-        <div className="flex gap-3">
+          </div>
 
           <button
             onClick={onClose}
             className="
-              flex-1
+              w-10
+              h-10
+              rounded-xl
               border
-              rounded-2xl
-              py-3
-            "
-          >
-            Cancelar
-          </button>
-
-          <button
-            onClick={handleUpload}
-            disabled={loading}
-            className="
-              flex-1
-              bg-primary
-              text-white
-              rounded-2xl
-              py-3
+              flex
+              items-center
+              justify-center
+              hover:bg-muted
+              transition
+              shrink-0
             "
           >
 
-            {loading
-              ? "Enviando..."
-              : "Enviar comprovante"}
+            <X size={18} />
 
           </button>
+
+        </div>
+
+        {/* BODY */}
+
+        <div className="p-5">
+
+          {/* VALOR */}
+
+          <div className="
+            text-center
+            mb-5
+          ">
+
+            <p className="
+              text-muted-foreground
+              text-sm
+            ">
+              Valor do plano
+            </p>
+
+            <h3 className="
+              text-4xl
+              font-bold
+              mt-1
+            ">
+
+              R$
+              {Number(
+                plan.price_monthly
+              ).toFixed(0)}
+
+            </h3>
+
+            <p className="
+              text-muted-foreground
+              text-sm
+            ">
+              /mês
+            </p>
+
+          </div>
+
+          {/* QR */}
+
+          <div className="
+            flex
+            justify-center
+            mb-5
+          ">
+
+            <div className="
+              p-3
+              rounded-3xl
+              border
+              bg-white
+            ">
+
+              <img
+
+                src={
+
+                  plan.name === "essencial"
+                    ? "/pix-essencial.png"
+
+                    : plan.name === "impulso"
+                      ? "/pix-impulso.png"
+
+                      : "/pix-elite.png"
+
+                }
+
+                className="
+                  w-52
+                  h-52
+                  object-contain
+                "
+
+              />
+
+            </div>
+
+          </div>
+
+          {/* PIX */}
+
+          <div className="
+            bg-muted
+            rounded-3xl
+            p-4
+            mb-5
+          ">
+
+            <div className="
+              flex
+              gap-3
+              items-start
+            ">
+
+              <div className="
+                text-[11px]
+                leading-relaxed
+                break-all
+                flex-1
+                text-muted-foreground
+              ">
+
+                {pixCode}
+
+              </div>
+
+              <button
+                onClick={handleCopyPix}
+                className="
+                  shrink-0
+                  bg-white
+                  border
+                  rounded-2xl
+                  px-4
+                  py-3
+                  flex
+                  items-center
+                  gap-2
+                  hover:bg-muted
+                  transition
+                "
+              >
+
+                <Copy size={15} />
+
+                Copiar
+
+              </button>
+
+            </div>
+
+          </div>
+
+          {/* UPLOAD */}
+
+          <label className="
+            border-2
+            border-dashed
+            rounded-3xl
+            p-5
+            flex
+            flex-col
+            items-center
+            justify-center
+            cursor-pointer
+            hover:bg-muted/40
+            transition
+            mb-4
+          ">
+
+            <Upload size={26} />
+
+            <p className="
+              font-semibold
+              mt-3
+            ">
+              Enviar comprovante
+            </p>
+
+            <p className="
+              text-sm
+              text-muted-foreground
+              mt-1
+            ">
+
+              PNG, JPG ou PDF
+
+            </p>
+
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              onChange={(e) =>
+                setFile(
+                  e.target.files?.[0] || null
+                )
+              }
+              className="hidden"
+            />
+
+          </label>
+
+          {/* FILE */}
+
+          {file && (
+
+            <div className="
+              text-sm
+              bg-muted
+              rounded-2xl
+              p-3
+              mb-4
+              truncate
+            ">
+
+              {file.name}
+
+            </div>
+
+          )}
+
+          {/* WARNING */}
+
+          <div className="
+            text-[11px]
+            text-muted-foreground
+            text-center
+            leading-relaxed
+            mb-5
+          ">
+
+            Seu acesso será liberado automaticamente
+            após envio do comprovante.
+
+            <br />
+
+            Pagamentos falsos resultam em bloqueio da conta.
+
+          </div>
+
+          {/* ACTIONS */}
+
+          <div className="
+            flex
+            gap-3
+          ">
+
+            <button
+              onClick={onClose}
+              className="
+                flex-1
+                h-12
+                rounded-2xl
+                border
+                font-semibold
+              "
+            >
+              Cancelar
+            </button>
+
+            <button
+              onClick={handleUpload}
+              disabled={loading}
+              className="
+                flex-1
+                h-12
+                rounded-2xl
+                bg-green-700
+                hover:bg-green-800
+                text-white
+                font-semibold
+                transition
+              "
+            >
+
+              {loading
+                ? "Enviando..."
+                : "Já paguei"}
+
+            </button>
+
+          </div>
 
         </div>
 
