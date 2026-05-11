@@ -237,13 +237,15 @@ const App = () => {
               <Route path="/p/:tenantSlug/termo-chaves" element={<KeyDeliverySign />} />
               <Route path="/p/:tenantSlug/visita/:slug" element={<VisitConfirmation />} />
               <Route
-                path="/admin/*"
-                element={
-                  <ProtectedRoute>
-                    <AdminPanel />
-                  </ProtectedRoute>
-                }
-              />
+  path="/admin/*"
+  element={
+    <TenantProvider>
+      <ProtectedRoute>
+        <AdminPanel />
+      </ProtectedRoute>
+    </TenantProvider>
+  }
+/>
               <Route
   path="/*"
   element={
