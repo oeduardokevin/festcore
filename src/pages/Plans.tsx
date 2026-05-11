@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PaymentModal from "@/components/PaymentModal";
 import { supabase } from '@/integrations/supabase/client';
 import {
   CheckCircle2,
@@ -12,6 +13,12 @@ import { FestCoreLogo } from '@/components/ui/fc-components';
 export default function Plans() {
   const [plans, setPlans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const [openPayment, setOpenPayment] =
+  useState(false);
+
+const [selectedPlan, setSelectedPlan] =
+  useState<any>(null);
 
   useEffect(() => {
 
@@ -137,6 +144,26 @@ const loadPlans = async () => {
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
 
       {plans.map((plan) => {
+
+        const currentPlanId = null;
+
+const isCurrentPlan =
+  currentPlanId === plan.id;
+
+  const currentPlanPrice =
+  Number(
+    plans.find(
+      (p) => p.id === currentPlanId
+    )?.price_monthly || 0
+  );
+
+const isUpgrade =
+  Number(plan.price_monthly) >
+  currentPlanPrice;
+
+const isDowngrade =
+  Number(plan.price_monthly) <
+  currentPlanPrice;
 
         const isPopular =
           plan.name === 'pro';
@@ -492,48 +519,85 @@ const loadPlans = async () => {
               )}
 
               {/* CTA */}
-              <a
-                href={
-                  isFree
-                    ? '/cadastro'
-                    : `/cadastro?plano=${plan.name}`
-                }
-                className="
-                  mt-auto
-                  flex
-                  items-center
-                  justify-center
-                  gap-2
-                  rounded-2xl
-                  py-3
-                  text-sm
-                  font-bold
-                  transition-all
-                  duration-200
-                  hover:scale-[1.02]
-                "
-                style={{
-                  background: isPopular
-                    ? plan.color
-                    : '#F4F3FF',
+              <button
+              disabled={isCurrentPlan}
 
-                  color: isPopular
-                    ? '#fff'
-                    : '#5B50F0',
+  onClick={() => {
 
-                  boxShadow: isPopular
-                    ? `0 10px 25px ${plan.color}35`
-                    : 'none',
-                }}
-              >
+    if (isFree) {
 
-                {isFree
-                  ? 'Começar grátis'
-                  : 'Escolher plano'}
+      window.location.href = "/cadastro";
 
-                <ArrowRight size={16} />
+      return;
 
-              </a>
+    }
+
+    setSelectedPlan(plan);
+
+    setOpenPayment(true);
+
+  }}
+
+  className="
+    mt-auto
+    flex
+    items-center
+    justify-center
+    gap-2
+    rounded-2xl
+    py-3
+    text-sm
+    font-bold
+    transition-all
+    duration-200
+    hover:scale-[1.02]
+  "
+
+  style={{
+    background: isCurrentPlan
+
+  ? '#E5E7EB'
+
+  : isPopular
+    ? plan.color
+    : '#F4F3FF',
+
+    color: isCurrentPlan
+
+  ? '#667085'
+
+  : isPopular
+    ? '#fff'
+    : '#5B50F0',
+
+    boxShadow: isPopular
+      ? `0 10px 25px ${plan.color}35`
+      : 'none',
+  }}
+>
+
+  {isCurrentPlan
+
+  ? 'Plano atual'
+
+  : isUpgrade
+
+    ? 'Fazer upgrade'
+
+    : isDowngrade
+
+      ? 'Fazer downgrade'
+
+      : isFree
+
+        ? 'Começar grátis'
+
+        : 'Escolher plano'
+}
+
+  <ArrowRight size={16} />
+
+</button>
 
             </div>
 
@@ -564,6 +628,20 @@ const loadPlans = async () => {
   </div>
 
 )}
+
+<PaymentModal
+
+  open={openPayment}
+
+  onClose={() => setOpenPayment(false)}
+
+  plan={selectedPlan}
+
+  tenant={{
+    id: "public-plan-selection"
+  }}
+
+/>
 
 </div>
 );
