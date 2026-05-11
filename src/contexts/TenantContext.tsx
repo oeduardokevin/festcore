@@ -87,13 +87,6 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     '[TenantContext] loadTenant timeout'
   );
 
-  setTenant(null);
-  setPlan(null);
-
-  setTenantError(
-    'Não foi possível carregar sua empresa.'
-  );
-
   inFlightRef.current = false;
 
   setLoading(false);
@@ -245,11 +238,12 @@ const debouncedRefreshTenant = useCallback(() => {
 
           if (
   event === 'INITIAL_SESSION' ||
-  (event === 'SIGNED_IN' &&
-    tenantRef.current === null) ||
+  event === 'SIGNED_IN' ||
   event === 'USER_UPDATED'
 ) {
+
   await loadTenant(currentUser);
+
 }
           // TOKEN_REFRESHED: do nothing — session stays valid, tenant data unchanged
         } else {

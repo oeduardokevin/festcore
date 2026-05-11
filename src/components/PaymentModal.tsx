@@ -68,87 +68,121 @@ export default function PaymentModal({
 
   const handleUpload = async () => {
 
-    if (!file) {
+  if (!file) {
+    alert("Selecione um comprovante");
+    return;
+  }
 
-      alert("Selecione um comprovante");
+  if (
+  !tenant?.id ||
+  tenant.id === "public-plan-selection"
+) {
+  alert("Faça login na empresa antes de assinar um plano.");
+  return;
+}
 
-      return;
+  try {
 
+    setLoading(true);
+
+    console.log("1 - iniciando upload");
+
+    const filePath =
+      `${tenant?.id || "public"}/${Date.now()}-${file.name}`;
+
+    const upload =
+      await supabase.storage
+        .from("payment-proofs")
+        .upload(filePath, file);
+
+    console.log("2 - upload resposta", upload);
+
+    if (upload.error) {
+      console.error(upload.error);
+      throw upload.error;
     }
 
-    try {
+    const { data: publicUrlData } =
+      supabase.storage
+        .from("payment-proofs")
+        .getPublicUrl(filePath);
 
-      setLoading(true);
+    console.log("3 - public url", publicUrlData);
 
-      const filePath =
-        `${tenant?.id || "public"}/${Date.now()}-${file.name}`;
-
-      const upload =
-        await supabase.storage
-          .from("payment-proofs")
-          .upload(filePath, file);
-
-      if (upload.error) {
-
-        throw upload.error;
-
-      }
-
-      const { data } =
-        supabase.storage
-          .from("payment-proofs")
-          .getPublicUrl(filePath);
-
+    const insertResponse =
       await supabase
         .from("payment_proofs")
         .insert({
 
           tenant_id:
-            tenant?.id || null,
+  tenant?.id &&
+  tenant.id !== "public-plan-selection"
+    ? tenant.id
+    : null,
 
           plan_id: plan.id,
 
           amount: plan.price_monthly,
 
-          proof_url: data.publicUrl,
+          proof_url: publicUrlData.publicUrl,
 
           status: "pending",
 
-        });
+        })
+        .select();
 
-      if (tenant?.id) {
+    console.log("4 - insert payment proof", insertResponse);
 
-        await supabase
-          .from("tenants")
-          .update({
-
-            plan_id: plan.id,
-
-          })
-          .eq("id", tenant.id);
-
-      }
-
-      alert("Plano liberado com sucesso!");
-
-      window.location.href = "/settings?tab=plan";
-
-    } catch (err: any) {
-
-      console.error(err);
-
-      alert(
-        err?.message ||
-        "Erro ao enviar comprovante"
-      );
-
-    } finally {
-
-      setLoading(false);
-
+    if (insertResponse.error) {
+      console.error(insertResponse.error);
+      throw insertResponse.error;
     }
 
-  };
+    const updateResponse =
+      await supabase
+        .from("tenants")
+        .update({
+
+          plan_id: plan.id,
+
+        })
+        .eq(
+  "id",
+  tenant?.id &&
+  tenant.id !== "public-plan-selection"
+    ? tenant.id
+    : ""
+)
+        .select();
+
+    console.log("5 - update tenant", updateResponse);
+
+    if (updateResponse.error) {
+      console.error(updateResponse.error);
+      throw updateResponse.error;
+    }
+
+    alert("Plano liberado com sucesso!");
+
+    window.location.href = "/dashboard";
+
+  } catch (err: any) {
+
+    console.error("ERRO FINAL:", err);
+
+    alert(
+      err?.message ||
+      JSON.stringify(err) ||
+      "Erro ao enviar comprovante"
+    );
+
+  } finally {
+
+    setLoading(false);
+
+  }
+
+};
 
   return (
 
