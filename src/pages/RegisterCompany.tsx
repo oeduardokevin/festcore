@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage } from "@/lib/errorSanitizer";
 import { Sparkles, Loader2, ArrowLeft, ArrowRight, Check, AlertTriangle, CheckCircle2, Eye, EyeOff } from "lucide-react";
-import { useTenant } from "@/contexts/TenantContext";
 
 // ─── Masks ───────────────────────────────────────────────────────────────────
 
@@ -132,18 +131,9 @@ import React from "react";
 export default function RegisterCompany() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { refreshTenant } = useTenant();
   const [step, setStep] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false); // BUG-018
-
-  // Se o usuário já tem uma empresa vinculada, manda direto pro Dashboard!
-  const { tenant } = useTenant();
-  React.useEffect(() => {
-    if (tenant) {
-      navigate('/');
-    }
-  }, [tenant, navigate]);
 
   // Auto-skip step 0 if already logged in
   React.useEffect(() => {
@@ -446,7 +436,6 @@ toast({
       if (timedOut) return; // BUG-012: don't navigate if timeout already fired
 
       // FORÇAR A ATUALIZAÇÃO DO ESTADO GLOBAL!
-      await refreshTenant();
 
       navigate('/');
     } catch (err: any) {
