@@ -1,3 +1,4 @@
+import Payments from "@/pages/admin/Payments";
 import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -241,7 +242,19 @@ const App = () => {
   element={
     <TenantProvider>
       <ProtectedRoute>
-        <AdminPanel />
+        <Routes>
+
+          <Route
+            path=""
+            element={<AdminPanel />}
+          />
+
+          <Route
+            path="payments"
+            element={<Payments />}
+          />
+
+        </Routes>
       </ProtectedRoute>
     </TenantProvider>
   }

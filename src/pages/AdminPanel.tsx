@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import Payments from './admin/Payments';
 import { useNavigate } from 'react-router-dom';
 import { useTenant } from '@/contexts/TenantContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -52,7 +53,13 @@ interface SystemFeature {
   sort_order: number;
 }
 
-type AdminTab = 'overview' | 'map' | 'companies' | 'plans' | 'settings';
+type AdminTab =
+  | 'overview'
+  | 'map'
+  | 'companies'
+  | 'plans'
+  | 'payments'
+  | 'settings';
 
 // ── Componente principal ───────────────────────────────────
 export default function AdminPanel() {
@@ -108,13 +115,49 @@ export default function AdminPanel() {
     navigate('/auth');
   };
 
-  const navItems: { id: AdminTab; label: string; icon: any }[] = [
-    { id: 'overview',   label: 'Visão Geral',  icon: LayoutDashboard },
-    { id: 'map',        label: 'Mapa',          icon: Map },
-    { id: 'companies',  label: 'Empresas',      icon: Building2 },
-    { id: 'plans',      label: 'Planos',        icon: CreditCard },
-    { id: 'settings',   label: 'Configurações', icon: Settings },
-  ];
+const navItems: {
+  id: AdminTab;
+  label: string;
+  icon: any;
+}[] = [
+
+  {
+    id: 'overview',
+    label: 'Visão Geral',
+    icon: LayoutDashboard,
+  },
+
+  {
+    id: 'map',
+    label: 'Mapa',
+    icon: Map,
+  },
+
+  {
+    id: 'companies',
+    label: 'Empresas',
+    icon: Building2,
+  },
+
+  {
+    id: 'plans',
+    label: 'Planos',
+    icon: CreditCard,
+  },
+
+  {
+    id: 'payments',
+    label: 'Pagamentos',
+    icon: DollarSign,
+  },
+
+  {
+    id: 'settings',
+    label: 'Configurações',
+    icon: Settings,
+  },
+
+];
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: '#F7F8FA' }}>
@@ -176,6 +219,7 @@ export default function AdminPanel() {
             {activeTab === 'map'       && <AdminMap tenants={tenants} />}
             {activeTab === 'companies' && <AdminCompanies tenants={tenants} plans={plans} onRefresh={refreshData} />}
             {activeTab === 'plans'     && <AdminPlans plans={plans} features={features} onRefresh={refreshData} />}
+            {activeTab === 'payments' && <Payments />}
             {activeTab === 'settings'  && <AdminSettings />}
           </>
         )}
