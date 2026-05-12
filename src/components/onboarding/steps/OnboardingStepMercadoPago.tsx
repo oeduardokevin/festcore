@@ -5,16 +5,14 @@ import { useTenant } from '@/contexts/TenantContext';
 
 const TUTORIAL_STEPS = [
   { title: 'Acesse sua conta Mercado Pago', desc: 'Entre em mercadopago.com.br com sua conta de negócio', link: 'https://mercadopago.com.br' },
-  { title: 'Vá em "Seu negócio" → "Configurações"', desc: 'No menu lateral, clique em "Seu negócio" e depois "Configurações"', link: null },
-  { title: 'Acesse "Credenciais"', desc: 'Clique em "Credenciais" e selecione o modo "Produção"', link: null },
-  { title: 'Copie o Access Token e a Public Key', desc: 'Copie as duas chaves e cole nos campos abaixo', link: null },
+  { title: 'Abra suas credenciais', desc: 'Vá em Desenvolvedores → Suas integrações → Credenciais de produção', link: 'https://www.mercadopago.com.br/developers/panel/app' },
+  { title: 'Copie apenas o Access Token', desc: 'Cole o token de produção no campo abaixo. Ele normalmente começa com APP_USR-.', link: null },
 ];
 
 export function OnboardingStepMercadoPago({ onComplete }: { onComplete: () => void }) {
   const { tenant } = useTenant();
   const [connected, setConnected] = useState(false);
   const [accessToken, setAccessToken] = useState('');
-  const [publicKey, setPublicKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
 
@@ -24,12 +22,11 @@ export function OnboardingStepMercadoPago({ onComplete }: { onComplete: () => vo
       if (!user) return;
       const { data } = await supabase
         .from('mercado_pago_settings' as any)
-        .select('access_token, public_key, is_active')
+        .select('access_token, is_active')
         .eq('user_id', user.id)
         .maybeSingle();
       if (data) {
         setAccessToken((data as any).access_token || '');
-        setPublicKey((data as any).public_key || '');
         setConnected(Boolean((data as any).is_active));
       }
     };
@@ -37,7 +34,7 @@ export function OnboardingStepMercadoPago({ onComplete }: { onComplete: () => vo
   }, []);
 
   const handleSave = async () => {
-    if (!tenant || !accessToken || !publicKey) return;
+    if (!tenant || !accessToken) return;
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
@@ -48,9 +45,11 @@ export function OnboardingStepMercadoPago({ onComplete }: { onComplete: () => vo
     const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mp-webhook`;
     const payload = {
       user_id: user.id,
-      access_token: accessToken,
-      public_key: publicKey,
+      access_token: accessToken.trim(),
       webhook_url: webhookUrl,
+      success_url: `${window.location.origin}/pagamento/sucesso`,
+      failure_url: `${window.location.origin}/pagamento/falha`,
+      pending_url: `${window.location.origin}/pagamento/pendente`,
       is_active: true,
       updated_at: new Date().toISOString(),
     };
@@ -134,19 +133,9 @@ export function OnboardingStepMercadoPago({ onComplete }: { onComplete: () => vo
                 style={{ borderColor: '#EAECF0' }}
               />
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wide" style={{ color: '#667085' }}>
-                Public Key (Produção)
-              </label>
-              <input
-                type="text"
-                value={publicKey}
-                onChange={e => setPublicKey(e.target.value)}
-                placeholder="APP_USR-..."
-                className="w-full border rounded-xl px-4 py-2.5 text-sm outline-none font-mono"
-                style={{ borderColor: '#EAECF0' }}
-              />
-            </div>
+            <p className="text-xs leading-relaxed" style={{ color: '#667085' }}>
+              O CRM usa esse token apenas no servidor para criar o checkout seguro do Mercado Pago.
+            </p>
           </div>
         </>
       )}
@@ -158,7 +147,7 @@ export function OnboardingStepMercadoPago({ onComplete }: { onComplete: () => vo
           {connected ? 'Continuar →' : 'Fazer depois'}
         </button>
         {!connected && (
-          <button onClick={handleSave} disabled={saving || !accessToken || !publicKey}
+          <button onClick={handleSave} disabled={saving || !accessToken.trim()}
                   className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-40"
                   style={{ background: 'linear-gradient(135deg, #EF6820, #DC6803)' }}>
             {saving ? 'Salvando...' : '✓ Conectar Mercado Pago'}

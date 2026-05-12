@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
           event_time: Math.floor(Date.now() / 1000),
           event_id,
           action_source: "website",
-          event_source_url: custom_data?.source_url || `https://espacolamonie.lovable.app`,
+          event_source_url: custom_data?.source_url || `https://festcore.vercel.app`,
           user_data: hashedUserData,
           custom_data: custom_data || {},
         },

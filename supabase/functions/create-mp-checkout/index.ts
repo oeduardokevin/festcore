@@ -45,7 +45,7 @@ serve(async (req) => {
     // Fetch contract details
     const { data: contract, error: contractErr } = await supabase
       .from("contracts")
-      .select("id, client_id, event_type, event_date, total_value, deposit_percent, deposit_value, status, mp_preference_id")
+      .select("id, client_id, tenant_id, event_type, event_date, total_value, deposit_percent, deposit_value, status, mp_preference_id")
       .eq("id", contract_id)
       .maybeSingle();
 
@@ -96,12 +96,19 @@ serve(async (req) => {
       .eq("id", contract.client_id)
       .maybeSingle();
 
+    const { data: tenant } = await supabase
+      .from("tenants")
+      .select("name")
+      .eq("id", contract.tenant_id)
+      .maybeSingle();
+
     const depositValue = Number(contract.deposit_value) || (Number(contract.total_value) * Number(contract.deposit_percent)) / 100;
     const checkoutAmount = custom_amount ? Number(custom_amount) : depositValue;
-    const checkoutTitle = custom_description || `Sinal - ${contract.event_type} - Espaço Lamoniê`;
+    const tenantName = tenant?.name || "Espaço";
+    const checkoutTitle = custom_description || `Sinal - ${contract.event_type} - ${tenantName}`;
 
     // Build back_urls for payment result pages
-    const siteUrl = "https://espacolamonie.com.br";
+    const siteUrl = Deno.env.get("APP_URL") || "https://festcore.vercel.app";
     const backUrls: Record<string, string> = {
       success: mpSettings.success_url || `${siteUrl}/pagamento/sucesso`,
       failure: mpSettings.failure_url || `${siteUrl}/pagamento/falha`,

@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Save, CheckCircle2, XCircle, CreditCard, ExternalLink } from "lucide-react";
+import { Loader2, Save, CheckCircle2, XCircle, CreditCard, ExternalLink, ShieldCheck, Copy, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -35,13 +35,30 @@ const defaultMpSettings: MpSettings = {
   is_active: false,
 };
 
+function getAppUrl() {
+  if (typeof window !== "undefined") return window.location.origin;
+  return "https://festcore.vercel.app";
+}
+
 export default function MercadoPagoSettingsTab() {
   const [settings, setSettings] = useState<MpSettings>(defaultMpSettings);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [testResult, setTestResult] = useState<"success" | "error" | null>(null);
+  const [accountLabel, setAccountLabel] = useState("");
   const { toast } = useToast();
+
+  const generatedUrls = useMemo(() => {
+    const appUrl = getAppUrl();
+    return {
+      success_url: `${appUrl}/pagamento/sucesso`,
+      failure_url: `${appUrl}/pagamento/falha`,
+      pending_url: `${appUrl}/pagamento/pendente`,
+      webhook_url: `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mp-webhook`,
+    };
+  }, []);
 
   useEffect(() => {
     loadSettings();
@@ -66,16 +83,14 @@ export default function MercadoPagoSettingsTab() {
           client_id: (data as any).client_id || "",
           client_secret: (data as any).client_secret || "",
           webhook_secret: (data as any).webhook_secret || "",
-          success_url: (data as any).success_url || "",
-          failure_url: (data as any).failure_url || "",
-          pending_url: (data as any).pending_url || "",
-          webhook_url: (data as any).webhook_url || "",
+          success_url: (data as any).success_url || generatedUrls.success_url,
+          failure_url: (data as any).failure_url || generatedUrls.failure_url,
+          pending_url: (data as any).pending_url || generatedUrls.pending_url,
+          webhook_url: (data as any).webhook_url || generatedUrls.webhook_url,
           is_active: (data as any).is_active || false,
         });
       } else {
-        // Auto-fill webhook URL
-        const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mp-webhook`;
-        setSettings(prev => ({ ...prev, webhook_url: webhookUrl }));
+        setSettings(prev => ({ ...prev, ...generatedUrls }));
       }
     } catch (e) {
       console.error("Error loading MP settings:", e);
@@ -84,11 +99,80 @@ export default function MercadoPagoSettingsTab() {
     }
   };
 
+  const update = (field: keyof MpSettings, value: string | boolean) => {
+    setSettings(prev => ({ ...prev, [field]: value }));
+    if (field === "access_token") {
+      setTestResult(null);
+      setAccountLabel("");
+    }
+  };
+
+  const buildPayload = () => ({
+    ...settings,
+    access_token: settings.access_token.trim(),
+    public_key: settings.public_key.trim(),
+    client_id: settings.client_id.trim(),
+    client_secret: settings.client_secret.trim(),
+    webhook_secret: settings.webhook_secret.trim(),
+    success_url: settings.success_url.trim() || generatedUrls.success_url,
+    failure_url: settings.failure_url.trim() || generatedUrls.failure_url,
+    pending_url: settings.pending_url.trim() || generatedUrls.pending_url,
+    webhook_url: settings.webhook_url.trim() || generatedUrls.webhook_url,
+    updated_at: new Date().toISOString(),
+  });
+
+  const handleTest = async () => {
+    setTesting(true);
+    setTestResult(null);
+    setAccountLabel("");
+    try {
+      const token = settings.access_token.trim();
+      if (!token) throw new Error("Cole o Access Token de produção antes de testar.");
+      if (!token.startsWith("APP_USR-")) {
+        throw new Error("Use o Access Token de produção, que normalmente começa com APP_USR-.");
+      }
+
+      const { data, error } = await supabase.functions.invoke("mp-test-connection", {
+        body: { access_token: token },
+      });
+
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "Não foi possível validar o token.");
+
+      setTestResult("success");
+      setAccountLabel(data.account_name || data.email || "");
+      toast({
+        title: "Mercado Pago conectado",
+        description: data.account_name ? `Conta validada: ${data.account_name}` : "Token validado com sucesso.",
+      });
+      return true;
+    } catch (e: any) {
+      setTestResult("error");
+      toast({
+        title: "Não foi possível conectar",
+        description: e.message || "Confira o Access Token e tente novamente.",
+        variant: "destructive",
+      });
+      return false;
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Não autenticado");
+      if (!settings.access_token.trim()) throw new Error("Informe o Access Token de produção.");
+
+      if (settings.is_active && testResult !== "success") {
+        const ok = await handleTest();
+        if (!ok) {
+          setSaving(false);
+          return;
+        }
+      }
 
       const { data: existing } = await supabase
         .from("mercado_pago_settings" as any)
@@ -96,10 +180,7 @@ export default function MercadoPagoSettingsTab() {
         .eq("user_id", user.id)
         .maybeSingle();
 
-      const payload = {
-        ...settings,
-        updated_at: new Date().toISOString(),
-      } as any;
+      const payload = buildPayload() as any;
 
       if (existing) {
         const { error } = await supabase
@@ -114,7 +195,8 @@ export default function MercadoPagoSettingsTab() {
         if (error) throw error;
       }
 
-      toast({ title: "✅ Configurações do Mercado Pago salvas!" });
+      toast({ title: "Mercado Pago salvo", description: "A empresa já pode receber pagamentos por cartão nos contratos." });
+      setSettings(prev => ({ ...prev, ...payload }));
     } catch (e: any) {
       toast({ title: "Erro ao salvar", description: e.message, variant: "destructive" });
     } finally {
@@ -122,34 +204,9 @@ export default function MercadoPagoSettingsTab() {
     }
   };
 
-  const handleTest = async () => {
-    setTesting(true);
-    setTestResult(null);
-    try {
-      if (!settings.access_token) {
-        throw new Error("Access Token não configurado");
-      }
-
-      const res = await fetch("https://api.mercadopago.com/v1/payment_methods", {
-        headers: { Authorization: `Bearer ${settings.access_token}` },
-      });
-
-      if (res.ok) {
-        setTestResult("success");
-        toast({ title: "✅ Conexão com Mercado Pago estabelecida!" });
-      } else {
-        throw new Error("Token inválido ou sem permissão");
-      }
-    } catch (e: any) {
-      setTestResult("error");
-      toast({ title: "❌ Falha na conexão", description: e.message, variant: "destructive" });
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const update = (field: keyof MpSettings, value: any) => {
-    setSettings(prev => ({ ...prev, [field]: value }));
+  const copyWebhook = async () => {
+    await navigator.clipboard.writeText(settings.webhook_url || generatedUrls.webhook_url);
+    toast({ title: "URL do webhook copiada" });
   };
 
   if (loading) {
@@ -170,144 +227,129 @@ export default function MercadoPagoSettingsTab() {
             </div>
             <div className="flex-1">
               <CardTitle className="text-base font-display">Mercado Pago</CardTitle>
-              <CardDescription className="text-xs mt-0.5">Integração para pagamentos com cartão de crédito</CardDescription>
+              <CardDescription className="text-xs mt-0.5">
+                Receba o sinal dos contratos por cartão de crédito.
+              </CardDescription>
             </div>
             <Badge variant={settings.is_active ? "default" : "secondary"} className={settings.is_active ? "bg-emerald-500/15 text-emerald-600 border-emerald-500/30" : ""}>
               {settings.is_active ? "Ativo" : "Inativo"}
             </Badge>
           </div>
         </CardHeader>
+
         <CardContent className="space-y-5">
+          <div className="rounded-2xl border bg-blue-50/60 border-blue-100 p-4">
+            <div className="flex gap-3">
+              <ShieldCheck className="h-5 w-5 text-blue-600 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">Configuração simples</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Para o checkout funcionar, basta colar o Access Token de produção da conta Mercado Pago da empresa.
+                  O CRM gera as URLs de retorno e webhook automaticamente.
+                </p>
+                <a
+                  href="https://www.mercadopago.com.br/developers/panel/app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
+                >
+                  Abrir credenciais do Mercado Pago <ExternalLink size={12} />
+                </a>
+              </div>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between p-3 rounded-xl bg-secondary border">
             <div>
               <p className="text-sm font-medium">Ativar integração</p>
-              <p className="text-xs text-muted-foreground">Habilitar pagamentos via Mercado Pago</p>
+              <p className="text-xs text-muted-foreground">Mostrar cartão de crédito no link de assinatura.</p>
             </div>
             <Switch checked={settings.is_active} onCheckedChange={(v) => update("is_active", v)} />
           </div>
 
-          <div className="space-y-3">
-            <div>
-              <Label className="text-xs">Access Token *</Label>
-              <Input
-                type="password"
-                value={settings.access_token}
-                onChange={(e) => update("access_token", e.target.value)}
-                placeholder="APP_USR-..."
-                className="mt-1 font-mono text-xs"
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">
-                Encontre em: Mercado Pago → Seu negócio → Configurações → Gestão e administração → Credenciais
+          <div className="space-y-2">
+            <Label className="text-xs">Access Token de produção *</Label>
+            <Input
+              type="password"
+              value={settings.access_token}
+              onChange={(e) => update("access_token", e.target.value)}
+              placeholder="APP_USR-..."
+              className="font-mono text-xs"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Mercado Pago → Desenvolvedores → Suas integrações → Credenciais de produção → Access Token.
+            </p>
+            {testResult === "success" && (
+              <p className="flex items-center gap-1.5 text-xs text-emerald-600">
+                <CheckCircle2 size={14} /> Token validado{accountLabel ? `: ${accountLabel}` : ""}.
               </p>
-            </div>
-
-            <div>
-              <Label className="text-xs">Public Key</Label>
-              <Input
-                value={settings.public_key}
-                onChange={(e) => update("public_key", e.target.value)}
-                placeholder="APP_USR-..."
-                className="mt-1 font-mono text-xs"
-              />
-            </div>
-
-            <div>
-              <Label className="text-xs">Client ID</Label>
-              <Input
-                value={settings.client_id}
-                onChange={(e) => update("client_id", e.target.value)}
-                placeholder="Cole aqui o Client ID..."
-                className="mt-1 font-mono text-xs"
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">
-                Encontre em: Mercado Pago → Suas integrações → Detalhes da aplicação → Client ID
+            )}
+            {testResult === "error" && (
+              <p className="flex items-center gap-1.5 text-xs text-red-600">
+                <XCircle size={14} /> Token não validado.
               </p>
-            </div>
-
-            <div>
-              <Label className="text-xs">Client Secret</Label>
-              <Input
-                type="password"
-                value={settings.client_secret}
-                onChange={(e) => update("client_secret", e.target.value)}
-                placeholder="Cole aqui o Client Secret..."
-                className="mt-1 font-mono text-xs"
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">
-                Encontre em: Mercado Pago → Suas integrações → Detalhes da aplicação → Client Secret
-              </p>
-            </div>
-
-            <div>
-              <Label className="text-xs">Assinatura Secreta do Webhook (Secret)</Label>
-              <Input
-                type="password"
-                value={settings.webhook_secret}
-                onChange={(e) => update("webhook_secret", e.target.value)}
-                placeholder="Cole aqui a assinatura secreta..."
-                className="mt-1 font-mono text-xs"
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">
-                Encontre em: Mercado Pago → Suas integrações → Webhooks → Assinatura secreta
-              </p>
-            </div>
+            )}
           </div>
 
-          <div className="border-t border-border pt-4 space-y-3">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest">URLs de retorno</p>
-            <div>
-              <Label className="text-xs">URL de Sucesso</Label>
-              <Input
-                value={settings.success_url}
-                onChange={(e) => update("success_url", e.target.value)}
-                placeholder="https://seusite.com/pagamento/sucesso"
-                className="mt-1 text-xs"
-              />
-            </div>
-            <div>
-              <Label className="text-xs">URL de Falha</Label>
-              <Input
-                value={settings.failure_url}
-                onChange={(e) => update("failure_url", e.target.value)}
-                placeholder="https://seusite.com/pagamento/falha"
-                className="mt-1 text-xs"
-              />
-            </div>
-            <div>
-              <Label className="text-xs">URL Pendente</Label>
-              <Input
-                value={settings.pending_url}
-                onChange={(e) => update("pending_url", e.target.value)}
-                placeholder="https://seusite.com/pagamento/pendente"
-                className="mt-1 text-xs"
-              />
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setAdvancedOpen(open => !open)}
+            className="flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm font-semibold text-muted-foreground hover:bg-secondary/70"
+          >
+            Configurações avançadas
+            <ChevronDown size={16} className={`transition-transform ${advancedOpen ? "rotate-180" : ""}`} />
+          </button>
 
-          <div className="border-t border-border pt-4 space-y-3">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest">Webhook</p>
-            <div>
-              <Label className="text-xs">URL do Webhook (notificações)</Label>
-              <Input
-                value={settings.webhook_url}
-                onChange={(e) => update("webhook_url", e.target.value)}
-                placeholder="https://..."
-                className="mt-1 font-mono text-xs"
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">
-                Configure esta URL nas notificações do Mercado Pago para receber atualizações automáticas de pagamento.
-              </p>
+          {advancedOpen && (
+            <div className="space-y-4 rounded-2xl border bg-secondary/30 p-4">
+              <div>
+                <Label className="text-xs">Public Key</Label>
+                <Input
+                  value={settings.public_key}
+                  onChange={(e) => update("public_key", e.target.value)}
+                  placeholder="Opcional"
+                  className="mt-1 font-mono text-xs"
+                />
+              </div>
+
+              <div>
+                <Label className="text-xs">Webhook Secret</Label>
+                <Input
+                  type="password"
+                  value={settings.webhook_secret}
+                  onChange={(e) => update("webhook_secret", e.target.value)}
+                  placeholder="Opcional, para validar assinatura do webhook"
+                  className="mt-1 font-mono text-xs"
+                />
+              </div>
+
+              <div>
+                <Label className="text-xs">URL do Webhook</Label>
+                <div className="mt-1 flex gap-2">
+                  <Input
+                    value={settings.webhook_url || generatedUrls.webhook_url}
+                    onChange={(e) => update("webhook_url", e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                  <Button type="button" variant="outline" size="icon" onClick={copyWebhook}>
+                    <Copy size={15} />
+                  </Button>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Configure esta URL no Mercado Pago para atualizações automáticas de pagamento.
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <Button onClick={handleTest} variant="outline" disabled={testing || !settings.access_token} className="gap-2">
+            <Button onClick={handleTest} variant="outline" disabled={testing || !settings.access_token.trim()} className="gap-2">
               {testing ? <Loader2 size={15} className="animate-spin" /> : testResult === "success" ? <CheckCircle2 size={15} className="text-emerald-600" /> : testResult === "error" ? <XCircle size={15} className="text-red-500" /> : <ExternalLink size={15} />}
-              Testar conexão
+              Testar token
             </Button>
-            <Button onClick={handleSave} disabled={saving} className="gap-2">
+            <Button onClick={handleSave} disabled={saving || !settings.access_token.trim()} className="gap-2">
               {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-              {saving ? "Salvando..." : "Salvar configurações"}
+              {saving ? "Salvando..." : "Salvar e ativar"}
             </Button>
           </div>
         </CardContent>

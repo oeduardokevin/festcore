@@ -28,7 +28,7 @@ serve(async (req) => {
       });
     }
 
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
+    const apiKey = Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) {
       return new Response(JSON.stringify({ error: "API key não configurada" }), {
         status: 500,
@@ -53,14 +53,14 @@ Se a imagem não for um comprovante de pagamento, retorne: {"error": "not_receip
 
     const mediaType = mime_type || "image/jpeg";
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: Deno.env.get("OPENAI_VISION_MODEL") || "gpt-4o-mini",
         messages: [
           {
             role: "user",
