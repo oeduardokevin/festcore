@@ -32,6 +32,16 @@ const MONTH_NAMES = [
 
 const DAY_NAMES = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 
+const isCancelledStatus = (status?: string | null) => {
+  const normalized = String(status ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  return ['cancelada', 'cancelado', 'cancelled', 'canceled'].includes(normalized);
+};
+
 export default function Agenda() {
   const { tenant } = useTenant();
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -66,7 +76,7 @@ export default function Agenda() {
     ]);
 
     const allEvents: AgendaEvent[] = [
-      ...(visits ?? []).map((v: any) => ({
+      ...(visits ?? []).filter((v: any) => !isCancelledStatus(v.status)).map((v: any) => ({
         id: `visit-${v.id}`,
         type: 'visit' as const,
         title: v.clients?.name ?? 'Visita',

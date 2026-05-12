@@ -38,6 +38,21 @@ const TOUR_STEPS: Record<string, TourStep> = {
     title: 'Visualizando relatórios',
     instruction: 'Explore os gráficos de conversão, receita e performance da sua equipe nesta tela.',
   },
+  'settings-branding': {
+    emoji: '🎨',
+    title: 'Configurando o branding da marca',
+    instruction: 'Ajuste logo, cor principal, redes sociais e contatos públicos. Essas informações aparecem nos links externos e na identidade visual do CRM.',
+  },
+  'settings-booking': {
+    emoji: '📅',
+    title: 'Personalizando o link de agendamento',
+    instruction: 'Defina os dias de visita, horários disponíveis, texto do convite e cor do card que seus clientes veem no agendamento público.',
+  },
+  'settings-contract': {
+    emoji: '📝',
+    title: 'Preparando o contrato padrão',
+    instruction: 'Importe o modelo de locação, revise as regras do espaço e deixe o link de assinatura pronto para os próximos contratos.',
+  },
 };
 
 export function TourOverlay() {

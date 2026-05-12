@@ -14,7 +14,6 @@ import { OnboardingStepGuide } from './steps/OnboardingStepGuide';
 import { OnboardingStepInviteTeam } from './steps/OnboardingStepInviteTeam';
 import { OnboardingStepGoogleCalendar } from './steps/OnboardingStepGoogleCalendar';
 import { OnboardingStepMercadoPago } from './steps/OnboardingStepMercadoPago';
-import { OnboardingStepContract } from './steps/OnboardingStepContract';
 import { OnboardingStepSettingsShortcut } from './steps/OnboardingStepSettingsShortcut';
 
 const STEP_ICONS: Record<string, LucideIcon> = {
@@ -79,14 +78,18 @@ export function OnboardingWizard() {
       case 'branding':        return <OnboardingStepSettingsShortcut
                                         kind="branding"
                                         onComplete={() => { completeStep('branding'); goNext(); }}
-                                        onNavigate={() => { closeTemporarily(); navigate(tenantPath('/settings?tab=branding')); }}
+                                        onNavigate={() => { closeTemporarily(); navigate(tenantPath('/settings?tab=branding&tour=settings-branding')); }}
                                       />;
       case 'booking_link':    return <OnboardingStepSettingsShortcut
                                         kind="booking"
                                         onComplete={() => { completeStep('booking_link'); goNext(); }}
-                                        onNavigate={() => { closeTemporarily(); navigate(tenantPath('/settings?tab=booking')); }}
+                                        onNavigate={() => { closeTemporarily(); navigate(tenantPath('/settings?tab=booking&tour=settings-booking')); }}
                                       />;
-      case 'contract_template': return <OnboardingStepContract onComplete={() => { completeStep('contract_template'); goNext(); }} />;
+      case 'contract_template': return <OnboardingStepSettingsShortcut
+                                        kind="contract"
+                                        onComplete={() => { completeStep('contract_template'); goNext(); }}
+                                        onNavigate={() => { closeTemporarily(); navigate(tenantPath('/settings?tab=contract&tour=settings-contract')); }}
+                                      />;
       case 'invite_team':     return <OnboardingStepInviteTeam onComplete={() => { completeStep('invite_team'); goNext(); }} />;
       case 'google_calendar': return <OnboardingStepGoogleCalendar onComplete={() => { completeStep('google_calendar'); goNext(); }} />;
       case 'mercadopago':     return <OnboardingStepMercadoPago onComplete={() => { completeStep('mercadopago'); goNext(); }} />;

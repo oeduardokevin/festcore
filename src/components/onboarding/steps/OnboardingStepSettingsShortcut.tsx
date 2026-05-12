@@ -1,6 +1,6 @@
-import { ArrowRight, Calendar, Palette } from 'lucide-react';
+import { ArrowRight, Calendar, FileText, Palette } from 'lucide-react';
 
-type ShortcutKind = 'branding' | 'booking';
+type ShortcutKind = 'branding' | 'booking' | 'contract';
 
 const COPY: Record<ShortcutKind, {
   icon: any;
@@ -22,6 +22,13 @@ const COPY: Record<ShortcutKind, {
     description: 'Defina dias de visita, horários disponíveis, texto do convite e cor do card público.',
     button: 'Abrir Agendamento',
     color: '#1F4D3A',
+  },
+  contract: {
+    icon: FileText,
+    title: 'Prepare o contrato padrão do espaço',
+    description: 'Importe seu contrato de locação, revise as regras do espaço e deixe o link de assinatura pronto para usar.',
+    button: 'Abrir Contrato',
+    color: '#5B50F0',
   },
 };
 
