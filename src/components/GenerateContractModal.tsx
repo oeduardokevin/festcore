@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { formatFullAddress } from "@/types";
 import type { Contract, Client } from "@/types";
+import { DEFAULT_CONTRACT_TEMPLATE, renderContractTemplate } from "@/lib/contractSettings";
 
 interface Props {
   contract: Contract;
@@ -50,6 +51,39 @@ function buildContractText(contract: Contract, client: Client, tenantName: strin
   const cnpj = tenantSettings?.cnpj || "";
   const address = tenantSettings?.address || "";
   const phone = tenantSettings?.phone || "";
+  const dateClause = contract.rentalType === "Locação (2 dias)" && contract.eventDateEnd
+    ? `na modalidade de Locação de 2 (dois) dias, compreendendo os dias ${formatDate(contract.eventDate)} e ${formatDate(contract.eventDateEnd)}`
+    : `na data ${formatDate(contract.eventDate)}`;
+  const cityState = tenantSettings?.city_state || tenantSettings?.city || "Ribeirão das Neves - MG";
+  const template = tenantSettings?.contract_template || DEFAULT_CONTRACT_TEMPLATE;
+
+  return renderContractTemplate(template, {
+    tenant_name: tenantName,
+    tenant_cnpj: cnpj,
+    tenant_cnpj_line: cnpj ? `CNPJ: ${cnpj}\n` : "",
+    tenant_address: address,
+    tenant_address_line: address ? `Endereço: ${address}\n` : "",
+    tenant_phone: phone,
+    tenant_phone_line: phone ? `Telefone: ${phone}\n\n` : "\n",
+    client_name: client.name,
+    client_cpf: client.cpf || "Não informado",
+    client_address: clientAddress,
+    client_phone: client.phone || "Não informado",
+    event_date: formatDate(contract.eventDate),
+    event_date_full: formatDateFull(contract.eventDate),
+    event_date_end: contract.eventDateEnd ? formatDate(contract.eventDateEnd) : "",
+    event_date_clause: dateClause,
+    event_type: contract.eventType || "Evento",
+    rental_type: contract.rentalType || "Locação (1 dia)",
+    event_time: contract.eventTime || "dia inteiro",
+    total_value: fmt(contract.totalValue),
+    deposit_percent: contract.depositPercent,
+    deposit_value: fmt(depositValue),
+    remaining_percent: remainingPercent,
+    remaining_value: fmt(remainingValue),
+    city_state: cityState,
+    signature_date: sigDate,
+  }).trim();
 
   return `CONTRATO DE LOCAÇÃO DE ESPAÇO PARA EVENTO
 
@@ -191,6 +225,38 @@ async function generatePDF(contract: Contract, client: Client, tenantName: strin
 
   const addSpace = (h = 3) => { y += h; };
   const checkPage = () => { if (y > 275) { doc.addPage(); addWatermark(); y = 20; } };
+
+  const renderedContractText = buildContractText(contract, client, tenantName, tenantSettings);
+  renderedContractText.split("\n").forEach((rawLine) => {
+    const line = rawLine.trimEnd();
+    if (!line.trim()) {
+      addSpace(3);
+      return;
+    }
+    const isTitle = line === line.toUpperCase() && line.length > 8;
+    addText(line, {
+      bold: isTitle || line.endsWith(":"),
+      size: isTitle ? 12 : 10,
+      center: line.startsWith("CONTRATO "),
+    });
+  });
+
+  if (contractFooter) {
+    checkPage();
+    addSpace(6);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(150, 150, 150);
+    const footerLines = doc.splitTextToSize(contractFooter, usableWidth);
+    for (const line of footerLines) {
+      if (y > 285) break;
+      doc.text(line, margin, y);
+      y += 4;
+    }
+    doc.setTextColor(0, 0, 0);
+  }
+
+  return doc.output("blob");
 
   const depositValue = (contract.totalValue * contract.depositPercent) / 100;
   const remainingPercent = 100 - contract.depositPercent;
@@ -372,9 +438,24 @@ export default function GenerateContractModal({ contract, client, open, onOpenCh
   const [linkCopied, setLinkCopied] = useState(false);
 
   const tenantName = tenant?.name || "Locador";
-  const tenantSettings: Record<string, any> = tenant?.settings
+  const parsedTenantSettings: Record<string, any> = tenant?.settings
     ? (typeof tenant.settings === 'string' ? JSON.parse(tenant.settings) : tenant.settings)
     : {};
+  const tenantAddress = [
+    [tenant?.street, tenant?.number].filter(Boolean).join(", "),
+    tenant?.complement,
+    tenant?.neighborhood,
+    [tenant?.city, tenant?.state].filter(Boolean).join(" - "),
+    tenant?.cep,
+  ].filter(Boolean).join(", ");
+  const tenantSettings: Record<string, any> = {
+    ...parsedTenantSettings,
+    cnpj: tenant?.cnpj || parsedTenantSettings.cnpj || "",
+    phone: tenant?.phone || parsedTenantSettings.phone || "",
+    address: tenantAddress || parsedTenantSettings.address || "",
+    city: tenant?.city || parsedTenantSettings.city || "",
+    city_state: [tenant?.city, tenant?.state].filter(Boolean).join(" - ") || parsedTenantSettings.city_state || "",
+  };
   const contractFooter = tenantSettings.contract_footer || '';
   const contractText = buildContractText(contract, client, tenantName, tenantSettings);
   const fileName = `Contrato ${tenantName} – ${client.name}.pdf`;
@@ -469,7 +550,7 @@ export default function GenerateContractModal({ contract, client, open, onOpenCh
 
   const handleDownload = async () => {
     try {
-      const blob = await generatePDF(contract, client);
+      const blob = await generatePDF(contract, client, tenantName, tenantSettings, contractFooter);
       const url = URL.createObjectURL(blob);
       const link = window.document.createElement("a");
       link.href = url;

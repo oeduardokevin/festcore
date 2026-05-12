@@ -3,6 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Max-Age': '86400',
 };
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -35,7 +37,7 @@ const PAYMENT_COLOR_IDS: Record<string, string> = {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+    return new Response('ok', { status: 200, headers: corsHeaders });
   }
 
   // Parse body early to check for cron action
@@ -303,6 +305,8 @@ Deno.serve(async (req) => {
       .single();
 
     if (action === 'get-auth-url') {
+      const returnTo = typeof body.return_to === 'string' ? body.return_to : null;
+      const statePayload = btoa(JSON.stringify({ user_id: user.id, return_to: returnTo }));
       const redirectUri = `${SUPABASE_URL}/functions/v1/google-oauth-callback`;
       const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       authUrl.searchParams.set('client_id', GOOGLE_CLIENT_ID);
@@ -311,7 +315,7 @@ Deno.serve(async (req) => {
       authUrl.searchParams.set('scope', 'https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/userinfo.email');
       authUrl.searchParams.set('access_type', 'offline');
       authUrl.searchParams.set('prompt', 'consent');
-      authUrl.searchParams.set('state', user.id);
+      authUrl.searchParams.set('state', statePayload);
       return new Response(JSON.stringify({ url: authUrl.toString() }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });

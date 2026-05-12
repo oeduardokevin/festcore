@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { parseLocalDate, formatDateBR } from "@/lib/dateUtils";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Eye, Pencil, Upload, Trash2, CalendarDays, Link2, ExternalLink, FileText, CalendarCheck, Activity, Check, ChevronsUpDown, MapPin } from "lucide-react";
+import { Plus, Search, Eye, Pencil, Upload, Trash2, CalendarDays, FileText, CalendarCheck, Activity, Check, ChevronsUpDown, MapPin } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 import { Badge } from "@/components/ui/badge";
@@ -43,12 +43,31 @@ const EVENT_TYPES: EventType[] = [
 
 const RENTAL_TYPES: RentalType[] = ["Locação (1 dia)", "Locação (2 dias)"];
 
-const EVENT_TIME_SLOTS = [
+const DEFAULT_EVENT_TIME_SLOTS = [
   "08:00 às 20:00",
   "09:00 às 21:00",
   "10:00 às 22:00",
   "11:00 às 23:00",
 ];
+
+function getContractEventTimeSlots(settings: any) {
+  const parsed = typeof settings === "string"
+    ? (() => { try { return JSON.parse(settings); } catch { return {}; } })()
+    : settings || {};
+
+  const ranges = Array.isArray(parsed.contract_event_times) ? parsed.contract_event_times : [];
+  const slots = ranges
+    .map((item: any) => {
+      const start = String(item?.start || "").slice(0, 5);
+      const end = String(item?.end || "").slice(0, 5);
+      return /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end)
+        ? `${start} às ${end}`
+        : null;
+    })
+    .filter(Boolean) as string[];
+
+  return slots.length ? Array.from(new Set(slots)).sort() : DEFAULT_EVENT_TIME_SLOTS;
+}
 
 const emptyForm = {
   clientId: "", eventType: "Aniversário Infantil" as EventType, eventDate: "", eventDateEnd: "",
@@ -76,6 +95,12 @@ export default function Contracts() {
   const [selectedClientOrigin, setSelectedClientOrigin] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pageLoading, setPageLoading] = useState(true);
+  const eventTimeSlots = useMemo(() => {
+    const slots = getContractEventTimeSlots(tenant?.settings);
+    return form.eventTime && !slots.includes(form.eventTime)
+      ? [form.eventTime, ...slots]
+      : slots;
+  }, [tenant?.settings, form.eventTime]);
 
   const validateField = (field: string, value: any, currentForm = form): string => {
     switch (field) {
@@ -381,31 +406,6 @@ export default function Contracts() {
             </div>
           </div>
         ))}
-      </div>
-
-      {/* Link de datas para eventos */}
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-3">
-        <Link2 size={16} className="text-muted-foreground shrink-0" />
-        <span className="text-sm text-muted-foreground truncate flex-1">{window.location.origin}/datas-eventos</span>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            navigator.clipboard.writeText(`${window.location.origin}/datas-eventos`);
-            toast.success("Link copiado!");
-          }}
-          className="gap-1.5 shrink-0"
-        >
-          <Link2 size={14} /> Copiar
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => window.open("/datas-eventos", "_blank")}
-          className="gap-1.5 shrink-0"
-        >
-          <ExternalLink size={14} /> Abrir
-        </Button>
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -732,7 +732,7 @@ export default function Contracts() {
                 <FieldLabel required>Horário do evento</FieldLabel>
                 <Select value={form.eventTime} onValueChange={(v) => { set("eventTime", v); setFieldError("eventTime", validateField("eventTime", v)); }}>
                   <SelectTrigger className={cn("rounded-lg", errors.eventTime && "border-red-500")}><SelectValue placeholder="Selecione o horário" /></SelectTrigger>
-                  <SelectContent>{EVENT_TIME_SLOTS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                  <SelectContent>{eventTimeSlots.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
                 <FieldError message={errors.eventTime} />
               </div>

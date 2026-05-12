@@ -11,6 +11,7 @@ import {
 export default function Plans() {
   const [plans, setPlans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentTenant, setCurrentTenant] = useState<any>(null);
 
   const [openPayment, setOpenPayment] =
   useState(false);
@@ -21,8 +22,44 @@ const [selectedPlan, setSelectedPlan] =
   useEffect(() => {
 
   loadPlans();
+  loadCurrentTenant();
 
 }, []);
+
+const loadCurrentTenant = async () => {
+  try {
+    const cachedSlug = localStorage.getItem("tenant_slug");
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    if (cachedSlug) {
+      const { data } = await (supabase as any)
+        .from("tenants")
+        .select("id, name, slug, plan_id, plan_status")
+        .eq("slug", cachedSlug)
+        .maybeSingle();
+      if (data?.id) {
+        setCurrentTenant(data);
+        return;
+      }
+    }
+
+    const { data: membership } = await (supabase as any)
+      .from("tenant_members")
+      .select("tenants(id, name, slug, plan_id, plan_status)")
+      .eq("user_id", user.id)
+      .eq("is_active", true)
+      .limit(1)
+      .maybeSingle();
+
+    const tenant = Array.isArray(membership?.tenants)
+      ? membership.tenants[0]
+      : membership?.tenants;
+    if (tenant?.id) setCurrentTenant(tenant);
+  } catch (err) {
+    console.error("Erro carregando empresa atual:", err);
+  }
+};
 
 const loadPlans = async () => {
 
@@ -140,7 +177,7 @@ const loadPlans = async () => {
 
       {plans.map((plan) => {
 
-        const currentPlanId = null;
+        const currentPlanId = currentTenant?.plan_id || null;
 
 const isCurrentPlan =
   currentPlanId === plan.id;
@@ -208,7 +245,7 @@ const isDowngrade =
           >
 
             {/* Badge */}
-            {isPopular && (
+            {(isPopular || isCurrentPlan) && (
 
               <div
                 className="
@@ -232,7 +269,7 @@ const isDowngrade =
                   `,
                 }}
               >
-                🔥 Mais popular
+                {isCurrentPlan ? 'Plano atual' : '🔥 Mais popular'}
               </div>
 
             )}
@@ -519,7 +556,17 @@ const isDowngrade =
 
   onClick={() => {
 
+    if (isCurrentPlan) return;
+
     if (isFree) {
+
+      window.location.href = currentTenant?.slug ? `/${currentTenant.slug}/dashboard` : "/cadastro";
+
+      return;
+
+    }
+
+    if (!currentTenant?.id) {
 
       window.location.href = "/cadastro";
 
@@ -632,10 +679,7 @@ const isDowngrade =
 
   plan={selectedPlan}
 
-  tenant={{
-    id: null,
-    slug: null,
-  }}
+  tenant={currentTenant}
 
 />
 

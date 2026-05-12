@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useSearchParams, useParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
 import { PublicPageHeader } from "@/components/public/PublicPageHeader";
@@ -13,6 +13,7 @@ import { jsPDF } from "jspdf";
 import SignBudget from "@/pages/SignBudget";
 import SignContractPayment from "@/components/SignContractPayment";
 import ReservationCountdown from "@/components/ReservationCountdown";
+import { DEFAULT_CONTRACT_TEMPLATE, normalizeContractRules, renderContractTemplate } from "@/lib/contractSettings";
 
 const fmt = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -48,10 +49,45 @@ interface SignatureData {
   reserved_until?: string;
 }
 
-function buildContractText(d: SignatureData, tenantName: string = 'Locador'): string {
+function buildContractText(d: SignatureData, tenantName: string = 'Locador', tenantSettings: Record<string, any> = {}): string {
   const depositValue = (d.total_value * d.deposit_percent) / 100;
   const remainingPercent = 100 - d.deposit_percent;
   const remainingValue = d.total_value - depositValue;
+  const dateClause = d.rental_type === "Locação (2 dias)" && d.event_date_end
+    ? `na modalidade de Locação de 2 (dois) dias, compreendendo os dias ${formatDate(d.event_date)} e ${formatDate(d.event_date_end)}`
+    : `na data ${formatDate(d.event_date)}`;
+  const now = new Date();
+  const months = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const sigDate = `${now.getDate()} de ${months[now.getMonth()]} de ${now.getFullYear()}`;
+  const template = tenantSettings.contract_template || DEFAULT_CONTRACT_TEMPLATE;
+
+  return renderContractTemplate(template, {
+    tenant_name: tenantName,
+    tenant_cnpj: tenantSettings.cnpj || "",
+    tenant_cnpj_line: tenantSettings.cnpj ? `CNPJ: ${tenantSettings.cnpj}\n` : "",
+    tenant_address: tenantSettings.address || "",
+    tenant_address_line: tenantSettings.address ? `Endereço: ${tenantSettings.address}\n` : "",
+    tenant_phone: tenantSettings.phone || "",
+    tenant_phone_line: tenantSettings.phone ? `Telefone: ${tenantSettings.phone}\n\n` : "\n",
+    client_name: d.client_name,
+    client_cpf: d.client_cpf || "Não informado",
+    client_address: d.client_address || "Não informado",
+    client_phone: d.client_phone || "Não informado",
+    event_date: formatDate(d.event_date),
+    event_date_full: formatDateFull(d.event_date),
+    event_date_end: d.event_date_end ? formatDate(d.event_date_end) : "",
+    event_date_clause: dateClause,
+    event_type: d.event_type || "Evento",
+    rental_type: d.rental_type || "Locação (1 dia)",
+    event_time: (d as any).event_time || "dia inteiro",
+    total_value: fmt(d.total_value),
+    deposit_percent: d.deposit_percent,
+    deposit_value: fmt(depositValue),
+    remaining_percent: remainingPercent,
+    remaining_value: fmt(remainingValue),
+    city_state: tenantSettings.city_state || tenantSettings.city || "Ribeirão das Neves - MG",
+    signature_date: sigDate,
+  }).trim();
 
   return `CONTRATO DE LOCAÇÃO DE ESPAÇO PARA EVENTO
 
@@ -138,7 +174,7 @@ async function loadLogoBase64(): Promise<string> {
   });
 }
 
-async function generateSignedPDF(d: SignatureData, signatureDataUrl: string, tenantName: string = 'Locador'): Promise<string> {
+async function generateSignedPDF(d: SignatureData, signatureDataUrl: string, tenantName: string = 'Locador', tenantSettings: Record<string, any> = {}): Promise<string> {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -185,6 +221,41 @@ async function generateSignedPDF(d: SignatureData, signatureDataUrl: string, ten
   };
   const addSpace = (h = 4) => { y += h; };
   const checkPage = () => { if (y > 270) { doc.addPage(); addWatermark(); y = 20; } };
+
+  const renderedContractText = buildContractText(d, tenantName, tenantSettings);
+  renderedContractText.split("\n").forEach((rawLine) => {
+    const line = rawLine.trimEnd();
+    if (!line.trim()) {
+      addSpace(4);
+      return;
+    }
+    const isTitle = line === line.toUpperCase() && line.length > 8;
+    addText(line, {
+      bold: isTitle || line.endsWith(":"),
+      size: isTitle ? 12 : 10,
+      center: line.startsWith("CONTRATO "),
+    });
+  });
+
+  checkPage();
+  addSpace(8);
+  doc.addImage(signatureDataUrl, "PNG", margin, y, 60, 22);
+  y += 25;
+  doc.line(margin, y, margin + 70, y);
+  y += 5;
+  addText(`LOCATÁRIO – ${d.client_name}`, { bold: true });
+  addSpace(8);
+  doc.line(margin, y, margin + 70, y);
+  y += 5;
+  addText(`LOCADOR – ${tenantName}`, { bold: true });
+  y += 1;
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "italic");
+  doc.setTextColor(100, 100, 100);
+  doc.text(`Assinado digitalmente em ${new Date().toLocaleString("pt-BR")}`, margin, y);
+  doc.setTextColor(0, 0, 0);
+
+  return doc.output("datauristring");
 
   const depositValue = (d.total_value * d.deposit_percent) / 100;
   const remainingPercent = 100 - d.deposit_percent;
@@ -330,49 +401,7 @@ async function generateSignedPDF(d: SignatureData, signatureDataUrl: string, ten
   return doc.output("datauristring");
 }
 
-/* ─── Rules data ─── */
-const RULES = [
-  {
-    icon: Users,
-    title: "Capacidade máxima",
-    description: "Nos finais de semana o espaço comporta até 150 pessoas. Durante a semana, o limite é de 100 pessoas. Esse número deve ser respeitado por segurança e conforto.",
-  },
-  {
-    icon: Clock,
-    title: "Horários",
-    description: "Quinta e sexta: das 09h às 21h. Sábado e domingo: até 12 horas de evento dentro do horário permitido. O evento deve terminar dentro do horário combinado em contrato.",
-  },
-  {
-    icon: Sparkles,
-    title: "Entrega e limpeza",
-    description: "O espaço deve ser devolvido organizado e limpo. Caso seja necessário realizar limpeza extra, será cobrada taxa de R$ 250,00.",
-  },
-  {
-    icon: Volume2,
-    title: "Som e ruído",
-    description: "O volume deve ser mantido em nível moderado. É obrigatório respeitar a vizinhança e os horários legais da cidade.",
-  },
-  {
-    icon: Car,
-    title: "Estacionamento",
-    description: "O estacionamento é realizado na rua, em frente ao local.",
-  },
-  {
-    icon: PawPrint,
-    title: "Animais",
-    description: "Não é permitida a entrada de animais no espaço do evento.",
-  },
-  {
-    icon: Cigarette,
-    title: "Fumantes",
-    description: "É proibido fumar em áreas cobertas. Utilize apenas as áreas externas permitidas.",
-  },
-  {
-    icon: Palette,
-    title: "Decoração",
-    description: "A decoração é permitida desde que não danifique o espaço. Não é permitido usar pregos, parafusos ou fitas que prejudiquem paredes e estrutura.",
-  },
-];
+const RULE_ICONS = [Users, Clock, Sparkles, Volume2, Car, PawPrint, Cigarette, Palette];
 
 /* ─── Component ─── */
 export default function SignContract() {
@@ -380,6 +409,29 @@ export default function SignContract() {
   const { slug, tenantSlug } = useParams<{ slug?: string; tenantSlug?: string }>();
   const { tenant: publicTenant, branding } = useTenantPublic(tenantSlug);
   const tenantDisplayName = publicTenant?.name || branding?.name || 'Locador';
+  const tenantSettings = useMemo(() => {
+    const raw = publicTenant?.settings;
+    const tenantAddress = [
+      [publicTenant?.street, publicTenant?.number].filter(Boolean).join(", "),
+      publicTenant?.complement,
+      publicTenant?.neighborhood,
+      [publicTenant?.city, publicTenant?.state].filter(Boolean).join(" - "),
+      publicTenant?.cep,
+    ].filter(Boolean).join(", ");
+    const base = {
+      cnpj: (publicTenant as any)?.cnpj || "",
+      phone: publicTenant?.phone || "",
+      address: tenantAddress,
+      city: publicTenant?.city || "",
+      city_state: [publicTenant?.city, publicTenant?.state].filter(Boolean).join(" - "),
+    };
+    if (!raw) return base;
+    if (typeof raw === "string") {
+      try { return { ...base, ...JSON.parse(raw) }; } catch { return base; }
+    }
+    return { ...base, ...raw };
+  }, [publicTenant]);
+  const contractRules = useMemo(() => normalizeContractRules(tenantSettings), [tenantSettings]);
   const token = searchParams.get("token");
   const [data, setData] = useState<SignatureData | null>(null);
   const [budgetData, setBudgetData] = useState<any>(null);
@@ -393,8 +445,8 @@ export default function SignContract() {
   const lastPos = useRef({ x: 0, y: 0 });
 
   // Rule checkboxes
-  const [checkedRules, setCheckedRules] = useState<boolean[]>(new Array(RULES.length).fill(false));
-  const allRulesChecked = checkedRules.every(Boolean);
+  const [checkedRules, setCheckedRules] = useState<boolean[]>([]);
+  const allRulesChecked = contractRules.length > 0 && checkedRules.length === contractRules.length && checkedRules.every(Boolean);
   const [countdown, setCountdown] = useState<number | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -425,7 +477,7 @@ export default function SignContract() {
 
 
   const currentStep = signed ? 5 : showPayment ? 4 : showSignature ? 3 : allRulesChecked ? 2 : 1;
-  const stepProgress = signed ? 100 : showPayment ? 80 : showSignature ? 60 : allRulesChecked ? 40 : (checkedRules.filter(Boolean).length / RULES.length) * 20;
+  const stepProgress = signed ? 100 : showPayment ? 80 : showSignature ? 60 : allRulesChecked ? 40 : (checkedRules.filter(Boolean).length / contractRules.length) * 20;
 
   const FUNC_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sign-contract`;
 
@@ -452,6 +504,10 @@ export default function SignContract() {
       .catch(() => setError("Erro ao carregar contrato"))
       .finally(() => setLoading(false));
   }, [token, slug]);
+
+  useEffect(() => {
+    setCheckedRules(new Array(contractRules.length).fill(false));
+  }, [contractRules.length]);
 
   // If it's a budget signature, render SignBudget component
   if (budgetData && !loading) {
@@ -543,7 +599,7 @@ export default function SignContract() {
       const sigDataUrl = canvasRef.current!.toDataURL("image/png");
       
       // Generate PDF in background - don't block UI
-      const pdfPromise = generateSignedPDF(data, sigDataUrl, tenantDisplayName);
+      const pdfPromise = generateSignedPDF(data, sigDataUrl, tenantDisplayName, tenantSettings);
       
       // Show payment immediately while PDF generates
       setSigning(false);
@@ -595,7 +651,7 @@ export default function SignContract() {
       </div>
       )}
 
-      <div className="max-w-2xl mx-auto px-4 pb-10">
+      <main className="max-w-2xl mx-auto px-4 py-6 pb-10">
         {/* Progress bar */}
         {data && !loading && !error && (
           <div className="mb-6">
@@ -739,8 +795,8 @@ export default function SignContract() {
               
 
               <div className="grid gap-3">
-                {RULES.map((rule, i) => {
-                  const Icon = rule.icon;
+                {contractRules.map((rule, i) => {
+                  const Icon = RULE_ICONS[i % RULE_ICONS.length];
                   return (
                     <div
                       key={i}
@@ -818,7 +874,7 @@ export default function SignContract() {
                 </Button>
                 {!allRulesChecked && (
                   <p className="text-xs text-muted-foreground mt-3">
-                    Marque todas as regras acima para continuar ({checkedRules.filter(Boolean).length}/{RULES.length})
+                    Marque todas as regras acima para continuar ({checkedRules.filter(Boolean).length}/{contractRules.length})
                   </p>
                 )}
               </div>
@@ -894,7 +950,7 @@ export default function SignContract() {
         <p className="text-center text-[11px] text-muted-foreground mt-8 tracking-wide">
           {tenantDisplayName}{branding?.address ? ' • ' + branding.address : ''}
         </p>
-      </div>
+      </main>
     </div>
   );
 }

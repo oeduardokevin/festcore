@@ -6,9 +6,6 @@ export default function Payments() {
   const [payments, setPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const FREE_PLAN_ID =
-    "5e2d0f41-a4aa-47e8-9f4c-78b712babdcb";
-
   async function loadPayments() {
 
     setLoading(true);
@@ -33,6 +30,7 @@ export default function Payments() {
   }
 
   async function approvePayment(payment: any) {
+    const now = new Date().toISOString();
 
     await supabase
       .from("tenants")
@@ -40,8 +38,36 @@ export default function Payments() {
         plan_id: payment.plan_id,
         plan_status: "active",
         access_blocked: false,
+        plan_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       })
       .eq("id", payment.tenant_id);
+
+    const { data: onboarding } = await (supabase as any)
+      .from("tenant_onboarding")
+      .select("id, completed_steps")
+      .eq("tenant_id", payment.tenant_id)
+      .maybeSingle();
+
+    if (onboarding?.id) {
+      await (supabase as any)
+        .from("tenant_onboarding")
+        .update({
+          plan_upgraded_at: now,
+          upgrade_onboarding_shown: false,
+          updated_at: now,
+        })
+        .eq("id", onboarding.id);
+    } else {
+      await (supabase as any)
+        .from("tenant_onboarding")
+        .insert({
+          tenant_id: payment.tenant_id,
+          completed: false,
+          completed_steps: [],
+          plan_upgraded_at: now,
+          upgrade_onboarding_shown: false,
+        });
+    }
 
     await supabase
       .from("payment_proofs")
@@ -57,14 +83,6 @@ export default function Payments() {
   }
 
   async function rejectPayment(payment: any) {
-
-    await supabase
-      .from("tenants")
-      .update({
-        plan_id: FREE_PLAN_ID,
-        plan_status: "trial",
-      })
-      .eq("id", payment.tenant_id);
 
     await supabase
       .from("payment_proofs")
@@ -111,19 +129,17 @@ export default function Payments() {
 
         <div className="space-y-4">
 
+          {payments.length === 0 && (
+            <div className="rounded-3xl border p-8 text-center text-muted-foreground">
+              Nenhum comprovante enviado ainda.
+            </div>
+          )}
+
           {payments.map((payment) => (
 
             <div
               key={payment.id}
-              className="
-                border
-                rounded-3xl
-                p-5
-                flex
-                items-center
-                justify-between
-                gap-4
-              "
+              className="border rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
             >
 
               <div className="space-y-1">
@@ -146,7 +162,10 @@ export default function Payments() {
 
                   R$
                   {" "}
-                  {payment.amount}
+                  {Number(payment.amount || 0).toLocaleString("pt-BR", {
+                    style: "currency",
+                    currency: "BRL",
+                  })}
 
                 </p>
 
@@ -172,7 +191,7 @@ export default function Payments() {
 
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
 
                 <a
                   href={payment.proof_url}
@@ -191,12 +210,14 @@ export default function Payments() {
                   onClick={() =>
                     approvePayment(payment)
                   }
+                  disabled={payment.status === "approved"}
                   className="
                     bg-green-600
                     text-white
                     rounded-2xl
                     px-4
                     py-2
+                    disabled:opacity-50
                   "
                 >
                   Aprovar
@@ -206,12 +227,14 @@ export default function Payments() {
                   onClick={() =>
                     rejectPayment(payment)
                   }
+                  disabled={payment.status === "rejected"}
                   className="
                     bg-red-600
                     text-white
                     rounded-2xl
                     px-4
                     py-2
+                    disabled:opacity-50
                   "
                 >
                   Rejeitar

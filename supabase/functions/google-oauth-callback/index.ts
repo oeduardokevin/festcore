@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
 
   const url = new URL(req.url);
   const code = url.searchParams.get('code');
-  const state = url.searchParams.get('state'); // contains user_id
+  const state = url.searchParams.get('state'); // contains user_id or encoded { user_id, return_to }
   const error = url.searchParams.get('error');
 
   const GOOGLE_CLIENT_ID = Deno.env.get('GOOGLE_CLIENT_ID')!;
@@ -34,6 +34,11 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const { userId, returnTo } = parseState(state);
+    if (!userId) {
+      return new Response('Invalid state', { status: 400 });
+    }
+
     // Exchange code for tokens
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -71,7 +76,7 @@ Deno.serve(async (req) => {
     const { error: upsertError } = await supabase
       .from('google_settings')
       .upsert({
-        user_id: state,
+        user_id: userId,
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || null,
         token_expires_at: expiresAt,
@@ -91,7 +96,7 @@ Deno.serve(async (req) => {
 
     return new Response(null, {
       status: 302,
-      headers: { Location: `${getAppUrl()}/settings?google=connected` },
+      headers: { Location: addGoogleStatus(returnTo || `${getAppUrl()}/settings`, 'connected') },
     });
   } catch (err) {
     console.error('OAuth callback error:', err);
@@ -103,5 +108,28 @@ Deno.serve(async (req) => {
 });
 
 function getAppUrl(): string {
-  return 'https://id-preview--2be1c4ed-99ee-4826-af5d-0ea72148bdcf.lovable.app';
+  return Deno.env.get('APP_URL') || Deno.env.get('SITE_URL') || Deno.env.get('PUBLIC_SITE_URL') || 'http://localhost:5173';
+}
+
+function parseState(state: string): { userId: string; returnTo: string | null } {
+  try {
+    const parsed = JSON.parse(atob(state));
+    return {
+      userId: parsed.user_id || parsed.userId || '',
+      returnTo: typeof parsed.return_to === 'string' ? parsed.return_to : null,
+    };
+  } catch {
+    return { userId: state, returnTo: null };
+  }
+}
+
+function addGoogleStatus(baseUrl: string, status: string): string {
+  try {
+    const url = new URL(baseUrl);
+    url.searchParams.set('google', status);
+    return url.toString();
+  } catch {
+    const separator = baseUrl.includes('?') ? '&' : '?';
+    return `${baseUrl}${separator}google=${status}`;
+  }
 }

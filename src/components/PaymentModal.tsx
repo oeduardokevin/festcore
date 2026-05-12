@@ -123,24 +123,12 @@ export default function PaymentModal({
       throw insertResponse.error;
     }
 
-    const updateResponse =
-      await supabase
-        .from("tenants")
-        .update({
+    await supabase
+      .from("tenants")
+      .update({ plan_status: "pending_payment" })
+      .eq("id", tenant.id);
 
-          plan_id: plan.id,
-          plan_status: "active",
-
-        })
-        .eq("id", tenant.id)
-        .select();
-
-    if (updateResponse.error) {
-      console.error(updateResponse.error);
-      throw updateResponse.error;
-    }
-
-    alert("Comprovante enviado com sucesso!");
+    alert("Comprovante enviado com sucesso! Aguarde a aprovação do admin.");
 
     window.location.href = `/${tenant.slug}/settings?tab=plano`;
 
@@ -456,8 +444,8 @@ export default function PaymentModal({
             mb-5
           ">
 
-            Seu acesso será liberado automaticamente
-            após envio do comprovante.
+            Seu comprovante será enviado para análise.
+            O plano será liberado após aprovação.
 
             <br />
 

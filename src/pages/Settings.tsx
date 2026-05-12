@@ -8,14 +8,18 @@ import {
   ArrowRight, Lock, Palette, Instagram,
   Globe, MessageCircle, Facebook, Youtube,
   Image, Sparkles, MapPin, Phone, Mail,
-  Clock, Copy, Plus, Trash2,
+  Clock, Copy, Plus, Trash2, FileText, Package,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
+import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
 import { cnpjMask, phoneMask, cepMask } from '@/lib/masks';
+import { DEFAULT_CONTRACT_RULES, DEFAULT_CONTRACT_TEMPLATE, type ContractRule } from '@/lib/contractSettings';
+import CatalogSettingsTab from '@/components/CatalogSettingsTab';
+import MercadoPagoSettingsTab from '@/components/MercadoPagoSettingsTab';
 
-type SettingsTab = 'company' | 'branding' | 'booking' | 'integrations' | 'team' | 'plan';
+type SettingsTab = 'company' | 'branding' | 'booking' | 'contract' | 'catalog' | 'integrations' | 'team' | 'plan';
 type BookingSettings = {
   allowed_days: number[];
   available_hours: string[];
@@ -24,6 +28,11 @@ type BookingSettings = {
   card_color: string;
   duration_minutes: number;
   is_free: boolean;
+};
+
+type ContractEventTime = {
+  start: string;
+  end: string;
 };
 
 const DAY_OPTIONS = [
@@ -45,6 +54,13 @@ const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   duration_minutes: 60,
   is_free: true,
 };
+
+const DEFAULT_CONTRACT_EVENT_TIMES: ContractEventTime[] = [
+  { start: '08:00', end: '20:00' },
+  { start: '09:00', end: '21:00' },
+  { start: '10:00', end: '22:00' },
+  { start: '11:00', end: '23:00' },
+];
 
 function parseTenantSettings(settings: any): Record<string, any> {
   if (!settings) return {};
@@ -112,6 +128,12 @@ export default function Settings() {
       'agendamento':  'booking',
       'booking':      'booking',
       'visitas':      'booking',
+      'contrato':     'contract',
+      'contratos':    'contract',
+      'contract':     'contract',
+      'catalogo':     'catalog',
+      'catálogo':     'catalog',
+      'catalog':      'catalog',
       'integracoes':  'integrations',
       'integrations': 'integrations',
       'equipe':       'team',
@@ -126,6 +148,8 @@ export default function Settings() {
     { id: 'company',      label: 'Empresa',    icon: Building2 },
     { id: 'branding',     label: 'Branding',   icon: Palette },
     { id: 'booking',      label: 'Agendamento', icon: Calendar },
+    { id: 'contract',     label: 'Contrato',    icon: FileText },
+    { id: 'catalog',      label: 'Catálogo',    icon: Package },
     { id: 'integrations', label: 'Integrações', icon: Link2 },
     { id: 'team',         label: 'Equipe',      icon: Users },
     { id: 'plan',         label: 'Plano',       icon: CreditCard },
@@ -153,25 +177,29 @@ export default function Settings() {
       </div>
 
       {/* Abas */}
-      <div className="flex gap-1 mb-6 p-1 rounded-2xl" style={{ background: '#F7F8FA', border: '1px solid #EAECF0' }}>
+      <div className="mb-6 rounded-2xl overflow-hidden" style={{ background: '#F7F8FA', border: '1px solid #EAECF0' }}>
+        <div className="flex gap-1 p-1 overflow-x-auto overflow-y-hidden">
         {tabs.map(tab => (
           <button key={tab.id} onClick={() => { setActiveTab(tab.id); setSearchParams({ tab: tab.id }); }}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all"
+                  className="flex-1 min-w-fit flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all whitespace-nowrap"
                   style={{
                     background: activeTab === tab.id ? 'white' : 'transparent',
                     color: activeTab === tab.id ? '#5B50F0' : '#667085',
-                    boxShadow: activeTab === tab.id ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                    boxShadow: activeTab === tab.id ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
                   }}>
             <tab.icon size={15} />
             {tab.label}
           </button>
         ))}
+        </div>
       </div>
 
       {/* Conteúdo */}
       {activeTab === 'company'      && <CompanyTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Dados salvos com sucesso!'); }} />}
       {activeTab === 'branding'     && <BrandingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Branding atualizado!'); }} />}
       {activeTab === 'booking'      && <BookingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Agendamento atualizado!'); }} showToast={showToast} />}
+      {activeTab === 'contract'     && <ContractTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Contrato atualizado!'); }} showToast={showToast} />}
+      {activeTab === 'catalog'      && <CatalogSettingsTab />}
       {activeTab === 'integrations' && <IntegrationsTab tenant={tenant} canAccess={canAccess} onSave={() => { refreshTenant(); showToast('Integração atualizada!'); }} showToast={showToast} />}
       {activeTab === 'team'         && <TeamTab tenant={tenant} plan={plan} showToast={showToast} />}
       {activeTab === 'plan'         && <PlanTab plan={plan} isTrialing={isTrialing} trialDaysLeft={trialDaysLeft} />}
@@ -783,41 +811,86 @@ function IntegrationsTab({
         onSave={onSave}
         showToast={showToast}
       />
-      <MercadoPagoCard
-        tenant={tenant}
-        locked={!canAccess('integration_mercadopago')}
-        onSave={onSave}
-        showToast={showToast}
-      />
+      {!canAccess('integration_mercadopago') ? (
+        <IntegrationCard
+          icon={<Wallet size={22} color="#EF6820" />}
+          iconBg="#FFF6ED"
+          title="Mercado Pago"
+          description="Receba pagamentos online diretamente nos contratos enviados aos clientes"
+          connected={false}
+          locked
+          planRequired="Pro"
+          connectedLabel="Conectado — pagamentos online habilitados"
+        >
+          <span />
+        </IntegrationCard>
+      ) : (
+        <MercadoPagoSettingsTab />
+      )}
     </div>
   );
 }
 
 // Card: Google Agenda
 function GoogleCalendarCard({ tenant, locked, onSave, showToast }: any) {
-  const connected = tenant?.google_calendar_enabled;
-  const settingsUrl = tenant?.slug
-    ? `${window.location.origin}/${tenant.slug}/settings?tab=integrations`
-    : `${window.location.origin}/auth`;
+  const {
+    settings,
+    loading,
+    fetchSettings,
+    getAuthUrl,
+    disconnect,
+    getCalendars,
+    setCalendar,
+  } = useGoogleCalendar();
+  const [calendars, setCalendars] = useState<any[]>([]);
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const connected = Boolean(settings?.is_connected);
+
+  useEffect(() => {
+    fetchSettings();
+  }, [fetchSettings]);
+
+  useEffect(() => {
+    if (!connected) {
+      setCalendars([]);
+      return;
+    }
+
+    setCalendarLoading(true);
+    getCalendars()
+      .then(setCalendars)
+      .catch(() => setCalendars([]))
+      .finally(() => setCalendarLoading(false));
+  }, [connected, getCalendars]);
 
   const handleConnect = async () => {
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        scopes: 'https://www.googleapis.com/auth/calendar',
-        redirectTo: settingsUrl,
-      },
-    });
+    try {
+      const returnTo = tenant?.slug
+        ? `${window.location.origin}/${tenant.slug}/settings?tab=integrations`
+        : `${window.location.origin}/auth`;
+      const url = await getAuthUrl(returnTo);
+      window.location.href = url;
+    } catch (e: any) {
+      showToast(e?.message || 'Não foi possível iniciar a conexão com Google', 'error');
+    }
   };
 
   const handleDisconnect = async () => {
     if (!tenant || !confirm('Desconectar o Google Agenda?')) return;
-    await (supabase as any).from('tenants').update({
-      google_calendar_enabled: false,
-      google_calendar_token: null,
-    }).eq('id', tenant.id);
+    await disconnect();
     onSave();
     showToast('Google Agenda desconectado');
+  };
+
+  const handleCalendarChange = async (calendarId: string) => {
+    const calendar = calendars.find(item => item.id === calendarId);
+    try {
+      await setCalendar(calendarId, calendar?.summary || calendarId);
+      await fetchSettings();
+      showToast('Calendário do Google atualizado');
+    } catch (e: any) {
+      showToast(e?.message || 'Não foi possível atualizar o calendário', 'error');
+    }
   };
 
   return (
@@ -832,16 +905,47 @@ function GoogleCalendarCard({ tenant, locked, onSave, showToast }: any) {
       connectedLabel="Conectado — eventos sincronizando automaticamente"
     >
       {connected ? (
-        <button onClick={handleDisconnect}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
-                style={{ background: '#FFF1F3', color: '#E11D48' }}>
-          <Unlink size={14} /> Desconectar
-        </button>
+        <div className="space-y-3">
+          <div className="rounded-xl border p-3" style={{ borderColor: '#EAECF0', background: '#F9FAFB' }}>
+            <p className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: '#667085' }}>
+              Calendário usado pelo CRM
+            </p>
+            <select
+              value={settings?.calendar_id || 'primary'}
+              onChange={e => handleCalendarChange(e.target.value)}
+              disabled={calendarLoading || calendars.length === 0}
+              className="w-full border rounded-xl px-3 py-2 text-sm bg-white outline-none"
+              style={{ borderColor: '#EAECF0' }}
+            >
+              {calendars.length === 0 ? (
+                <option value={settings?.calendar_id || 'primary'}>
+                  {calendarLoading ? 'Carregando calendários...' : settings?.calendar_name || 'Calendário principal'}
+                </option>
+              ) : (
+                calendars.map(calendar => (
+                  <option key={calendar.id} value={calendar.id}>
+                    {calendar.summary}{calendar.primary ? ' (principal)' : ''}
+                  </option>
+                ))
+              )}
+            </select>
+            {settings?.connected_email && (
+              <p className="text-xs mt-2" style={{ color: '#667085' }}>
+                Conta conectada: <strong>{settings.connected_email}</strong>
+              </p>
+            )}
+          </div>
+          <button onClick={handleDisconnect}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+                  style={{ background: '#FFF1F3', color: '#E11D48' }}>
+            <Unlink size={14} /> Desconectar
+          </button>
+        </div>
       ) : (
-        <button onClick={handleConnect}
+        <button onClick={handleConnect} disabled={loading}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"
                 style={{ background: '#2E90FA' }}>
-          <ExternalLink size={14} /> Entrar com Google
+          <ExternalLink size={14} /> {loading ? 'Conectando...' : 'Entrar com Google'}
         </button>
       )}
     </IntegrationCard>
@@ -1265,6 +1369,407 @@ function PlanTab({ plan, isTrialing, trialDaysLeft }: {
 }
 
 // ══════════════════════════════════════════════════════════
+// ABA: CONTRATO
+// ══════════════════════════════════════════════════════════
+function ContractTab({
+  tenant,
+  onSave,
+  showToast,
+}: {
+  tenant: any;
+  onSave: () => void;
+  showToast: (msg: string, type?: 'success' | 'error') => void;
+}) {
+  const [template, setTemplate] = useState(DEFAULT_CONTRACT_TEMPLATE);
+  const [footer, setFooter] = useState('');
+  const [rules, setRules] = useState<ContractRule[]>(DEFAULT_CONTRACT_RULES);
+  const [eventTimes, setEventTimes] = useState<ContractEventTime[]>(DEFAULT_CONTRACT_EVENT_TIMES);
+  const [eventStart, setEventStart] = useState('09:00');
+  const [eventEnd, setEventEnd] = useState('21:00');
+  const [contractFile, setContractFile] = useState<File | null>(null);
+  const [uploadedName, setUploadedName] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const currentSettings = parseTenantSettings(tenant?.settings);
+    setTemplate(currentSettings.contract_template || DEFAULT_CONTRACT_TEMPLATE);
+    setFooter(currentSettings.contract_footer || '');
+    setRules(Array.isArray(currentSettings.contract_rules) && currentSettings.contract_rules.length
+      ? currentSettings.contract_rules.map((rule: any, index: number) => ({
+          id: String(rule.id || `rule-${index + 1}`),
+          title: String(rule.title || ''),
+          description: String(rule.description || ''),
+        }))
+      : DEFAULT_CONTRACT_RULES);
+    setEventTimes(Array.isArray(currentSettings.contract_event_times) && currentSettings.contract_event_times.length
+      ? currentSettings.contract_event_times
+          .map((item: any) => ({
+            start: normalizeHour(String(item?.start || '')),
+            end: normalizeHour(String(item?.end || '')),
+          }))
+          .filter((item: ContractEventTime) => item.start && item.end)
+      : DEFAULT_CONTRACT_EVENT_TIMES);
+    setUploadedName(currentSettings.contract_template_file_name || '');
+  }, [tenant?.id, tenant?.settings]);
+
+  const updateRule = (index: number, key: keyof ContractRule, value: string) => {
+    setRules(prev => prev.map((rule, i) => i === index ? { ...rule, [key]: value } : rule));
+  };
+
+  const addRule = () => setRules(prev => [...prev, { id: `rule-${Date.now()}`, title: '', description: '' }]);
+  const removeRule = (index: number) => setRules(prev => prev.filter((_, i) => i !== index));
+
+  const addEventTime = () => {
+    const start = normalizeHour(eventStart);
+    const end = normalizeHour(eventEnd);
+    if (!start || !end) {
+      showToast('Informe início e fim válidos.', 'error');
+      return;
+    }
+    if (start >= end) {
+      showToast('O horário final precisa ser depois do início.', 'error');
+      return;
+    }
+    setEventTimes(prev => {
+      const exists = prev.some(item => item.start === start && item.end === end);
+      return exists ? prev : [...prev, { start, end }].sort((a, b) => a.start.localeCompare(b.start));
+    });
+  };
+
+  const removeEventTime = (index: number) => {
+    setEventTimes(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleAnalyzeContract = async () => {
+    if (!tenant || !contractFile) {
+      showToast('Escolha um arquivo de contrato primeiro.', 'error');
+      return;
+    }
+
+    setAnalyzing(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', contractFile);
+      formData.append('tenant_id', tenant.id);
+
+      const { data, error } = await supabase.functions.invoke('parse-contract-pdf', { body: formData });
+      if (error) throw error;
+
+      const extractedText = data?.contract_text || data?.text || data?.summary || '';
+      if (typeof extractedText === 'string' && extractedText.trim()) {
+        setTemplate(extractedText.trim());
+        showToast('Contrato lido pela IA e aplicado como modelo.');
+      } else {
+        showToast('Arquivo importado. Ajuste o modelo no campo abaixo antes de salvar.');
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Não foi possível ler o contrato automaticamente. Você ainda pode editar o modelo manualmente.', 'error');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!tenant) return;
+    setSaving(true);
+    try {
+      const currentSettings = parseTenantSettings(tenant.settings);
+      let contractFileUrl = currentSettings.contract_template_file_url || '';
+      let contractFileName = currentSettings.contract_template_file_name || '';
+
+      if (contractFile) {
+        const ext = contractFile.name.split('.').pop() || 'pdf';
+        const path = `${tenant.id}/contracts/template-${Date.now()}.${ext}`;
+        const { error: storageError } = await supabase.storage
+          .from('tenant-assets')
+          .upload(path, contractFile, { upsert: true, contentType: contractFile.type || 'application/pdf' });
+        if (storageError) throw storageError;
+
+        const { data: urlData } = supabase.storage.from('tenant-assets').getPublicUrl(path);
+        contractFileUrl = urlData.publicUrl;
+        contractFileName = contractFile.name;
+      }
+
+      const cleanRules = rules
+        .map(rule => ({
+          id: rule.id || `rule-${Date.now()}`,
+          title: rule.title.trim(),
+          description: rule.description.trim(),
+        }))
+        .filter(rule => rule.title && rule.description);
+
+      if (!eventTimes.length) {
+        showToast('Adicione pelo menos uma faixa de horário do evento.', 'error');
+        return;
+      }
+
+      const updatedSettings = {
+        ...currentSettings,
+        contract_template: template || DEFAULT_CONTRACT_TEMPLATE,
+        contract_footer: footer,
+        contract_rules: cleanRules.length ? cleanRules : DEFAULT_CONTRACT_RULES,
+        contract_event_times: eventTimes.length ? eventTimes : DEFAULT_CONTRACT_EVENT_TIMES,
+        contract_template_file_url: contractFileUrl,
+        contract_template_file_name: contractFileName,
+        contract_template_updated_at: new Date().toISOString(),
+      };
+
+      const { error } = await (supabase as any)
+        .from('tenants')
+        .update({ settings: updatedSettings })
+        .eq('id', tenant.id);
+      if (error) throw error;
+
+      setContractFile(null);
+      setUploadedName(contractFileName);
+      onSave();
+    } catch (err: any) {
+      showToast(err?.message || 'Erro ao salvar configurações do contrato.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const labelClass = 'block text-xs font-bold uppercase tracking-wide mb-1.5';
+  const labelStyle = { color: '#667085' };
+  const inputClass = 'w-full border rounded-xl px-4 py-2.5 text-sm font-medium outline-none transition-all';
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <div className="flex items-start justify-between gap-4 mb-5">
+          <div>
+            <p className={labelClass} style={{ ...labelStyle, marginBottom: 4 }}>Modelo de contrato</p>
+            <h2 className="text-lg font-extrabold" style={{ color: '#0F1117' }}>Contrato padrão do espaço</h2>
+            <p className="text-sm mt-1" style={{ color: '#667085' }}>
+              Importe o seu contrato de locação ou edite o texto usado nos próximos contratos.
+            </p>
+          </div>
+          <FileText size={22} style={{ color: '#5B50F0' }} />
+        </div>
+
+        <div className="rounded-2xl border p-4 mb-4" style={{ borderColor: '#EAECF0', background: '#F9FAFB' }}>
+          <label className={labelClass} style={labelStyle}>Importar contrato existente</label>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <label className="flex-1 inline-flex items-center gap-2 px-4 py-3 rounded-xl border bg-white text-sm font-semibold cursor-pointer"
+                   style={{ borderColor: '#EAECF0', color: '#344054' }}>
+              <Upload size={15} />
+              {contractFile?.name || uploadedName || 'Escolher PDF, DOC ou DOCX'}
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                className="hidden"
+                onChange={e => setContractFile(e.target.files?.[0] || null)}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleAnalyzeContract}
+              disabled={analyzing || !contractFile}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold text-white disabled:opacity-50"
+              style={{ background: '#1F4D3A' }}
+            >
+              <Sparkles size={15} />
+              {analyzing ? 'Lendo...' : 'Ler com IA'}
+            </button>
+          </div>
+          <p className="text-xs mt-2" style={{ color: '#98A2B3' }}>
+            A IA tenta transformar o arquivo importado em um modelo editável. Revise o texto antes de salvar.
+          </p>
+        </div>
+
+        <label className={labelClass} style={labelStyle}>Texto do contrato padrão</label>
+        <textarea
+          value={template}
+          onChange={e => setTemplate(e.target.value)}
+          rows={16}
+          className={`${inputClass} resize-y font-mono leading-relaxed`}
+          style={{ borderColor: '#EAECF0', color: '#0F1117' }}
+        />
+        <p className="text-xs mt-2" style={{ color: '#98A2B3' }}>
+          Variáveis disponíveis: {'{{tenant_name}}'}, {'{{client_name}}'}, {'{{event_date_clause}}'}, {'{{event_time}}'}, {'{{total_value}}'}, {'{{deposit_value}}'}.
+        </p>
+      </div>
+
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <p className={labelClass} style={{ ...labelStyle, marginBottom: 4 }}>Horários de evento</p>
+            <p className="text-sm" style={{ color: '#667085' }}>
+              Essas faixas aparecem no campo “Horário do evento” ao criar um novo contrato.
+            </p>
+          </div>
+          <Clock size={20} style={{ color: '#1F4D3A' }} />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 mb-4">
+          <div>
+            <label className={labelClass} style={labelStyle}>Início</label>
+            <input
+              type="time"
+              value={eventStart}
+              onChange={e => setEventStart(e.target.value)}
+              className={inputClass}
+              style={{ borderColor: '#EAECF0', color: '#0F1117' }}
+            />
+          </div>
+          <div>
+            <label className={labelClass} style={labelStyle}>Fim</label>
+            <input
+              type="time"
+              value={eventEnd}
+              onChange={e => setEventEnd(e.target.value)}
+              className={inputClass}
+              style={{ borderColor: '#EAECF0', color: '#0F1117' }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={addEventTime}
+            className="self-end inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
+            style={{ background: '#1F4D3A' }}
+          >
+            <Plus size={15} /> Adicionar
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2 mb-4">
+          <button
+            type="button"
+            onClick={() => setEventTimes([{ start: '09:00', end: '20:00' }])}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+            style={{ background: '#ECFDF3', color: '#047857' }}
+          >
+            09h às 20h
+          </button>
+          <button
+            type="button"
+            onClick={() => setEventTimes([{ start: '08:00', end: '18:00' }])}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+            style={{ background: '#F2F4F7', color: '#475467' }}
+          >
+            08h às 18h
+          </button>
+          <button
+            type="button"
+            onClick={() => setEventTimes([])}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+            style={{ background: '#FFF1F3', color: '#E11D48' }}
+          >
+            Limpar
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {eventTimes.map((item, index) => (
+            <div
+              key={`${item.start}-${item.end}-${index}`}
+              className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3"
+              style={{ borderColor: '#EAECF0' }}
+            >
+              <span className="text-sm font-bold" style={{ color: '#0F1117' }}>
+                {item.start} às {item.end}
+              </span>
+              <button
+                type="button"
+                onClick={() => removeEventTime(index)}
+                className="h-8 w-8 rounded-lg flex items-center justify-center"
+                style={{ color: '#E11D48' }}
+                aria-label="Remover horário de evento"
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {!eventTimes.length && (
+          <p className="text-sm mt-3" style={{ color: '#E11D48' }}>
+            Adicione pelo menos uma faixa antes de salvar.
+          </p>
+        )}
+      </div>
+
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <p className={labelClass} style={{ ...labelStyle, marginBottom: 4 }}>Regras do espaço</p>
+            <p className="text-sm" style={{ color: '#667085' }}>
+              Essas regras aparecem no link público de assinatura antes da pessoa assinar.
+            </p>
+          </div>
+          <button type="button" onClick={addRule}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold text-white"
+                  style={{ background: '#1F4D3A' }}>
+            <Plus size={15} /> Adicionar
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {rules.map((rule, index) => (
+            <div key={rule.id || index} className="grid grid-cols-1 sm:grid-cols-[0.75fr_1.25fr_auto] gap-3 rounded-2xl border p-3"
+                 style={{ borderColor: '#EAECF0' }}>
+              <input
+                value={rule.title}
+                onChange={e => updateRule(index, 'title', e.target.value)}
+                placeholder="Título da regra"
+                className={inputClass}
+                style={{ borderColor: '#EAECF0', color: '#0F1117' }}
+              />
+              <input
+                value={rule.description}
+                onChange={e => updateRule(index, 'description', e.target.value)}
+                placeholder="Descrição que o cliente precisa aceitar"
+                className={inputClass}
+                style={{ borderColor: '#EAECF0', color: '#0F1117' }}
+              />
+              <button
+                type="button"
+                onClick={() => removeRule(index)}
+                className="h-11 w-11 rounded-xl border flex items-center justify-center"
+                style={{ borderColor: '#FEE2E2', color: '#E11D48' }}
+                aria-label="Remover regra"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <p className={labelClass} style={{ ...labelStyle, marginBottom: 16 }}>Documentos</p>
+        <label className={labelClass} style={labelStyle}>Rodapé personalizado do contrato</label>
+        <textarea
+          value={footer}
+          onChange={e => setFooter(e.target.value)}
+          placeholder="Texto adicional no rodapé do PDF do contrato..."
+          rows={3}
+          className={`${inputClass} resize-none`}
+          style={{ borderColor: '#EAECF0', color: '#0F1117' }}
+        />
+        <p className="text-xs mt-1.5" style={{ color: '#98A2B3' }}>
+          Aparece abaixo das assinaturas no PDF do contrato.
+        </p>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-50"
+          style={{ background: '#1F4D3A' }}
+        >
+          <Save size={16} />
+          {saving ? 'Salvando...' : 'Salvar contrato'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════
 // ABA: BRANDING
 // ══════════════════════════════════════════════════════════
 function BrandingTab({ tenant, onSave }: { tenant: any; onSave: () => void }) {
@@ -1284,7 +1789,6 @@ function BrandingTab({ tenant, onSave }: { tenant: any; onSave: () => void }) {
     website: '',
     whatsapp: '',
     primary_color: '#5B50F0',
-    contract_footer: '',
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -1304,7 +1808,6 @@ function BrandingTab({ tenant, onSave }: { tenant: any; onSave: () => void }) {
     website:         s.website         || '',
     whatsapp:        s.whatsapp        || tenant?.phone || '',
     primary_color:   s.primary_color   || '#5B50F0',
-    contract_footer: s.contract_footer || '',
   });
 
   if (tenant?.logo_url) {
@@ -1561,24 +2064,6 @@ setLogoPreview(previewUrl);
             {textField('YouTube', 'youtube', 'link do canal')}
           </div>
           {textField('Site da empresa', 'website', 'https://seusite.com.br')}
-        </div>
-      </div>
-
-      {/* Contratos */}
-      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
-        <p className={labelClass} style={{ ...labelStyle, marginBottom: 16 }}>Contratos e Documentos</p>
-        <div>
-          <label className={labelClass} style={labelStyle}>Rodape personalizado do contrato</label>
-          <textarea value={form.contract_footer} onChange={e => setField('contract_footer', e.target.value)}
-                    placeholder="Texto adicional no rodape do PDF do contrato..."
-                    rows={3}
-                    className="w-full border rounded-xl px-4 py-2.5 text-sm font-medium outline-none transition-all resize-none"
-                    style={{ borderColor: '#EAECF0', color: '#0F1117' }}
-                    onFocus={e => (e.target.style.borderColor = accentColor)}
-                    onBlur={e => (e.target.style.borderColor = '#EAECF0')} />
-          <p className="text-xs mt-1.5" style={{ color: '#98A2B3' }}>
-            Aparece abaixo das assinaturas no PDF do contrato.
-          </p>
         </div>
       </div>
 

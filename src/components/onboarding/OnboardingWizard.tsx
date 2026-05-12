@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTenant } from '@/contexts/TenantContext';
 import {
   CheckCircle2, Circle, Lock, X, ChevronRight,
   Upload, Building2, BookOpen, Users,
-  Calendar, CreditCard, ArrowRight, Sparkles,
+  Calendar, CreditCard, ArrowRight, Sparkles, Palette, FileText,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useOnboarding, ALL_STEPS, OnboardingStep } from '@/hooks/useOnboarding';
@@ -14,11 +14,16 @@ import { OnboardingStepGuide } from './steps/OnboardingStepGuide';
 import { OnboardingStepInviteTeam } from './steps/OnboardingStepInviteTeam';
 import { OnboardingStepGoogleCalendar } from './steps/OnboardingStepGoogleCalendar';
 import { OnboardingStepMercadoPago } from './steps/OnboardingStepMercadoPago';
+import { OnboardingStepContract } from './steps/OnboardingStepContract';
+import { OnboardingStepSettingsShortcut } from './steps/OnboardingStepSettingsShortcut';
 
 const STEP_ICONS: Record<string, LucideIcon> = {
   logo:            Upload,
   company_info:    Building2,
   guide:           BookOpen,
+  branding:        Palette,
+  booking_link:    Calendar,
+  contract_template: FileText,
   invite_team:     Users,
   google_calendar: Calendar,
   mercadopago:     CreditCard,
@@ -26,14 +31,15 @@ const STEP_ICONS: Record<string, LucideIcon> = {
 
 // BUG-015: steps that manage their own advance button — footer "Próximo" is redundant for these
 const SELF_NAVIGATING_STEPS = new Set([
-  'logo', 'company_info', 'guide', 'invite_team', 'google_calendar', 'mercadopago',
+  'logo', 'company_info', 'guide', 'branding', 'booking_link', 'contract_template',
+  'invite_team', 'google_calendar', 'mercadopago',
 ]);
 
 export function OnboardingWizard() {
   const { tenant } = useTenant();
   const navigate = useNavigate();
   const {
-    show, visibleSteps, isStepLocked, isStepCompleted,
+    show, visibleSteps, completedSteps, isStepLocked, isStepCompleted,
     isUpgradeFlow, upgradePlanName, completeStep,
     finishOnboarding, requiredStepsCompleted, closeTemporarily,
   } = useOnboarding();
@@ -44,12 +50,18 @@ export function OnboardingWizard() {
     return slug ? `/${slug}${path}` : path;
   };
 
+  useEffect(() => {
+    if (!show) return;
+    const firstIncomplete = visibleSteps.findIndex(step => !isStepCompleted(step.id) && !isStepLocked(step));
+    setActiveStep(firstIncomplete >= 0 ? firstIncomplete : 0);
+  }, [show, visibleSteps.length, completedSteps.join('|')]);
+
   if (!show) return null;
 
-  const currentStep = visibleSteps[activeStep];
+  const currentStep = visibleSteps[activeStep] || visibleSteps[0];
   const locked = isStepLocked(currentStep);
   const totalCompleted = visibleSteps.filter(s => isStepCompleted(s.id)).length;
-  const progress = Math.round((totalCompleted / visibleSteps.length) * 100);
+  const progress = visibleSteps.length ? Math.round((totalCompleted / visibleSteps.length) * 100) : 0;
 
   const goNext = () => {
     if (activeStep < visibleSteps.length - 1) setActiveStep(prev => prev + 1);
@@ -64,6 +76,17 @@ export function OnboardingWizard() {
                                         onComplete={() => { completeStep('guide'); goNext(); }}
                                         onNavigateTo={(path) => { closeTemporarily(); navigate(tenantPath(path)); }}
                                       />;
+      case 'branding':        return <OnboardingStepSettingsShortcut
+                                        kind="branding"
+                                        onComplete={() => { completeStep('branding'); goNext(); }}
+                                        onNavigate={() => { closeTemporarily(); navigate(tenantPath('/settings?tab=branding')); }}
+                                      />;
+      case 'booking_link':    return <OnboardingStepSettingsShortcut
+                                        kind="booking"
+                                        onComplete={() => { completeStep('booking_link'); goNext(); }}
+                                        onNavigate={() => { closeTemporarily(); navigate(tenantPath('/settings?tab=booking')); }}
+                                      />;
+      case 'contract_template': return <OnboardingStepContract onComplete={() => { completeStep('contract_template'); goNext(); }} />;
       case 'invite_team':     return <OnboardingStepInviteTeam onComplete={() => { completeStep('invite_team'); goNext(); }} />;
       case 'google_calendar': return <OnboardingStepGoogleCalendar onComplete={() => { completeStep('google_calendar'); goNext(); }} />;
       case 'mercadopago':     return <OnboardingStepMercadoPago onComplete={() => { completeStep('mercadopago'); goNext(); }} />;
@@ -275,6 +298,10 @@ export function OnboardingWizard() {
 }
 
 function LockedStep({ step }: { step: OnboardingStep }) {
+  const { tenant } = useTenant();
+  const slug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
+  const settingsPath = slug ? `/${slug}/settings?tab=plano` : '/planos';
+
   return (
     <div className="flex flex-col items-center justify-center h-full py-16 text-center">
       <div className="w-16 h-16 rounded-3xl flex items-center justify-center mb-5"
@@ -290,7 +317,7 @@ function LockedStep({ step }: { step: OnboardingStep }) {
       <span className="text-base font-extrabold" style={{ color: '#5B50F0' }}>
         {step.planRequired}
       </span>
-      <a href={tenantPath("/settings?tab=plano")}
+      <a href={settingsPath}
          className="mt-6 px-6 py-3 rounded-xl text-sm font-semibold text-white inline-flex items-center gap-2 transition-all hover:opacity-90"
          style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
         Fazer upgrade <ArrowRight size={15} />

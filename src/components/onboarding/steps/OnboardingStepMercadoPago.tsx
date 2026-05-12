@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CreditCard, CheckCircle2, ExternalLink } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
@@ -11,22 +11,67 @@ const TUTORIAL_STEPS = [
 ];
 
 export function OnboardingStepMercadoPago({ onComplete }: { onComplete: () => void }) {
-  const { tenant, refreshTenant } = useTenant();
-  const connected = tenant?.mercadopago_enabled;
-  const [accessToken, setAccessToken] = useState((tenant as any)?.mercadopago_access_token ?? '');
-  const [publicKey, setPublicKey] = useState((tenant as any)?.mercadopago_public_key ?? '');
+  const { tenant } = useTenant();
+  const [connected, setConnected] = useState(false);
+  const [accessToken, setAccessToken] = useState('');
+  const [publicKey, setPublicKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
+
+  useEffect(() => {
+    const loadSettings = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase
+        .from('mercado_pago_settings' as any)
+        .select('access_token, public_key, is_active')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (data) {
+        setAccessToken((data as any).access_token || '');
+        setPublicKey((data as any).public_key || '');
+        setConnected(Boolean((data as any).is_active));
+      }
+    };
+    loadSettings();
+  }, []);
 
   const handleSave = async () => {
     if (!tenant || !accessToken || !publicKey) return;
     setSaving(true);
-    await supabase.from('tenants' as any).update({
-      mercadopago_access_token: accessToken,
-      mercadopago_public_key: publicKey,
-      mercadopago_enabled: true,
-    }).eq('id', tenant.id);
-    refreshTenant();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      setSaving(false);
+      return;
+    }
+
+    const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mp-webhook`;
+    const payload = {
+      user_id: user.id,
+      access_token: accessToken,
+      public_key: publicKey,
+      webhook_url: webhookUrl,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data: existing } = await supabase
+      .from('mercado_pago_settings' as any)
+      .select('id')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (existing) {
+      await supabase
+        .from('mercado_pago_settings' as any)
+        .update(payload as any)
+        .eq('id', (existing as any).id);
+    } else {
+      await supabase
+        .from('mercado_pago_settings' as any)
+        .insert(payload as any);
+    }
+    setConnected(true);
     setSaving(false);
     onComplete();
   };

@@ -242,16 +242,14 @@ export default function VisitConfirmation() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 flex items-start justify-center px-4 py-8">
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
       {publicTenant && (
-        <div className="fixed top-0 left-0 right-0 z-10">
-          <PublicPageHeader
-            tenant={publicTenant}
-            title="Confirmação de Visita"
-          />
-        </div>
+        <PublicPageHeader
+          tenant={publicTenant}
+          title="Confirmação de Visita"
+        />
       )}
-      <div className={`w-full max-w-md space-y-6 ${publicTenant ? 'mt-32' : ''}`}>
+      <main className="w-full max-w-md mx-auto space-y-6 px-4 py-8">
         {/* Header */}
         {!publicTenant && (
         <div className="text-center space-y-2 animate-fade-in">
@@ -481,7 +479,7 @@ export default function VisitConfirmation() {
         >
           {publicTenant?.name || ''} © {new Date().getFullYear()}
         </p>
-      </div>
+      </main>
 
       {visit && (
         <RescheduleVisitModal

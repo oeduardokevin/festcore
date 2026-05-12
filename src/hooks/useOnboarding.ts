@@ -32,6 +32,26 @@ export const ALL_STEPS: OnboardingStep[] = [
     required: false,
   },
   {
+    id: 'branding',
+    title: 'Branding da marca',
+    description: 'Configure cores, logo e contatos públicos da sua marca',
+    required: false,
+  },
+  {
+    id: 'booking_link',
+    title: 'Link de agendamento',
+    description: 'Defina dias, horários e aparência do agendamento público',
+    required: false,
+  },
+  {
+    id: 'contract_template',
+    title: 'Contrato padrão',
+    description: 'Importe seu contrato de locação para usar nos novos contratos',
+    required: false,
+    featureRequired: 'tab_contracts',
+    planRequired: 'Free',
+  },
+  {
     id: 'invite_team',
     title: 'Convidar funcionários',
     description: 'Adicione sua equipe ao CRM',

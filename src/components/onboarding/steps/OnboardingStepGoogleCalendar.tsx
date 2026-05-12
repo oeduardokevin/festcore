@@ -1,22 +1,23 @@
+import { useEffect } from 'react';
 import { Calendar, CheckCircle2, ExternalLink } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
+import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
 
 export function OnboardingStepGoogleCalendar({ onComplete }: { onComplete: () => void }) {
   const { tenant } = useTenant();
-  const connected = tenant?.google_calendar_enabled;
-  const settingsUrl = tenant?.slug
-    ? `${window.location.origin}/${tenant.slug}/settings?tab=integrations`
-    : `${window.location.origin}/auth`;
+  const { settings, loading, fetchSettings, getAuthUrl } = useGoogleCalendar();
+  const connected = Boolean(settings?.is_connected);
+
+  useEffect(() => {
+    fetchSettings();
+  }, [fetchSettings]);
 
   const handleConnect = async () => {
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        scopes: 'https://www.googleapis.com/auth/calendar',
-        redirectTo: settingsUrl,
-      },
-    });
+    const returnTo = tenant?.slug
+      ? `${window.location.origin}/${tenant.slug}/settings?tab=integrations`
+      : `${window.location.origin}/auth`;
+    const url = await getAuthUrl(returnTo);
+    window.location.href = url;
   };
 
   return (
@@ -62,9 +63,10 @@ export function OnboardingStepGoogleCalendar({ onComplete }: { onComplete: () =>
         </button>
         {!connected && (
           <button onClick={handleConnect}
+                  disabled={loading}
                   className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90"
                   style={{ background: '#2E90FA' }}>
-            <ExternalLink size={15} /> Conectar com Google
+            <ExternalLink size={15} /> {loading ? 'Conectando...' : 'Conectar com Google'}
           </button>
         )}
       </div>

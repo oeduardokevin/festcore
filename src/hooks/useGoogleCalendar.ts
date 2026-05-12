@@ -68,10 +68,10 @@ export function useGoogleCalendar() {
     }
   }, []);
 
-  const getAuthUrl = useCallback(async () => {
+  const getAuthUrl = useCallback(async (returnTo?: string) => {
     setLoading(true);
     try {
-      const data = await callSync("get-auth-url");
+      const data = await callSync("get-auth-url", { return_to: returnTo });
       return data.url as string;
     } finally {
       setLoading(false);
