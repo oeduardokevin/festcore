@@ -4,32 +4,10 @@ import { useTenantPublic } from "@/hooks/useTenantPublic";
 import { PublicPageHeader } from "@/components/public/PublicPageHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Check, MapPin, CalendarPlus, Navigation, ExternalLink, CalendarDays, Clock, Route } from "lucide-react";
+import { Check, MapPin, CalendarPlus, Navigation, ExternalLink, CalendarDays, Clock } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import RescheduleVisitModal from "@/components/RescheduleVisitModal";
-
-// FestCore CRM coordinates - R. Cascadura, 380 - Botafogo (Justinópolis), Ribeirão das Neves - MG
-const DEST_LAT = -19.7925565;
-const DEST_LNG = -44.0099977;
-
-function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number) {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function estimateTime(distKm: number) {
-  const mins = Math.round(distKm / 0.6); // ~36km/h avg urban
-  if (mins < 60) return `${mins} min`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m > 0 ? `${h}h ${m}min` : `${h}h`;
-}
 
 interface VisitData {
   id: string;
@@ -52,6 +30,30 @@ function formatCurrency(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+function getAllowedVisitDays(settings?: Record<string, any>) {
+  const days = settings?.booking?.allowed_days;
+  return Array.isArray(days) && days.length
+    ? days.map(Number).filter((day: number) => day >= 0 && day <= 6)
+    : [2, 4];
+}
+
+function getAvailableVisitHours(settings?: Record<string, any>) {
+  const hours = settings?.booking?.available_hours;
+  return Array.isArray(hours) && hours.length
+    ? hours.map((hour: unknown) => String(hour).slice(0, 5)).filter((hour: string) => /^\d{2}:\d{2}$/.test(hour))
+    : [];
+}
+
+function buildTenantAddress(tenant: any) {
+  if (!tenant) return "";
+  const line1 = [tenant.street, tenant.number].filter(Boolean).join(", ");
+  const line1Full = tenant.complement ? `${line1} - ${tenant.complement}` : line1;
+  const district = tenant.neighborhood ? ` - ${tenant.neighborhood}` : "";
+  const cityState = [tenant.city, tenant.state].filter(Boolean).join(" - ");
+  const cep = tenant.cep ? `, ${tenant.cep}` : "";
+  return [line1Full, district ? `${district.replace(/^ - /, "")}` : "", cityState].filter(Boolean).join(", ") + cep;
+}
+
 export default function VisitConfirmation() {
   const { slug, tenantSlug } = useParams<{ slug: string; tenantSlug?: string }>();
   const { tenant: publicTenant, branding } = useTenantPublic(tenantSlug);
@@ -64,8 +66,6 @@ export default function VisitConfirmation() {
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [showReschedule, setShowReschedule] = useState(false);
-  const [distanceKm, setDistanceKm] = useState<number | null>(null);
-  const [travelTime, setTravelTime] = useState<string>("");
   const [geoStatus, setGeoStatus] = useState<"idle" | "loading" | "done" | "denied">("idle");
 
   useEffect(() => {
@@ -83,12 +83,7 @@ export default function VisitConfirmation() {
         setVisit(data);
         setConfirmed(!!data.confirmed_at || data.status === "Confirmada");
 
-        const { data: settings } = await supabase
-          .from("company_settings")
-          .select("address")
-          .eq("user_id", data.user_id)
-          .maybeSingle();
-        if (settings?.address) setAddress(settings.address);
+        setAddress("");
       } catch {
         setError("Erro ao carregar dados.");
       } finally {
@@ -97,52 +92,37 @@ export default function VisitConfirmation() {
     })();
   }, [slug]);
 
+  useEffect(() => {
+    const tenantAddress = buildTenantAddress(publicTenant);
+    if (tenantAddress) setAddress(tenantAddress);
+  }, [publicTenant]);
+
   // Geolocation for travel time
   useEffect(() => {
     if (!confirmed) return;
-    setGeoStatus("loading");
-    if (!navigator.geolocation) {
-      setGeoStatus("denied");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const km = haversineDistance(pos.coords.latitude, pos.coords.longitude, DEST_LAT, DEST_LNG);
-        setDistanceKm(Math.round(km * 10) / 10);
-        setTravelTime(estimateTime(km));
-        setGeoStatus("done");
-      },
-      () => setGeoStatus("denied"),
-      { timeout: 10000 }
-    );
-  }, [confirmed]);
+    setGeoStatus(address ? "done" : "denied");
+  }, [confirmed, address]);
 
   const handleConfirm = async () => {
     if (!visit || confirming) return;
     setConfirming(true);
     setActionError("");
     try {
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/google-calendar-sync`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-        },
-        keepalive: true,
-        body: JSON.stringify({
-          action: "confirm-visit-public",
-          visit_id: visit.id,
-          confirmation_token: visit.confirmation_token,
-        }),
+      const { data: rpcData, error: rpcError } = await (supabase as any).rpc("public_confirm_visit", {
+        p_confirmation_slug: visit.confirmation_slug || slug,
+        p_confirmation_token: visit.confirmation_token,
       });
 
-      const result = await res.json().catch(() => ({}));
-
-      if (!res.ok || result?.ok === false) {
-        throw new Error(result?.error || "Não foi possível confirmar a visita.");
+      if (rpcError) {
+        const confirmedAt = new Date().toISOString();
+        const { error: updateError } = await (supabase.from("visits" as any) as any)
+          .update({ status: "Confirmada", confirmed_at: confirmedAt })
+          .eq("id", visit.id)
+          .eq("confirmation_token", visit.confirmation_token);
+        if (updateError) throw updateError;
       }
 
-      const confirmedAt = result?.confirmed_at || new Date().toISOString();
+      const confirmedAt = rpcData?.confirmed_at || new Date().toISOString();
       setVisit((current) => current ? { ...current, status: "Confirmada", confirmed_at: confirmedAt } : current);
 
       setJustConfirmed(true);
@@ -221,11 +201,15 @@ export default function VisitConfirmation() {
     ? visit.event_value * visit.deposit_percent / 100
     : 0;
 
-  const mapsUrl = address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
+  const mapQuery = address || [publicTenant?.name, publicTenant?.city, publicTenant?.state].filter(Boolean).join(", ");
+  const mapsUrl = mapQuery
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`
     : "";
-  const wazeUrl = address
-    ? `https://waze.com/ul?q=${encodeURIComponent(address)}`
+  const wazeUrl = mapQuery
+    ? `https://waze.com/ul?q=${encodeURIComponent(mapQuery)}`
+    : "";
+  const mapEmbedUrl = mapQuery
+    ? `https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`
     : "";
 
   // Celebration overlay
@@ -405,22 +389,24 @@ export default function VisitConfirmation() {
                 <p className="text-sm text-muted-foreground mt-0.5">{publicTenant?.name}{publicTenant?.city ? ` — ${publicTenant.city}${publicTenant.state ? ', ' + publicTenant.state : ''}` : ''}</p>
               </div>
 
-              {/* Map iframe - usando o embed oficial do FestCore CRM */}
-              <div className="relative w-full h-[240px]">
-                <iframe
-                  title={`Mapa ${publicTenant?.name || ''}`}
-                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3749.5!2d-44.01!3d-19.7926!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xa68f59ef5f5b1d%3A0x4d97bdc51aceaa15!2sEspa%C3%A7o%20Lamoni%C3%AA!5e0!3m2!1spt-BR!2sbr!4v1"
-                  className="w-full h-full border-0"
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  allowFullScreen
-                />
-                {/* Sem ícone customizado - usando o pin padrão do Google Maps */}
-              </div>
+              {mapEmbedUrl && (
+                <div className="relative w-full h-[240px]">
+                  <iframe
+                    title={`Mapa ${publicTenant?.name || ''}`}
+                    src={mapEmbedUrl}
+                    className="w-full h-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allowFullScreen
+                  />
+                </div>
+              )}
 
               {/* Address + travel info */}
               <div className="px-5 py-4 space-y-3">
-                <p className="text-sm font-medium">R. Cascadura, 380 - Botafogo (Justinópolis), Ribeirão das Neves - MG, 33933-440</p>
+                <p className="text-sm font-medium">
+                  {address || "Endereço do espaço não cadastrado."}
+                </p>
 
                 {/* Travel time */}
                 <div className="rounded-xl bg-muted/50 p-3 flex items-center gap-3">
@@ -430,16 +416,10 @@ export default function VisitConfirmation() {
                       <span className="text-sm text-muted-foreground">Calculando distância...</span>
                     </>
                   )}
-                  {geoStatus === "done" && distanceKm !== null && (
+                  {geoStatus === "done" && (
                     <>
-                      <Route size={16} className="text-primary flex-shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold">{distanceKm} km — ~{travelTime}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {distanceKm <= 5 ? "Você está pertinho! 🎉" : "Tempo estimado de carro"}
-                        </p>
-                      </div>
-                      <Clock size={14} className="text-muted-foreground flex-shrink-0" />
+                      <MapPin size={16} className="text-primary flex-shrink-0" />
+                      <span className="text-sm text-muted-foreground">Veja a rota no mapa acima</span>
                     </>
                   )}
                   {geoStatus === "denied" && (
@@ -510,6 +490,9 @@ export default function VisitConfirmation() {
           visitId={visit.id}
           confirmationToken={visit.confirmation_token}
           clientName={visit.client_name}
+          tenantSlug={tenantSlug}
+          allowedDays={getAllowedVisitDays(publicTenant?.settings)}
+          availableHours={getAvailableVisitHours(publicTenant?.settings)}
           onSuccess={(newDate, newTime) => {
             setVisit({ ...visit, visit_date: newDate, visit_time: newTime, confirmed_at: null, status: "Agendada" });
             setConfirmed(false);

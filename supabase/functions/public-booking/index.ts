@@ -46,7 +46,20 @@ type TenantContext = {
   slug: string;
   name: string;
   ownerUserId: string | null;
+  settings: Record<string, any>;
 };
+
+function parseSettings(settings: unknown): Record<string, any> {
+  if (!settings) return {};
+  if (typeof settings === 'string') {
+    try {
+      return JSON.parse(settings);
+    } catch {
+      return {};
+    }
+  }
+  return settings as Record<string, any>;
+}
 
 async function resolveTenantContext(
   supabase: ReturnType<typeof createClient>,
@@ -57,7 +70,7 @@ async function resolveTenantContext(
 
   const { data: tenant } = await supabase
     .from('tenants')
-    .select('id, slug, name')
+    .select('id, slug, name, settings')
     .eq('slug', tenantSlug)
     .eq('is_active', true)
     .maybeSingle();
@@ -77,6 +90,7 @@ async function resolveTenantContext(
     slug: tenant.slug,
     name: tenant.name,
     ownerUserId: owner?.user_id ?? null,
+    settings: parseSettings((tenant as any).settings),
   };
 }
 
@@ -88,7 +102,7 @@ async function resolveTenantContextById(
 
   const { data: tenant } = await supabase
     .from('tenants')
-    .select('id, slug, name')
+    .select('id, slug, name, settings')
     .eq('id', tenantId)
     .maybeSingle();
 
@@ -107,6 +121,7 @@ async function resolveTenantContextById(
     slug: tenant.slug,
     name: tenant.name,
     ownerUserId: owner?.user_id ?? null,
+    settings: parseSettings((tenant as any).settings),
   };
 }
 
@@ -131,6 +146,31 @@ async function getOwnerSettings(supabase: ReturnType<typeof createClient>, tenan
 }
 
 async function getScheduleSettings(supabase: ReturnType<typeof createClient>, tenantCtx: TenantContext | null) {
+  const booking = tenantCtx?.settings?.booking;
+  if (booking) {
+    const availableHours = Array.isArray(booking.available_hours)
+      ? booking.available_hours
+        .map((value: unknown) => parseInt(String(value).split(':')[0], 10))
+        .filter((hour: number) => Number.isFinite(hour) && hour >= 0 && hour <= 23)
+      : DEFAULT_AVAILABLE_HOURS;
+    const uniqueHours = Array.from(new Set(availableHours)).sort((a, b) => a - b);
+    const startHour = uniqueHours[0] ?? 9;
+    const endHour = uniqueHours[uniqueHours.length - 1] ?? 20;
+    const blockedHours = Array.from(
+      { length: endHour - startHour + 1 },
+      (_, index) => index + startHour,
+    ).filter(hour => !uniqueHours.includes(hour));
+
+    return {
+      allowed_days: Array.isArray(booking.allowed_days) && booking.allowed_days.length
+        ? booking.allowed_days.map(Number).filter((day: number) => day >= 0 && day <= 6)
+        : DEFAULT_ALLOWED_DAYS,
+      start_hour: startHour,
+      end_hour: endHour,
+      blocked_hours: blockedHours,
+    };
+  }
+
   let query = supabase
     .from('booking_schedule_settings')
     .select('*')
@@ -307,8 +347,8 @@ Deno.serve(async (req) => {
         try {
           const token = await getValidToken(supabase, settings.user_id, settings);
           const calendarId = settings.calendar_id || 'primary';
-          const timeMin = `${date}T09:00:00-03:00`;
-          const timeMax = `${date}T21:00:00-03:00`;
+          const timeMin = `${date}T${schedule.start_hour.toString().padStart(2, '0')}:00:00-03:00`;
+          const timeMax = `${date}T${(schedule.end_hour + 1).toString().padStart(2, '0')}:00:00-03:00`;
           
           const eventsRes = await fetch(
             `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&orderBy=startTime&timeZone=America/Sao_Paulo`,
@@ -331,7 +371,7 @@ Deno.serve(async (req) => {
               const endHour = endMatch ? parseInt(endMatch[1], 10) : startHour + 1;
               // Block all hours the event spans
               for (let h = startHour; h < Math.max(endHour, startHour + 1); h++) {
-                if (h >= 9 && h <= 20) googleBusyHours.add(h);
+                if (h >= schedule.start_hour && h <= schedule.end_hour) googleBusyHours.add(h);
               }
             }
           }

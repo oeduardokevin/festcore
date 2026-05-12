@@ -34,6 +34,14 @@ import { TourOverlay } from "@/components/onboarding/TourOverlay";
 
 type NavItem = { to: string; label: string; icon: LucideIcon };
 
+function parseSettings(raw: unknown): Record<string, any> {
+  if (!raw) return {};
+  if (typeof raw === "string") {
+    try { return JSON.parse(raw); } catch { return {}; }
+  }
+  return raw as Record<string, any>;
+}
+
 const ROUTE_FEATURES: Record<string, string> = {
   '/dashboard': '',
   '/clients': 'tab_clients',
@@ -108,9 +116,10 @@ function SidebarNavLink({
       onClick={onClick}
       className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] transition-colors w-full ${
         active
-          ? "bg-[#EEF0FD] text-[#5B50F0] font-semibold"
+          ? "font-semibold"
           : "text-[#667085] hover:bg-[#F7F8FA] font-medium"
       }`}
+      style={active ? { background: "#EEF0FD", color: "#5B50F0" } : undefined}
     >
       <Icon size={16} strokeWidth={active ? 2.2 : 1.8} />
       {item.label}
@@ -126,6 +135,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
   const { tenant, isTrialing, trialDaysLeft } = useTenant();
   useContractNotifications();
+
+  const brandSettings = parseSettings(tenant?.settings);
+  const brandColor = brandSettings.primary_color || "#5B50F0";
+  const brandAccent = brandSettings.accent_color || brandColor;
 
   const companyName = tenant?.name || "Minha Empresa";
   const tenantSlug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
@@ -181,7 +194,7 @@ const currentLabel =
           <div className="flex items-center gap-2.5 px-2 py-1.5">
             <div
               className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-              style={{ background: "linear-gradient(135deg, #5B50F0, #7A5AF8)" }}
+              style={{ background: `linear-gradient(135deg, ${brandColor}, ${brandAccent})` }}
             >
               {initials}
             </div>
@@ -382,7 +395,7 @@ const currentLabel =
                 <button className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-[#F7F8FA] transition-colors outline-none">
                   <div
                     className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-                    style={{ background: "linear-gradient(135deg, #5B50F0, #7A5AF8)" }}
+                    style={{ background: `linear-gradient(135deg, ${brandColor}, ${brandAccent})` }}
                   >
                     {initials}
                   </div>

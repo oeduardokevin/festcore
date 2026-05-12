@@ -1,4 +1,4 @@
-import { MapPin, Phone, Mail, Instagram, Globe, MessageCircle } from 'lucide-react';
+import { MapPin, Instagram, Globe, MessageCircle, Facebook, Youtube } from 'lucide-react';
 import type { TenantPublicData } from '@/hooks/useTenantPublic';
 import type { PublicBranding } from '@/hooks/useCompanyBranding';
 
@@ -16,17 +16,56 @@ export function PublicPageHeader({ tenant, branding, title, subtitle, badge }: P
   const name = branding?.name || tenant.name;
   const slogan = branding?.slogan;
   const instagram = branding?.instagram;
+  const facebook = branding?.facebook;
+  const tiktok = branding?.tiktok;
+  const youtube = branding?.youtube;
   const whatsapp = branding?.whatsapp || tenant.phone;
   const website = branding?.website;
   const city = branding?.city || tenant.city;
   const state = branding?.state || tenant.state;
-  const phone = branding?.phone || tenant.phone;
-  const email = branding?.email || tenant.email;
+  const contactItems = [
+    whatsapp && {
+      label: 'WhatsApp',
+      href: `https://wa.me/${whatsapp.replace(/\D/g, '')}`,
+      icon: MessageCircle,
+      color: '#25D366',
+    },
+    instagram && {
+      label: `@${instagram}`,
+      href: `https://www.instagram.com/${instagram}`,
+      icon: Instagram,
+      color: '#E1306C',
+    },
+    facebook && {
+      label: 'Facebook',
+      href: facebook.startsWith('http') ? facebook : `https://facebook.com/${facebook}`,
+      icon: Facebook,
+      color: '#1877F2',
+    },
+    tiktok && {
+      label: `@${tiktok}`,
+      href: `https://www.tiktok.com/@${tiktok.replace(/^@/, '')}`,
+      icon: MessageCircle,
+      color: '#0F1117',
+    },
+    youtube && {
+      label: 'YouTube',
+      href: youtube.startsWith('http') ? youtube : `https://youtube.com/${youtube}`,
+      icon: Youtube,
+      color: '#FF0000',
+    },
+    website && {
+      label: website.replace(/^https?:\/\//, ''),
+      href: website.startsWith('http') ? website : `https://${website}`,
+      icon: Globe,
+      color: primaryColor,
+    },
+  ].filter(Boolean) as Array<{ label: string; href: string; icon: any; color: string }>;
 
   return (
     <div className="w-full" style={{ background: 'white', borderBottom: '1px solid #EAECF0' }}>
       <div className="max-w-3xl mx-auto px-6 py-5">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
           {/* Logo + Name */}
           <div className="flex items-center gap-3 min-w-0">
             {logoUrl ? (
@@ -59,60 +98,6 @@ export function PublicPageHeader({ tenant, branding, title, subtitle, badge }: P
             </div>
           </div>
 
-          {/* Contacts (desktop) */}
-          <div className="hidden sm:flex flex-col items-end gap-1.5 flex-shrink-0">
-            {instagram && (
-              <a
-                href={`https://www.instagram.com/${instagram}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs flex items-center gap-1.5 transition-opacity hover:opacity-70"
-                style={{ color: '#E1306C' }}
-              >
-                <Instagram size={12} /> @{instagram}
-              </a>
-            )}
-            {whatsapp && (
-              <a
-                href={`https://wa.me/${whatsapp.replace(/\D/g, '')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs flex items-center gap-1.5 transition-opacity hover:opacity-70"
-                style={{ color: '#25D366' }}
-              >
-                <MessageCircle size={12} /> WhatsApp
-              </a>
-            )}
-            {!instagram && !whatsapp && phone && (
-              <a
-                href={`tel:${phone}`}
-                className="text-xs flex items-center gap-1.5 transition-opacity hover:opacity-70"
-                style={{ color: '#667085' }}
-              >
-                <Phone size={12} /> {phone}
-              </a>
-            )}
-            {email && (
-              <a
-                href={`mailto:${email}`}
-                className="text-xs flex items-center gap-1.5 transition-opacity hover:opacity-70"
-                style={{ color: '#667085' }}
-              >
-                <Mail size={12} /> {email}
-              </a>
-            )}
-            {website && (
-              <a
-                href={website.startsWith('http') ? website : `https://${website}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs flex items-center gap-1.5 transition-opacity hover:opacity-70"
-                style={{ color: '#667085' }}
-              >
-                <Globe size={12} /> {website.replace(/^https?:\/\//, '')}
-              </a>
-            )}
-          </div>
         </div>
 
         <div className="mt-5 pb-1">
@@ -129,6 +114,20 @@ export function PublicPageHeader({ tenant, branding, title, subtitle, badge }: P
           </h1>
           {subtitle && (
             <p className="text-sm mt-0.5" style={{ color: '#667085' }}>{subtitle}</p>
+          )}
+          {contactItems.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {contactItems.slice(0, 5).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <a key={`${item.label}-${item.href}`} href={item.href} target="_blank" rel="noopener noreferrer"
+                     className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-75"
+                     style={{ background: `${item.color}12`, color: item.color }}>
+                    <Icon size={12} /> {item.label}
+                  </a>
+                );
+              })}
+            </div>
           )}
         </div>
       </div>

@@ -9,8 +9,13 @@ export interface TenantPublicData {
   logo_url?: string;
   phone?: string;
   email?: string;
+  street?: string;
+  number?: string;
+  complement?: string;
+  neighborhood?: string;
   city?: string;
   state?: string;
+  cep?: string;
   primary_color?: string;
   settings?: Record<string, any>;
 }
@@ -46,7 +51,7 @@ export function useTenantPublic(slug: string | undefined) {
         try {
           const { data: rows } = await (supabase as any)
             .from('tenants')
-            .select('settings')
+            .select('settings, phone, email, logo_url, street, number, complement, neighborhood, city, state, cep')
             .eq('id', publicTenant.id)
             .maybeSingle();
           if (rows?.settings) {
@@ -54,6 +59,18 @@ export function useTenantPublic(slug: string | undefined) {
               ? JSON.parse(rows.settings)
               : rows.settings;
           }
+          Object.assign(publicTenant, {
+            phone: rows?.phone ?? publicTenant.phone,
+            email: rows?.email ?? publicTenant.email,
+            logo_url: rows?.logo_url ?? publicTenant.logo_url,
+            street: rows?.street ?? '',
+            number: rows?.number ?? '',
+            complement: rows?.complement ?? '',
+            neighborhood: rows?.neighborhood ?? '',
+            city: rows?.city ?? publicTenant.city,
+            state: rows?.state ?? publicTenant.state,
+            cep: rows?.cep ?? '',
+          });
         } catch {}
 
         const full = { ...publicTenant, settings };

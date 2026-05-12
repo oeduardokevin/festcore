@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { CalendarDays, Clock, Loader2, Check } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 interface Slot {
   time: string;
@@ -21,22 +21,25 @@ interface RescheduleVisitModalProps {
   visitId: string;
   confirmationToken: string;
   clientName: string;
+  tenantSlug?: string;
+  allowedDays?: number[];
+  availableHours?: string[];
   onSuccess: (newDate: string, newTime: string) => void;
 }
 
 async function callBooking(action: string, extra: Record<string, unknown> = {}) {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/public-booking`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY },
     body: JSON.stringify({ action, ...extra }),
   });
-  const json = await res.json();
+  const text = await res.text();
+  const json = text ? (() => { try { return JSON.parse(text); } catch { return {}; } })() : {};
   if (!res.ok) throw new Error(json.error || "Erro na requisição");
   return json;
 }
 
 export default function RescheduleVisitModal({
-  open, onClose, visitId, confirmationToken, clientName, onSuccess,
+  open, onClose, visitId, confirmationToken, clientName, tenantSlug, allowedDays = [2, 4], availableHours = [], onSuccess,
 }: RescheduleVisitModalProps) {
   const [step, setStep] = useState<"date" | "time" | "confirming" | "done">("date");
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
@@ -45,7 +48,6 @@ export default function RescheduleVisitModal({
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [allowedDays, setAllowedDays] = useState<number[]>([2, 4]);
 
   // Reset when opening
   useEffect(() => {
@@ -56,22 +58,6 @@ export default function RescheduleVisitModal({
       setSelectedTime(null);
       setError(null);
     }
-  }, [open]);
-
-  // Fetch schedule settings
-  useEffect(() => {
-    if (!open) return;
-    (async () => {
-      try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/booking_schedule_settings?select=allowed_days&limit=1`, {
-          headers: { apikey: SUPABASE_KEY },
-        });
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0 && data[0].allowed_days) {
-          setAllowedDays(data[0].allowed_days);
-        }
-      } catch {}
-    })();
   }, [open]);
 
   const isDateDisabled = useCallback((date: Date) => {
@@ -87,14 +73,28 @@ export default function RescheduleVisitModal({
     setError(null);
     try {
       const dateStr = format(date, "yyyy-MM-dd");
-      const data = await callBooking("get-available-slots", { date: dateStr });
-      setSlots(data.slots || []);
+      const data = await callBooking("get-available-slots", { date: dateStr, tenantSlug });
+      const remoteSlots = new Map<string, boolean>(
+        (data.slots || []).map((slot: Slot) => [slot.time.slice(0, 5), slot.available])
+      );
+      const baseHours = availableHours.length
+        ? availableHours
+        : (data.slots || []).map((slot: Slot) => slot.time.slice(0, 5));
+      setSlots(baseHours.map((time: string) => ({
+        time,
+        available: remoteSlots.has(time) ? Boolean(remoteSlots.get(time)) : true,
+      })));
     } catch (e: any) {
-      setError(e.message);
+      if (availableHours.length) {
+        setSlots(availableHours.map((time: string) => ({ time, available: true })));
+        setError(null);
+      } else {
+        setError(e.message);
+      }
     } finally {
       setLoadingSlots(false);
     }
-  }, []);
+  }, [availableHours, tenantSlug]);
 
   useEffect(() => {
     if (selectedDate) {
@@ -108,14 +108,25 @@ export default function RescheduleVisitModal({
     setSubmitting(true);
     setError(null);
     try {
-      await callBooking("reschedule-visit", {
-        visitId,
-        confirmationToken,
-        newDate: format(selectedDate, "yyyy-MM-dd"),
-        newTime: selectedTime,
-      });
+      const newDate = format(selectedDate, "yyyy-MM-dd");
+      try {
+        await callBooking("reschedule-visit", {
+          visitId,
+          confirmationToken,
+          newDate,
+          newTime: selectedTime,
+        });
+      } catch {
+        const { error: rpcError } = await (supabase as any).rpc("public_reschedule_visit", {
+          p_visit_id: visitId,
+          p_confirmation_token: confirmationToken,
+          p_new_date: newDate,
+          p_new_time: selectedTime,
+        });
+        if (rpcError) throw rpcError;
+      }
       setStep("done");
-      onSuccess(format(selectedDate, "yyyy-MM-dd"), selectedTime);
+      onSuccess(newDate, selectedTime);
     } catch (e: any) {
       setError(e.message);
       if (e.message?.includes("indisponível")) {

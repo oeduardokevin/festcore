@@ -8,13 +8,79 @@ import {
   ArrowRight, Lock, Palette, Instagram,
   Globe, MessageCircle, Facebook, Youtube,
   Image, Sparkles, MapPin, Phone, Mail,
+  Clock, Copy, Plus, Trash2,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
 import { cnpjMask, phoneMask, cepMask } from '@/lib/masks';
 
-type SettingsTab = 'company' | 'branding' | 'integrations' | 'team' | 'plan';
+type SettingsTab = 'company' | 'branding' | 'booking' | 'integrations' | 'team' | 'plan';
+type BookingSettings = {
+  allowed_days: number[];
+  available_hours: string[];
+  headline: string;
+  description: string;
+  card_color: string;
+  duration_minutes: number;
+  is_free: boolean;
+};
+
+const DAY_OPTIONS = [
+  { value: 0, label: 'Domingo', short: 'Dom' },
+  { value: 1, label: 'Segunda', short: 'Seg' },
+  { value: 2, label: 'Terça', short: 'Ter' },
+  { value: 3, label: 'Quarta', short: 'Qua' },
+  { value: 4, label: 'Quinta', short: 'Qui' },
+  { value: 5, label: 'Sexta', short: 'Sex' },
+  { value: 6, label: 'Sábado', short: 'Sáb' },
+];
+
+const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
+  allowed_days: [2, 4],
+  available_hours: ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'],
+  headline: 'Conheça nosso espaço pessoalmente',
+  description: 'Visitas às terças e quintas, das 9h às 20h. Escolha o melhor horário para você.',
+  card_color: '#1F4D3A',
+  duration_minutes: 60,
+  is_free: true,
+};
+
+function parseTenantSettings(settings: any): Record<string, any> {
+  if (!settings) return {};
+  if (typeof settings === 'string') {
+    try { return JSON.parse(settings); } catch { return {}; }
+  }
+  return settings;
+}
+
+function normalizeHour(value: string) {
+  const match = value.match(/^(\d{1,2})(?::(\d{2}))?$/);
+  if (!match) return null;
+  const hour = Math.min(23, Math.max(0, Number(match[1])));
+  const minute = match[2] ? Number(match[2]) : 0;
+  if (Number.isNaN(hour) || Number.isNaN(minute) || minute < 0 || minute > 59) return null;
+  return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+}
+
+function normalizeBookingSettings(settings: any): BookingSettings {
+  const booking = parseTenantSettings(settings).booking || {};
+  const availableHours = Array.isArray(booking.available_hours)
+    ? booking.available_hours.map((hour: unknown) => normalizeHour(String(hour))).filter(Boolean)
+    : DEFAULT_BOOKING_SETTINGS.available_hours;
+
+  return {
+    allowed_days: Array.isArray(booking.allowed_days) && booking.allowed_days.length
+      ? booking.allowed_days.map(Number).filter((day: number) => day >= 0 && day <= 6)
+      : DEFAULT_BOOKING_SETTINGS.allowed_days,
+    available_hours: Array.from(new Set(availableHours as string[])).sort(),
+    headline: booking.headline || DEFAULT_BOOKING_SETTINGS.headline,
+    description: booking.description || DEFAULT_BOOKING_SETTINGS.description,
+    card_color: booking.card_color || parseTenantSettings(settings).primary_color || DEFAULT_BOOKING_SETTINGS.card_color,
+    duration_minutes: Number(booking.duration_minutes) || DEFAULT_BOOKING_SETTINGS.duration_minutes,
+    is_free: booking.is_free ?? DEFAULT_BOOKING_SETTINGS.is_free,
+  };
+}
 
 // ── Utilitário de toast simples ────────────────────────────
 function useSimpleToast() {
@@ -43,6 +109,9 @@ export default function Settings() {
       'company':      'company',
       'branding':     'branding',
       'marca':        'branding',
+      'agendamento':  'booking',
+      'booking':      'booking',
+      'visitas':      'booking',
       'integracoes':  'integrations',
       'integrations': 'integrations',
       'equipe':       'team',
@@ -56,6 +125,7 @@ export default function Settings() {
   const tabs: { id: SettingsTab; label: string; icon: any }[] = [
     { id: 'company',      label: 'Empresa',    icon: Building2 },
     { id: 'branding',     label: 'Branding',   icon: Palette },
+    { id: 'booking',      label: 'Agendamento', icon: Calendar },
     { id: 'integrations', label: 'Integrações', icon: Link2 },
     { id: 'team',         label: 'Equipe',      icon: Users },
     { id: 'plan',         label: 'Plano',       icon: CreditCard },
@@ -101,6 +171,7 @@ export default function Settings() {
       {/* Conteúdo */}
       {activeTab === 'company'      && <CompanyTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Dados salvos com sucesso!'); }} />}
       {activeTab === 'branding'     && <BrandingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Branding atualizado!'); }} />}
+      {activeTab === 'booking'      && <BookingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Agendamento atualizado!'); }} showToast={showToast} />}
       {activeTab === 'integrations' && <IntegrationsTab tenant={tenant} canAccess={canAccess} onSave={() => { refreshTenant(); showToast('Integração atualizada!'); }} showToast={showToast} />}
       {activeTab === 'team'         && <TeamTab tenant={tenant} plan={plan} showToast={showToast} />}
       {activeTab === 'plan'         && <PlanTab plan={plan} isTrialing={isTrialing} trialDaysLeft={trialDaysLeft} />}
@@ -346,6 +417,347 @@ setLogoPreview(previewUrl);
                 style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
           <Save size={16} />
           {saving ? 'Salvando...' : 'Salvar alterações'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════
+// ABA: AGENDAMENTO
+// ══════════════════════════════════════════════════════════
+function BookingTab({
+  tenant, onSave, showToast,
+}: {
+  tenant: any;
+  onSave: () => void;
+  showToast: (msg: string, type?: 'success' | 'error') => void;
+}) {
+  const [form, setForm] = useState<BookingSettings>(DEFAULT_BOOKING_SETTINGS);
+  const [newTime, setNewTime] = useState('09:00');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm(normalizeBookingSettings(tenant?.settings));
+  }, [tenant?.id, tenant?.settings]);
+
+  const publicUrl = tenant?.slug
+    ? `${window.location.origin}/p/${tenant.slug}/agendar-visita`
+    : '';
+
+  const selectedDaysText = DAY_OPTIONS
+    .filter(day => form.allowed_days.includes(day.value))
+    .map(day => day.label.toLowerCase())
+    .join(', ');
+  const previewAccentColor = form.card_color;
+  const previewAccentSoft = `${form.card_color}14`;
+
+  const toggleDay = (day: number) => {
+    setForm(prev => {
+      const nextDays = prev.allowed_days.includes(day)
+        ? prev.allowed_days.filter(value => value !== day)
+        : [...prev.allowed_days, day].sort();
+      const next = { ...prev, allowed_days: nextDays };
+      if (next.allowed_days.length) void saveBookingSettings(next);
+      return next;
+    });
+  };
+
+  const saveBookingSettings = async (nextForm: BookingSettings) => {
+    if (!tenant || saving) return;
+    if (!nextForm.allowed_days.length || !nextForm.available_hours.length) return;
+
+    setSaving(true);
+    try {
+      const currentSettings = parseTenantSettings(tenant.settings);
+      const booking = {
+        ...nextForm,
+        allowed_days: [...nextForm.allowed_days].sort(),
+        available_hours: nextForm.available_hours.map(normalizeHour).filter(Boolean).sort(),
+      };
+      const { error } = await (supabase as any)
+        .from('tenants')
+        .update({ settings: { ...currentSettings, booking } })
+        .eq('id', tenant.id);
+      if (error) throw error;
+      onSave();
+    } catch (err: any) {
+      showToast(err.message || 'Erro ao salvar agendamento', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addTime = () => {
+    const normalized = normalizeHour(newTime);
+    if (!normalized) {
+      showToast('Informe um horário válido', 'error');
+      return;
+    }
+    setForm(prev => ({
+      ...prev,
+      available_hours: Array.from(new Set([...prev.available_hours, normalized])).sort(),
+    }));
+    const next = {
+      ...form,
+      available_hours: Array.from(new Set([...form.available_hours, normalized])).sort(),
+    };
+    void saveBookingSettings(next);
+  };
+
+  const removeTime = (time: string) => {
+    const next = {
+      ...form,
+      available_hours: form.available_hours.filter(item => item !== time),
+    };
+    setForm(next);
+    void saveBookingSettings(next);
+  };
+
+  const applyPreset = (start: number, end: number) => {
+    const hours = Array.from(
+      { length: end - start + 1 },
+      (_, index) => `${(start + index).toString().padStart(2, '0')}:00`,
+    );
+    const next = { ...form, available_hours: hours };
+    setForm(next);
+    void saveBookingSettings(next);
+  };
+
+  const copyLink = async () => {
+    if (!publicUrl) return;
+    await navigator.clipboard.writeText(publicUrl);
+    showToast('Link de agendamento copiado!');
+  };
+
+  const handleSave = async () => {
+    if (!form.allowed_days.length) {
+      showToast('Selecione ao menos um dia de visita', 'error');
+      return;
+    }
+    if (!form.available_hours.length) {
+      showToast('Adicione ao menos um horário', 'error');
+      return;
+    }
+    await saveBookingSettings(form);
+  };
+
+  const inputClass = 'w-full border rounded-xl px-4 py-2.5 text-sm font-medium outline-none transition-all';
+  const labelClass = 'block text-xs font-bold uppercase tracking-wide mb-1.5';
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#98A2B3' }}>
+              Link público de visitas
+            </p>
+            <h3 className="text-base font-bold" style={{ color: '#0F1117' }}>Personalize a página de agendamento</h3>
+            <p className="text-sm mt-1" style={{ color: '#667085' }}>
+              Defina os dias, horários e textos que aparecem para o cliente.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={copyLink} disabled={!publicUrl}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all disabled:opacity-50"
+                    style={{ background: '#EEF0FD', color: '#5B50F0' }}>
+              <Copy size={14} /> Copiar
+            </button>
+            {publicUrl && (
+              <a href={publicUrl} target="_blank" rel="noopener noreferrer"
+                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all"
+                 style={{ background: '#1F4D3A' }}>
+                <ExternalLink size={14} /> Abrir
+              </a>
+            )}
+          </div>
+        </div>
+        {publicUrl && (
+          <div className="mt-4 rounded-xl border px-4 py-3 text-sm truncate" style={{ borderColor: '#EAECF0', background: '#F7F8FA', color: '#667085' }}>
+            {publicUrl}
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#98A2B3' }}>
+          Dias disponíveis
+        </p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {DAY_OPTIONS.map(day => {
+            const selected = form.allowed_days.includes(day.value);
+            return (
+              <button key={day.value} onClick={() => toggleDay(day.value)}
+                      className="rounded-xl border px-3 py-3 text-sm font-semibold transition-all"
+                      style={{
+                        borderColor: selected ? '#1F4D3A' : '#EAECF0',
+                        background: selected ? '#EAF8F1' : '#FFFFFF',
+                        color: selected ? '#1F4D3A' : '#667085',
+                      }}>
+                {day.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs mt-3" style={{ color: '#98A2B3' }}>
+          Esses dias serão os únicos habilitados no calendário público.
+        </p>
+      </div>
+
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3 mb-4">
+          <div className="flex-1">
+            <label className={labelClass} style={{ color: '#667085' }}>Adicionar horário</label>
+            <input type="time" value={newTime} onChange={e => setNewTime(e.target.value)}
+                   className={inputClass} style={{ borderColor: '#EAECF0', color: '#0F1117' }} />
+          </div>
+          <button onClick={addTime}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
+                  style={{ background: '#1F4D3A' }}>
+            <Plus size={15} /> Adicionar
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2 mb-4">
+          <button onClick={() => applyPreset(9, 20)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: '#F0FDF4', color: '#166534' }}>
+            09h às 20h
+          </button>
+          <button onClick={() => applyPreset(8, 18)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: '#F7F8FA', color: '#667085' }}>
+            08h às 18h
+          </button>
+          <button onClick={() => setForm(prev => ({ ...prev, available_hours: [] }))} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: '#FFF1F3', color: '#E11D48' }}>
+            Limpar
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {form.available_hours.map(time => (
+            <div key={time} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: '#EAECF0' }}>
+              <span className="text-sm font-bold" style={{ color: '#0F1117' }}>{time}</span>
+              <button onClick={() => removeTime(time)} className="p-1 rounded-lg hover:bg-red-50" aria-label={`Remover ${time}`}>
+                <Trash2 size={14} color="#E11D48" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#98A2B3' }}>
+          Texto do convite
+        </p>
+        <div className="space-y-4">
+          <div>
+            <label className={labelClass} style={{ color: '#667085' }}>Título do card</label>
+            <input value={form.headline} onChange={e => setForm(prev => ({ ...prev, headline: e.target.value }))}
+                   className={inputClass} style={{ borderColor: '#EAECF0', color: '#0F1117' }} />
+          </div>
+          <div>
+            <label className={labelClass} style={{ color: '#667085' }}>Descrição</label>
+            <textarea value={form.description} rows={3} onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
+                      className={`${inputClass} resize-none`} style={{ borderColor: '#EAECF0', color: '#0F1117' }} />
+          </div>
+          <div>
+            <label className={labelClass} style={{ color: '#667085' }}>Cor do card de agendamento</label>
+            <div className="flex flex-wrap items-center gap-3">
+              <input type="color" value={form.card_color}
+                     onChange={e => setForm(prev => ({ ...prev, card_color: e.target.value }))}
+                     onBlur={() => void saveBookingSettings(form)}
+                     className="h-10 w-12 rounded-xl border p-1 cursor-pointer" style={{ borderColor: '#EAECF0' }} />
+              <input type="text" value={form.card_color}
+                     onChange={e => setForm(prev => ({ ...prev, card_color: e.target.value }))}
+                     onBlur={() => void saveBookingSettings(form)}
+                     className="border rounded-xl px-4 py-2.5 text-sm font-medium outline-none w-32"
+                     style={{ borderColor: '#EAECF0', color: '#0F1117' }} />
+              {['#1F4D3A', '#10B981', '#0EA5E9', '#5B50F0', '#8B5CF6', '#EC4899', '#F59E0B', '#0F172A'].map(color => (
+                <button key={color} onClick={() => { const next = { ...form, card_color: color }; setForm(next); void saveBookingSettings(next); }}
+                        className="h-8 w-8 rounded-full border-2 transition-transform hover:scale-105"
+                        style={{ background: color, borderColor: form.card_color === color ? '#0F1117' : 'white' }}
+                        aria-label={`Usar cor ${color}`} />
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className={labelClass} style={{ color: '#667085' }}>Duração aproximada</label>
+              <input type="number" min={15} step={15} value={form.duration_minutes}
+                     onChange={e => setForm(prev => ({ ...prev, duration_minutes: Number(e.target.value) || 60 }))}
+                     className={inputClass} style={{ borderColor: '#EAECF0', color: '#0F1117' }} />
+            </div>
+            <label className="flex items-center gap-3 rounded-xl border px-4 py-3 mt-5 cursor-pointer" style={{ borderColor: '#EAECF0' }}>
+              <input type="checkbox" checked={form.is_free} onChange={e => setForm(prev => ({ ...prev, is_free: e.target.checked }))}
+                     className="h-4 w-4 accent-[#1F4D3A]" />
+              <span className="text-sm font-semibold" style={{ color: '#344054' }}>Mostrar como gratuito</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: '#EAECF0' }}>
+        <div className="px-5 py-3 border-b flex items-center gap-2" style={{ borderColor: '#EAECF0', background: '#F7F8FA' }}>
+          <Sparkles size={14} color="#1F4D3A" />
+          <span className="text-xs font-bold uppercase tracking-wide" style={{ color: '#667085' }}>
+            Preview do link
+          </span>
+        </div>
+        <div className="p-5 max-w-md mx-auto space-y-4">
+          <div className="rounded-3xl p-5 text-white relative overflow-hidden"
+               style={{ background: `linear-gradient(135deg, ${form.card_color}, ${form.card_color}dd)` }}>
+            <div className="absolute -right-6 -top-6 w-28 h-28 bg-white/5 rounded-full" />
+            <div className="absolute -right-2 -bottom-8 w-20 h-20 bg-white/5 rounded-full" />
+            <div className="relative">
+              <div className="flex items-center gap-1.5 text-white/75 text-[11px] font-semibold uppercase tracking-wider mb-2">
+                <Sparkles className="w-3.5 h-3.5" />
+                Agendamento online
+              </div>
+              <h2 className="text-lg font-bold leading-snug">{form.headline}</h2>
+              <p className="text-white/80 text-xs mt-1.5 leading-relaxed">{form.description}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 bg-white rounded-2xl p-2 shadow-sm border border-stone-100">
+            {['Data', 'Horário', 'Dados'].map((label, index) => (
+              <div key={label} className="flex-1 py-2 rounded-xl text-xs font-semibold text-center"
+                   style={{
+                     background: index === 1 ? previewAccentColor : previewAccentSoft,
+                     color: index === 1 ? '#FFFFFF' : previewAccentColor,
+                   }}>
+                {label}
+              </div>
+            ))}
+          </div>
+          <div className="bg-white rounded-3xl shadow-sm border border-stone-100 p-5">
+            <h2 className="text-base font-bold text-stone-800 text-center">Escolha o horário</h2>
+            <p className="text-xs text-stone-400 mt-0.5 text-center">
+              {selectedDaysText ? `Disponível: ${selectedDaysText}` : 'Nenhum dia selecionado'}
+            </p>
+            <div className="grid grid-cols-3 gap-2 mt-4">
+              {form.available_hours.slice(0, 9).map((time, index) => (
+                <div key={time} className="py-3 rounded-xl text-sm font-semibold text-center border-2"
+                     style={{
+                       borderColor: index === 1 ? previewAccentColor : '#F2F4F7',
+                       background: index === 1 ? previewAccentColor : '#FFFFFF',
+                       color: index === 1 ? '#FFFFFF' : '#344054',
+                     }}>
+                  {time}
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center justify-center gap-4 pt-4">
+              <span className="inline-flex items-center gap-1.5 text-[10px] text-stone-400"><MapPin className="w-3 h-3" /> Presencial</span>
+              <span className="inline-flex items-center gap-1.5 text-[10px] text-stone-400"><Clock className="w-3 h-3" /> ~{Math.round(form.duration_minutes / 60) || 1} hora</span>
+              {form.is_free && <span className="inline-flex items-center gap-1.5 text-[10px] text-stone-400"><CheckCircle2 className="w-3 h-3" /> Gratuito</span>}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button onClick={handleSave} disabled={saving}
+                className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-50"
+                style={{ background: 'linear-gradient(135deg, #1F4D3A, #2a6b50)' }}>
+          <Save size={16} />
+          {saving ? 'Salvando...' : 'Salvar agendamento'}
         </button>
       </div>
     </div>
