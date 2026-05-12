@@ -47,6 +47,18 @@ interface SignatureData {
   signed_at: string | null;
   user_id: string;
   reserved_until?: string;
+  tenant?: {
+    name?: string;
+    phone?: string;
+    city?: string;
+    state?: string;
+    settings?: Record<string, any> | string;
+  } | null;
+  pix?: {
+    key?: string;
+    bank?: string;
+    beneficiary_name?: string;
+  };
 }
 
 function buildContractText(d: SignatureData, tenantName: string = 'Locador', tenantSettings: Record<string, any> = {}): string {
@@ -692,6 +704,12 @@ export default function SignContract() {
             contractId={data.contract_id}
             token={data.token}
             userId={data.user_id}
+            pixKey={data.pix?.key || ""}
+            pixBank={data.pix?.bank || ""}
+            pixBeneficiaryName={data.pix?.beneficiary_name || data.tenant?.name || tenantDisplayName}
+            companyName={data.tenant?.name || tenantDisplayName}
+            companyCity={data.tenant?.city || tenantSettings.city || ""}
+            whatsappNumber={data.tenant?.phone || tenantSettings.phone || ""}
             onComplete={(paymentData) => {
               // Save payment choice to contract via edge function
               if (paymentData) {

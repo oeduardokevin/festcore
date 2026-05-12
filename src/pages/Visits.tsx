@@ -251,9 +251,7 @@ export default function Visits() {
       const clientId = visit.clientId;
       
       // Delete Google event first
-      if (visit.googleEventId) {
-        try { await deleteVisitGoogleEvent(visit.id); } catch {}
-      }
+      try { await deleteVisitGoogleEvent(visit.id); } catch {}
       
       // Delete the visit
       await deleteVisit(visit.id);
@@ -513,15 +511,11 @@ export default function Visits() {
         setVisits((prev) => prev.filter((v) => v.id !== visit.id));
         setDetailVisit(null);
         await updateVisit(visit.id, { status: newStatus });
-        if (visit.googleEventId) {
-          try {
-            await deleteVisitGoogleEvent(visit.id);
-            toast.success("Visita cancelada e removida da lista.");
-          } catch {
-            toast.warning("Visita cancelada, mas não foi possível excluir do Google Agenda.");
-          }
-        } else {
+        try {
+          await deleteVisitGoogleEvent(visit.id);
           toast.success("Visita cancelada e removida da lista.");
+        } catch {
+          toast.warning("Visita cancelada, mas não foi possível excluir do Google Agenda.");
         }
         loadVisits();
       } else if (newStatus === "Confirmada") {
@@ -748,7 +742,7 @@ export default function Visits() {
         guestCount: editForm.guestCount,
       };
       await updateVisit(detailVisit.id, updates);
-      if (editForm.status === "Cancelada" && detailVisit.googleEventId) {
+      if (editForm.status === "Cancelada") {
         try {
           await deleteVisitGoogleEvent(detailVisit.id);
           toast.success("Visita cancelada e removida do Google Agenda!");

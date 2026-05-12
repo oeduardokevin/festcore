@@ -8,7 +8,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getContracts, getClients, getActivePayments, getManualEntries, getExpenses } from "@/data/store";
 import { getVisits, type Visit } from "@/data/visitStore";
 import type { Contract } from "@/types";
-import { CampaignAttribution } from "@/components/CampaignAttribution";
 import OriginReports from "@/components/OriginReports";
 import { format, parseISO, startOfMonth, endOfMonth, isBefore, isAfter, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -488,11 +487,10 @@ export default function Reports() {
       </div>
 
       <Tabs defaultValue="geral" className="space-y-6">
-        <TabsList className="grid w-full max-w-lg grid-cols-4">
+        <TabsList className="grid w-full max-w-md grid-cols-3">
           <TabsTrigger value="geral">Geral</TabsTrigger>
           <TabsTrigger value="evolucao" className="gap-1.5"><TrendingUp size={14} /> Evolução</TabsTrigger>
           <TabsTrigger value="origem" className="gap-1.5"><Globe size={14} /> Origem</TabsTrigger>
-          <TabsTrigger value="campanhas">Campanhas</TabsTrigger>
         </TabsList>
 
         {/* ══════ ABA GERAL ══════ */}
@@ -684,10 +682,6 @@ export default function Reports() {
           <OriginReports visits={visits as Visit[]} contracts={contracts} />
         </TabsContent>
 
-        {/* ══════ ABA CAMPANHAS ══════ */}
-        <TabsContent value="campanhas">
-          <CampaignAttribution visits={visits} contracts={contracts} />
-        </TabsContent>
       </Tabs>
     </div>
     </FeatureGate>

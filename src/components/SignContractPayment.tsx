@@ -12,8 +12,6 @@ import { ptBR } from "date-fns/locale";
 
 const fmt = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const PIX_CNPJ = "61.075.137/0001-08";
-const PIX_CNPJ_CLEAN = "61075137000108";
 const WHATSAPP_NUMBER = "5531997111502";
 
 interface Props {
@@ -23,18 +21,37 @@ interface Props {
   contractId: string;
   token: string;
   userId: string;
+  pixKey?: string;
+  pixBank?: string;
+  pixBeneficiaryName?: string;
+  companyName?: string;
+  companyCity?: string;
+  whatsappNumber?: string;
   onComplete: (paymentData?: { payment_choice: string; payment_method_selected: string; payment_due_date?: string }) => void;
 }
 
 type PaymentMethod = null | "pix" | "card" | "later";
 
-function generatePixPayload(amount: number): string {
+function normalizePixText(value: string, maxLength: number): string {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7E]/g, "")
+    .trim()
+    .toUpperCase()
+    .slice(0, maxLength);
+}
+
+function generatePixPayload(amount: number, pixKey: string, merchantName: string, merchantCity: string): string {
   const formatField = (id: string, value: string) => {
     return `${id}${value.length.toString().padStart(2, "0")}${value}`;
   };
-  const merchantAccount = formatField("00", "br.gov.bcb.pix") + formatField("01", PIX_CNPJ_CLEAN);
+  const key = pixKey.trim();
+  const merchantAccount = formatField("00", "br.gov.bcb.pix") + formatField("01", key);
   const merchantAccountField = formatField("26", merchantAccount);
   const amountStr = amount.toFixed(2);
+  const safeName = normalizePixText(merchantName || "FESTCORE CRM", 25) || "FESTCORE CRM";
+  const safeCity = normalizePixText(merchantCity || "BRASIL", 15) || "BRASIL";
 
   let payload = "";
   payload += formatField("00", "01"); // Payload Format
@@ -43,8 +60,8 @@ function generatePixPayload(amount: number): string {
   payload += formatField("53", "986"); // Currency BRL
   payload += formatField("54", amountStr); // Amount
   payload += formatField("58", "BR"); // Country
-  payload += formatField("59", "FESTCORE CRM"); // Merchant Name
-  payload += formatField("60", "RIBEIRAO NEVES"); // City
+  payload += formatField("59", safeName); // Merchant Name
+  payload += formatField("60", safeCity); // City
   payload += formatField("62", formatField("05", "***")); // Additional Data
 
   // CRC16 placeholder
@@ -78,7 +95,19 @@ function generateSlug(name: string): string {
 }
 
 export default function SignContractPayment({
-  clientName, totalValue, depositPercent, contractId, token, userId, onComplete
+  clientName,
+  totalValue,
+  depositPercent,
+  contractId,
+  token,
+  userId,
+  pixKey = "",
+  pixBank = "",
+  pixBeneficiaryName = "",
+  companyName = "FESTCORE CRM",
+  companyCity = "",
+  whatsappNumber = "",
+  onComplete
 }: Props) {
   const clientSlug = generateSlug(clientName);
   const clientAreaUrl = `/contrato/${clientSlug}`;
@@ -109,20 +138,26 @@ export default function SignContractPayment({
       });
     } catch {}
   };
-  const pixPayload = generatePixPayload(depositValue);
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(pixPayload)}`;
+  const cleanPixKey = pixKey.trim();
+  const hasPixKey = cleanPixKey.length > 0;
+  const pixPayload = hasPixKey
+    ? generatePixPayload(depositValue, cleanPixKey, pixBeneficiaryName || companyName, companyCity)
+    : "";
+  const qrUrl = pixPayload
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(pixPayload)}`
+    : "";
 
   const FUNC_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sign-contract`;
 
   const copyPix = async () => {
     try {
-      await navigator.clipboard.writeText(pixPayload);
+      await navigator.clipboard.writeText(cleanPixKey);
       setCopied(true);
       setTimeout(() => setCopied(false), 3000);
     } catch {
       // fallback
       const el = document.createElement("textarea");
-      el.value = pixPayload;
+      el.value = cleanPixKey;
       document.body.appendChild(el);
       el.select();
       document.execCommand("copy");
@@ -198,7 +233,8 @@ export default function SignContractPayment({
   };
 
   const openWhatsApp = (message: string, paymentData?: { payment_choice: string; payment_method_selected: string; payment_due_date?: string }) => {
-    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+    const phone = String(whatsappNumber || WHATSAPP_NUMBER).replace(/\D/g, "");
+    const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank");
     onComplete(paymentData);
   };
@@ -290,6 +326,7 @@ export default function SignContractPayment({
           <div className="grid gap-3">
             <button
               onClick={() => setMethod("pix")}
+              disabled={!hasPixKey}
               className="bg-card rounded-xl border border-border p-4 text-left hover:border-primary/40 hover:shadow-md transition-all group"
             >
               <div className="flex items-center gap-3">
@@ -298,7 +335,9 @@ export default function SignContractPayment({
                 </div>
                 <div>
                   <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">PIX</p>
-                  <p className="text-xs text-muted-foreground">Pagamento instantâneo via QR Code ou chave</p>
+                  <p className="text-xs text-muted-foreground">
+                    {hasPixKey ? "Pagamento instantâneo via QR Code ou chave" : "Pix ainda não configurado pela empresa"}
+                  </p>
                 </div>
               </div>
             </button>
@@ -338,6 +377,23 @@ export default function SignContractPayment({
 
   // ═══ PIX ═══
   if (method === "pix") {
+    if (!hasPixKey) {
+      return (
+        <div className="space-y-5 animate-in fade-in slide-in-from-right-4 duration-400">
+          <button onClick={() => setMethod(null)} className="text-xs text-primary hover:underline">
+            ← Voltar
+          </button>
+          <div className="bg-card rounded-2xl border border-border shadow-sm p-6 text-center">
+            <QrCode className="h-10 w-10 mx-auto mb-3 text-muted-foreground" />
+            <h2 className="text-lg font-display font-semibold text-foreground mb-2">Pix indisponível</h2>
+            <p className="text-sm text-muted-foreground">
+              A empresa ainda não cadastrou uma chave Pix para este contrato.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     if (receiptSent) {
       return (
         <div className="space-y-5 animate-in fade-in duration-300">
@@ -417,9 +473,9 @@ export default function SignContractPayment({
 
             {/* PIX Key */}
             <div className="bg-secondary rounded-xl p-4">
-              <p className="text-xs text-muted-foreground mb-1">Chave PIX (CNPJ)</p>
+              <p className="text-xs text-muted-foreground mb-1">Chave Pix da empresa</p>
               <div className="flex items-center gap-2">
-                <code className="text-sm font-mono text-foreground flex-1 break-all">{PIX_CNPJ}</code>
+                <code className="text-sm font-mono text-foreground flex-1 break-all">{cleanPixKey}</code>
                 <Button
                   variant="outline"
                   size="sm"
@@ -430,6 +486,11 @@ export default function SignContractPayment({
                   {copied ? "Copiado!" : "Copiar"}
                 </Button>
               </div>
+              {(pixBeneficiaryName || pixBank) && (
+                <p className="text-[11px] text-muted-foreground mt-2">
+                  {pixBeneficiaryName || companyName}{pixBank ? ` • ${pixBank}` : ''}
+                </p>
+              )}
             </div>
 
             <p className="text-xs text-muted-foreground text-center">

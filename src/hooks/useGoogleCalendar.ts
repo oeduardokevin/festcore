@@ -111,6 +111,48 @@ export function useGoogleCalendar() {
     }
   }, []);
 
+  const syncVisit = useCallback(async (visit_id: string) => {
+    try {
+      const data = await callSync("sync-visit", { visit_id });
+      return data as { success: boolean; google_event_id?: string };
+    } catch (e) {
+      console.error("syncVisit error:", e);
+      return { success: false };
+    }
+  }, []);
+
+  const syncAllVisits = useCallback(async () => {
+    const [contractsData, visitsData] = await Promise.all([
+      callSync("sync-all-contracts").catch((error) => ({ success: false, synced: 0, failed: 1, error: error?.message || String(error) })),
+      callSync("sync-all-visits").catch((error) => ({ success: false, synced: 0, failed: 1, error: error?.message || String(error) })),
+    ]);
+    const syncedContracts = Number(contractsData.synced || 0);
+    const syncedVisits = Number(visitsData.synced || 0);
+    const failed = Number(contractsData.failed || 0) + Number(visitsData.failed || 0);
+    const synced = syncedContracts + syncedVisits;
+    toast({
+      title: "Agenda sincronizada",
+      description: failed > 0
+        ? `${synced} evento(s) sincronizado(s), ${failed} com falha.`
+        : `${synced} evento(s) enviado(s) para o Google Agenda.`,
+      variant: failed > 0 ? "destructive" : "default",
+    });
+    return {
+      success: Boolean(contractsData.success) && Boolean(visitsData.success),
+      synced,
+      syncedContracts,
+      syncedVisits,
+      failed,
+      contracts: contractsData,
+      visits: visitsData,
+    };
+  }, [toast]);
+
+  const deleteVisitEvent = useCallback(async (visit_id: string) => {
+    const data = await callSync("delete-visit-event", { visit_id });
+    return data as { success: boolean };
+  }, []);
+
   const fetchGoogleEvents = useCallback(async (time_min?: string, time_max?: string): Promise<GoogleEvent[]> => {
     try {
       const data = await callSync("fetch-google-events", { time_min, time_max });
@@ -134,6 +176,9 @@ export function useGoogleCalendar() {
     getCalendars,
     setCalendar,
     syncContract,
+    syncVisit,
+    syncAllVisits,
+    deleteVisitEvent,
     fetchGoogleEvents,
     getSyncLogs,
   };

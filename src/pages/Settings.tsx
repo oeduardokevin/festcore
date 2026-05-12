@@ -9,6 +9,7 @@ import {
   Globe, MessageCircle, Facebook, Youtube,
   Image, Sparkles, MapPin, Phone, Mail,
   Clock, Copy, Plus, Trash2, FileText, Package,
+  RefreshCw,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
@@ -216,12 +217,14 @@ function CompanyTab({ tenant, onSave }: { tenant: any; onSave: () => void }) {
     cep: '', street: '', number: '', complement: '',
     neighborhood: '', city: '', state: '',
     reservationHours: '24',
+    pixKey: '', pixBank: '', pixBeneficiary: '',
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
 useEffect(() => {
+      if (!tenant) return;
       const parsedSettings = typeof tenant.settings === 'string' ? JSON.parse(tenant.settings) : (tenant.settings || {});
       
       setForm({
@@ -237,9 +240,47 @@ useEffect(() => {
         city:         tenant.city ?? '',
         state:        tenant.state ?? '',
         reservationHours: parsedSettings.reservation_hours?.toString() ?? '24',
+        pixKey: '',
+        pixBank: '',
+        pixBeneficiary: '',
       });
     if (tenant.logo_url) setLogoPreview(tenant.logo_url);
   }, [tenant?.id, tenant?.settings, tenant?.logo_url]);
+
+  useEffect(() => {
+    if (!tenant) return;
+    let cancelled = false;
+
+    const loadPixSettings = async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      const user = auth?.user;
+      if (!user || cancelled) return;
+
+      const [{ data: pix }, { data: company }] = await Promise.all([
+        supabase
+          .from('pix_settings' as any)
+          .select('pix_key, bank, beneficiary_name')
+          .eq('user_id', user.id)
+          .maybeSingle(),
+        supabase
+          .from('company_settings' as any)
+          .select('default_pix_key, default_bank, company_name')
+          .eq('user_id', user.id)
+          .maybeSingle(),
+      ]);
+
+      if (cancelled) return;
+      setForm(prev => ({
+        ...prev,
+        pixKey: (pix as any)?.pix_key || (company as any)?.default_pix_key || '',
+        pixBank: (pix as any)?.bank || (company as any)?.default_bank || '',
+        pixBeneficiary: (pix as any)?.beneficiary_name || (company as any)?.company_name || tenant.name || '',
+      }));
+    };
+
+    loadPixSettings().catch(console.error);
+    return () => { cancelled = true; };
+  }, [tenant?.id]);
 
   const fetchCep = async (cep: string) => {
     const clean = cep.replace(/\D/g, '');
@@ -301,7 +342,7 @@ setLogoPreview(previewUrl);
         const { data: urlData } = supabase.storage.from('tenant-assets').getPublicUrl(path);
         logo_url = urlData.publicUrl;
       }
-      const { reservationHours, ...rest } = form;
+      const { reservationHours, pixKey, pixBank, pixBeneficiary, ...rest } = form;
       
       // Garante que o objeto settings seja corretamente formatado
       const parsedSettings = typeof tenant.settings === 'string' 
@@ -328,6 +369,36 @@ setLogoPreview(previewUrl);
       if (error) {
         console.error('[Settings] Erro ao salvar:', error);
         throw new Error(error.message || 'Erro ao salvar as configurações.');
+      }
+
+      const { data: auth } = await supabase.auth.getUser();
+      const user = auth?.user;
+      if (user) {
+        const pixPayload = {
+          user_id: user.id,
+          pix_key: pixKey.trim(),
+          bank: pixBank.trim(),
+          beneficiary_name: pixBeneficiary.trim() || form.name.trim(),
+        };
+        const companyPayload = {
+          user_id: user.id,
+          tenant_id: tenant.id,
+          company_name: form.name.trim(),
+          cnpj: form.cnpj.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+          address: [form.street, form.number, form.neighborhood, form.city, form.state].filter(Boolean).join(', '),
+          default_pix_key: pixKey.trim(),
+          default_bank: pixBank.trim(),
+        };
+        const { error: pixError } = await supabase
+          .from('pix_settings' as any)
+          .upsert(pixPayload, { onConflict: 'user_id' });
+        if (pixError) throw new Error(`Erro ao salvar Pix: ${pixError.message}`);
+
+        await supabase
+          .from('company_settings' as any)
+          .upsert(companyPayload, { onConflict: 'user_id' });
       }
       
       onSave();
@@ -413,6 +484,23 @@ setLogoPreview(previewUrl);
             {field('Tempo de Reserva Temporária de Contratos (Horas)', 'reservationHours', 'number', '24')}
             <p className="text-xs text-gray-400 mt-1">Tempo limite que o cliente tem para assinar e pagar o sinal antes que a data seja liberada para outros.</p>
           </div>
+        </div>
+      </div>
+
+      {/* Pix */}
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#98A2B3' }}>
+          Pagamento por Pix
+        </p>
+        <div className="space-y-4">
+          {field('Chave Pix da empresa', 'pixKey', 'text', 'CPF, CNPJ, e-mail, telefone ou chave aleatória')}
+          <div className="grid grid-cols-2 gap-4">
+            {field('Banco / instituição', 'pixBank', 'text', 'Ex: Nubank, Inter, Itaú')}
+            {field('Favorecido', 'pixBeneficiary', 'text', 'Nome que receberá o Pix')}
+          </div>
+          <p className="text-xs text-gray-400">
+            Essa chave aparecerá para o cliente após a assinatura do contrato, com QR Code Pix e botão para copiar.
+          </p>
         </div>
       </div>
 
@@ -841,9 +929,11 @@ function GoogleCalendarCard({ tenant, locked, onSave, showToast }: any) {
     disconnect,
     getCalendars,
     setCalendar,
+    syncAllVisits,
   } = useGoogleCalendar();
   const [calendars, setCalendars] = useState<any[]>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
+  const [syncingAgenda, setSyncingAgenda] = useState(false);
   const connected = Boolean(settings?.is_connected);
 
   useEffect(() => {
@@ -893,6 +983,18 @@ function GoogleCalendarCard({ tenant, locked, onSave, showToast }: any) {
     }
   };
 
+  const handleSyncAgenda = async () => {
+    setSyncingAgenda(true);
+    try {
+      await syncAllVisits();
+      onSave();
+    } catch (e: any) {
+      showToast(e?.message || 'Não foi possível sincronizar a agenda', 'error');
+    } finally {
+      setSyncingAgenda(false);
+    }
+  };
+
   return (
     <IntegrationCard
       icon={<Calendar size={22} color={connected ? '#16A34A' : '#2E90FA'} />}
@@ -935,11 +1037,20 @@ function GoogleCalendarCard({ tenant, locked, onSave, showToast }: any) {
               </p>
             )}
           </div>
-          <button onClick={handleDisconnect}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
-                  style={{ background: '#FFF1F3', color: '#E11D48' }}>
-            <Unlink size={14} /> Desconectar
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={handleSyncAgenda}
+                    disabled={syncingAgenda}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-60"
+                    style={{ background: '#16A34A' }}>
+              <RefreshCw size={14} className={syncingAgenda ? 'animate-spin' : ''} />
+              {syncingAgenda ? 'Sincronizando...' : 'Sincronizar agenda'}
+            </button>
+            <button onClick={handleDisconnect}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+                    style={{ background: '#FFF1F3', color: '#E11D48' }}>
+              <Unlink size={14} /> Desconectar
+            </button>
+          </div>
         </div>
       ) : (
         <button onClick={handleConnect} disabled={loading}

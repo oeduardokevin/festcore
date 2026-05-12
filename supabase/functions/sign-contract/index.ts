@@ -137,6 +137,19 @@ serve(async (req) => {
       }
     }
 
+    const [{ data: pixSettings }, { data: companySettings }] = await Promise.all([
+      supabase
+        .from("pix_settings")
+        .select("pix_key, bank, beneficiary_name")
+        .eq("user_id", data.user_id)
+        .maybeSingle(),
+      supabase
+        .from("company_settings")
+        .select("company_name, default_pix_key, default_bank")
+        .eq("user_id", data.user_id)
+        .maybeSingle(),
+    ]);
+
     // Mask sensitive fields before returning
     const safeData = {
       ...data,
@@ -145,6 +158,11 @@ serve(async (req) => {
       reserved_until: contractReservedUntil,
       event_time: eventTime,
       tenant: tenantData,
+      pix: {
+        key: pixSettings?.pix_key || companySettings?.default_pix_key || "",
+        bank: pixSettings?.bank || companySettings?.default_bank || "",
+        beneficiary_name: pixSettings?.beneficiary_name || companySettings?.company_name || tenantData?.name || "",
+      },
     };
 
     return new Response(JSON.stringify(safeData), {
@@ -316,6 +334,12 @@ serve(async (req) => {
         console.error("Receipt parse error (non-blocking):", e);
       }
 
+      const { data: contractForPayment } = await supabase
+        .from("contracts")
+        .select("tenant_id, total_value, deposit_value")
+        .eq("id", sig.contract_id)
+        .maybeSingle();
+
       // Register payment if amount was parsed or use deposit value as fallback
       const depositValue = (Number(sig.total_value) * Number(sig.deposit_percent)) / 100;
       const paymentAmount = parsedAmount || depositValue;
@@ -331,6 +355,7 @@ serve(async (req) => {
       // Insert payment
       await supabase.from("payments").insert({
         user_id: sig.user_id,
+        tenant_id: contractForPayment?.tenant_id || null,
         contract_id: sig.contract_id,
         amount: paymentAmount,
         date: today,
@@ -341,11 +366,12 @@ serve(async (req) => {
 
       // Update contract payment status
       const newTotalPaid = currentPaid + paymentAmount;
-      const contractTotal = Number(sig.total_value);
+      const contractTotal = Number(contractForPayment?.total_value || sig.total_value);
+      const expectedDeposit = Number(contractForPayment?.deposit_value || depositValue);
       const newRemaining = Math.max(0, contractTotal - newTotalPaid);
       let newPaymentStatus = "pending";
       if (newTotalPaid >= contractTotal) newPaymentStatus = "paid_full";
-      else if (newTotalPaid > 0) newPaymentStatus = "deposit_paid";
+      else if (newTotalPaid >= expectedDeposit) newPaymentStatus = "deposit_paid";
 
       await supabase.from("contracts").update({
         remaining_value: newRemaining,
