@@ -242,11 +242,24 @@ navigate(`/${tenantSlug}/dashboard`);
 
           {/* Center branding content */}
           <div className="relative z-10 flex flex-col items-center text-center px-16">
-            <img
-              src="/images/festcore-login.png"
-              alt="FestCore CRM"
-              className="w-24 h-24 rounded-3xl object-cover mb-8 shadow-2xl"
-            />
+            <div
+              className="w-24 h-24 rounded-3xl flex items-center justify-center mb-8 shadow-2xl overflow-hidden"
+              style={{
+                background: "linear-gradient(145deg, rgba(139,92,246,0.96), rgba(91,80,240,0.88) 48%, rgba(79,70,229,0.98))",
+                boxShadow: "0 22px 60px rgba(60, 47, 180, 0.34), inset 0 1px 0 rgba(255,255,255,0.24)",
+              }}
+            >
+              <div
+                className="w-[72px] h-[72px] rounded-2xl flex items-center justify-center"
+                style={{ background: "radial-gradient(circle at 45% 42%, rgba(255,255,255,0.26), rgba(255,255,255,0.06) 52%, transparent 72%)" }}
+              >
+                <img
+                  src="/images/festcore-logo-transparent.png"
+                  alt="FestCore CRM"
+                  className="w-[58px] h-[58px] object-contain drop-shadow-lg"
+                />
+              </div>
+            </div>
             <h1 className="text-[42px] font-bold text-white tracking-tight leading-none">
               FestCore
             </h1>
@@ -275,11 +288,19 @@ navigate(`/${tenantSlug}/dashboard`);
 
             {/* Mobile logo */}
             <div className="flex flex-col items-center mb-10 lg:hidden">
-              <img
-                src="/images/festcore-login.png"
-                alt="FestCore CRM"
-                className="w-16 h-16 rounded-2xl object-cover mb-4 shadow-lg"
-              />
+              <div
+                className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 shadow-lg overflow-hidden"
+                style={{
+                  background: "linear-gradient(145deg, rgba(139,92,246,0.96), rgba(91,80,240,0.9) 48%, rgba(79,70,229,0.98))",
+                  boxShadow: "0 14px 34px rgba(60, 47, 180, 0.24), inset 0 1px 0 rgba(255,255,255,0.22)",
+                }}
+              >
+                <img
+                  src="/images/festcore-logo-transparent.png"
+                  alt="FestCore CRM"
+                  className="w-11 h-11 object-contain drop-shadow-md"
+                />
+              </div>
               <h1 className="text-2xl font-bold tracking-tight" style={{ color: "#111827" }}>
                 FestCore
               </h1>
