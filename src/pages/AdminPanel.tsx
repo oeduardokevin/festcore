@@ -88,6 +88,7 @@ export default function AdminPanel() {
     ] = await Promise.all([
       (supabase as any).from('tenants')
         .select('*, plans(display_name, color)')
+        .eq('is_active', true)
         .order('created_at', { ascending: false }),
       (supabase as any).from('plans').select('*').eq('is_active', true).order('sort_order'),
       (supabase as any).from('system_features').select('*').order('sort_order'),
@@ -460,10 +461,19 @@ function AdminCompanies({
   const handleDelete = async () => {
     if (!confirmDelete) return;
     setDeletingId(confirmDelete.id);
-    const { error } = await (supabase as any).from('tenants').update({ is_active: false }).eq('id', confirmDelete.id);
+    const deletingTenant = confirmDelete;
+    const { data, error } = await supabase.functions.invoke('admin-delete-tenant', {
+      body: { tenantId: confirmDelete.id },
+    });
     setConfirmDelete(null);
-    if (error) alert(`Erro ao excluir empresa: ${error.message}`);
-    onRefresh(); // silent refresh
+    if (error) {
+      alert(`Erro ao excluir empresa: ${error.message}`);
+    } else {
+      if ((data as any)?.alreadyDeleted) {
+        console.info(`[AdminPanel] Empresa ${deletingTenant.name} já não existia mais no Supabase.`);
+      }
+      onRefresh(); // silent refresh
+    }
     setDeletingId(null);
   };
 
@@ -658,7 +668,7 @@ function AdminCompanies({
             </h3>
             <p className="text-sm text-center mb-6" style={{ color: '#667085' }}>
               Tem certeza que deseja excluir <strong>{confirmDelete.name}</strong>?
-              Esta ação desativa a empresa e não pode ser desfeita.
+              Esta ação remove a empresa do Supabase e não pode ser desfeita.
             </p>
             <div className="flex gap-3">
               <button

@@ -613,12 +613,18 @@ Deno.serve(async (req) => {
         });
       }
 
-      if (!settings?.is_connected) {
+      const { data: visitSettings } = await supabase
+        .from('google_settings')
+        .select('*')
+        .eq('user_id', visit.user_id)
+        .single();
+
+      if (!visitSettings?.is_connected) {
         return new Response(JSON.stringify({ error: 'Not connected to Google Calendar' }), { status: 400, headers: corsHeaders });
       }
 
-      const token = await getValidToken(supabase, user.id, settings);
-      const calendarId = settings.calendar_id || 'primary';
+      const token = await getValidToken(supabase, visit.user_id, visitSettings);
+      const calendarId = visitSettings.calendar_id || 'primary';
 
       const visitStatusLabels: Record<string, string> = {
         Agendada: 'Agendada', Confirmada: 'Confirmada', Remarcada: 'Remarcada', Cancelada: 'Cancelada',
@@ -647,18 +653,15 @@ Deno.serve(async (req) => {
 
       const visitColorId = visit.status === 'Confirmada' ? '10' : visit.status === 'Remarcada' ? '5' : '7';
 
-      // Build start/end with dateTime (not all-day)
-      const startDateTime = `${visit.visit_date}T${visit.visit_time}`;
-      const endDate = new Date(`${visit.visit_date}T${visit.visit_time}`);
-      endDate.setHours(endDate.getHours() + 1);
-      const endDateTime = endDate.toISOString().replace('Z', '');
+      const startTime = normalizeGoogleTime(visit.visit_time);
+      const { date: endDateValue, time: endTime } = addHoursToLocalDateTime(visit.visit_date, startTime, 1);
 
       const eventBody = {
         summary: visitTitle,
         description: visitDesc,
         location: 'Espaço Lamoniê',
-        start: { dateTime: startDateTime, timeZone: 'America/Sao_Paulo' },
-        end: { dateTime: endDateTime.slice(0, 19), timeZone: 'America/Sao_Paulo' },
+        start: { dateTime: `${visit.visit_date}T${startTime}`, timeZone: 'America/Sao_Paulo' },
+        end: { dateTime: `${endDateValue}T${endTime}`, timeZone: 'America/Sao_Paulo' },
         colorId: visitColorId,
         extendedProperties: { private: { visit_id: visit.id, crm: 'lamonie' } },
       };
@@ -697,6 +700,7 @@ Deno.serve(async (req) => {
       });
 
       return new Response(JSON.stringify({ success: googleRes?.ok, google_event_id: googleEventId }), {
+        status: googleRes?.ok ? 200 : 502,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
@@ -864,6 +868,23 @@ function formatCurrencyBR(value: number): string {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+function normalizeGoogleTime(value: string): string {
+  const time = String(value || '').trim();
+  if (/^\d{2}:\d{2}:\d{2}$/.test(time)) return time;
+  if (/^\d{2}:\d{2}$/.test(time)) return `${time}:00`;
+  return '09:00:00';
+}
+
+function addHoursToLocalDateTime(dateValue: string, timeValue: string, hoursToAdd: number): { date: string; time: string } {
+  const [year, month, day] = dateValue.split('-').map(Number);
+  const [hour, minute, second] = normalizeGoogleTime(timeValue).split(':').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day, hour + hoursToAdd, minute, second));
+  return {
+    date: date.toISOString().slice(0, 10),
+    time: date.toISOString().slice(11, 19),
+  };
+}
+
 function buildVisitEventBody(visit: Record<string, any>) {
   const visitStatusLabels: Record<string, string> = {
     Agendada: 'Agendada',
@@ -874,8 +895,8 @@ function buildVisitEventBody(visit: Record<string, any>) {
 
   const createdAt = new Date(visit.created_at);
   const createdAtStr = `${createdAt.toLocaleDateString('pt-BR')} às ${createdAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-  const endDate = new Date(`${visit.visit_date}T${visit.visit_time}`);
-  endDate.setHours(endDate.getHours() + 1);
+  const startTime = normalizeGoogleTime(visit.visit_time);
+  const { date: endDateValue, time: endTime } = addHoursToLocalDateTime(visit.visit_date, startTime, 1);
 
   return {
     summary: `[Visita Lamoniê] ${visit.client_name}`,
@@ -895,8 +916,8 @@ function buildVisitEventBody(visit: Record<string, any>) {
       '— Criado automaticamente pelo CRM Lamoniê',
     ].filter(Boolean).join('\n'),
     location: 'Espaço Lamoniê',
-    start: { dateTime: `${visit.visit_date}T${visit.visit_time}`, timeZone: 'America/Sao_Paulo' },
-    end: { dateTime: endDate.toISOString().replace('Z', '').slice(0, 19), timeZone: 'America/Sao_Paulo' },
+    start: { dateTime: `${visit.visit_date}T${startTime}`, timeZone: 'America/Sao_Paulo' },
+    end: { dateTime: `${endDateValue}T${endTime}`, timeZone: 'America/Sao_Paulo' },
     colorId: visit.status === 'Confirmada' ? '10' : visit.status === 'Remarcada' ? '5' : '7',
     extendedProperties: { private: { visit_id: visit.id, crm: 'lamonie' } },
   };

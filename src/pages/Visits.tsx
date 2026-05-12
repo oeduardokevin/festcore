@@ -431,7 +431,12 @@ export default function Visits() {
         depositPercent: formDepositPercent,
         guestCount: formGuestCount,
       });
-      syncVisitToGoogle(visit.id);
+      try {
+        await syncVisitToGoogle(visit.id);
+      } catch (syncError) {
+        console.warn("Falha ao sincronizar visita no Google Agenda:", syncError);
+        toast.warning("Visita salva, mas não foi sincronizada com o Google Agenda.");
+      }
 
       // Auto-generate confirmation link
       const slug = generateSlug(formName.trim());
@@ -521,7 +526,7 @@ export default function Visits() {
         loadVisits();
       } else if (newStatus === "Confirmada") {
         await updateVisit(visit.id, { status: newStatus });
-        syncVisitToGoogle(visit.id);
+        await syncVisitToGoogle(visit.id);
         toast.success(`Status alterado para "Confirmada"`);
         setDetailVisit(null);
         // Show WhatsApp message modal
@@ -530,7 +535,7 @@ export default function Visits() {
         loadVisits();
       } else {
         await updateVisit(visit.id, { status: newStatus });
-        syncVisitToGoogle(visit.id);
+        await syncVisitToGoogle(visit.id);
         toast.success(`Status alterado para "${newStatus}"`);
         setDetailVisit(null);
         loadVisits();
