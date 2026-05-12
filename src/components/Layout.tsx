@@ -35,20 +35,20 @@ import { TourOverlay } from "@/components/onboarding/TourOverlay";
 type NavItem = { to: string; label: string; icon: LucideIcon };
 
 const ROUTE_FEATURES: Record<string, string> = {
-  '/':             '',
-  '/clients':      'tab_clients',
-  '/contracts':    'tab_contracts',
-  '/financial':    'tab_financial',
-  '/visits':       'tab_visits',
-  '/budgets':      'tab_budgets',
-  '/agenda':       'tab_agenda',
-  '/reports':      'tab_reports',
-  '/marketing':    'tab_marketing',
+  '/dashboard': '',
+  '/clients': 'tab_clients',
+  '/contracts': 'tab_contracts',
+  '/financial': 'tab_financial',
+  '/visits': 'tab_visits',
+  '/budgets': 'tab_budgets',
+  '/agenda': 'tab_agenda',
+  '/reports': 'tab_reports',
+  '/marketing': 'tab_marketing',
   '/financial-ai': 'tab_financial_ai',
 };
 
 const mainNav: NavItem[] = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/clients", label: "Clientes", icon: Users },
   { to: "/visits", label: "Visitas", icon: CalendarClock },
   { to: "/contracts", label: "Contratos", icon: FileText },
@@ -78,11 +78,13 @@ function SidebarNavLink({
   active,
   onClick,
   locked,
+  href,
 }: {
   item: NavItem;
   active: boolean;
   onClick?: () => void;
   locked?: boolean;
+  href: string;
 }) {
   const Icon = item.icon;
 
@@ -102,7 +104,7 @@ function SidebarNavLink({
 
   return (
     <Link
-      to={item.to}
+      to={href}
       onClick={onClick}
       className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] transition-colors w-full ${
         active
@@ -126,6 +128,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   useContractNotifications();
 
   const companyName = tenant?.name || "Minha Empresa";
+  const tenantSlug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
+  const tenantPath = (path: string) => `/${tenantSlug}${path}`;
 
   const { canAccess } = usePlanFeatures();
 
@@ -136,7 +140,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const displayName =
     fullName.trim().split(/\s+/)[0] || user?.email?.split("@")[0] || "Usuário";
 
-  const currentLabel = allNav.find((i) => i.to === location.pathname)?.label || "";
+  const currentPath =
+  "/" + (location.pathname.split("/")[2] || "dashboard");
+
+const currentLabel =
+  allNav.find(
+    (i) => i.to === currentPath
+  )?.label || "";
 
   return (
     <TrialExpiredGuard>
@@ -204,8 +214,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <SidebarNavLink
       key={item.to}
       item={item}
-      active={location.pathname === item.to}
+      active={currentPath === item.to}
       locked={locked}
+      href={tenantPath(item.to)}
       onClick={() => {
 
         if (locked) {
@@ -245,8 +256,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <SidebarNavLink
       key={item.to}
       item={item}
-      active={location.pathname === item.to}
+      active={currentPath === item.to}
       locked={locked}
+      href={tenantPath(item.to)}
       onClick={() => {
 
         if (locked) {
@@ -287,8 +299,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <SidebarNavLink
       key={item.to}
       item={item}
-      active={location.pathname === item.to}
+      active={currentPath === item.to}
       locked={locked}
+      href={tenantPath(item.to)}
       onClick={() => {
 
         if (locked) {
@@ -315,7 +328,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
           {isTrialing && (
             <button
-              onClick={() => navigate("/settings?tab=plano")}
+              onClick={() => navigate(tenantPath("/settings?tab=plano"))}
               className="mb-3 w-full flex items-center justify-center px-3 py-1.5"
               style={{
                 background: "#FFFAEB",
@@ -331,7 +344,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
           <SidebarNavLink
             item={{ to: "/settings", label: "Configurações", icon: Settings }}
-            active={location.pathname === "/settings"}
+            active={currentPath === "/settings"}
+            href={tenantPath("/settings")}
             onClick={() => setMobileOpen(false)}
           />
           <button
@@ -382,7 +396,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem onClick={() => navigate("/settings")}>
+                <DropdownMenuItem onClick={() => navigate(tenantPath("/settings"))}>
                   <Settings size={14} className="mr-2" /> Configurações
                 </DropdownMenuItem>
                 <DropdownMenuItem

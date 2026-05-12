@@ -8,8 +8,6 @@ import {
   Star
 } from 'lucide-react';
 
-import { FestCoreLogo } from '@/components/ui/fc-components';
-
 export default function Plans() {
   const [plans, setPlans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,9 +37,6 @@ const loadPlans = async () => {
       .order("price_monthly", {
         ascending: true,
       });
-
-    console.log("PLANS DATA:", data);
-    console.log("PLANS ERROR:", error);
 
     if (error) {
       throw error;
@@ -638,7 +633,8 @@ const isDowngrade =
   plan={selectedPlan}
 
   tenant={{
-    id: "public-plan-selection"
+    id: null,
+    slug: null,
   }}
 
 />

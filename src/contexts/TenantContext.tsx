@@ -1,9 +1,16 @@
 import {
-  createContext, useContext, useEffect, useState,
-  ReactNode, useCallback, useRef, useMemo,
-} from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import { User } from '@supabase/supabase-js';
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { User } from "@supabase/supabase-js";
+import { useParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Tenant {
   id: string;
@@ -51,253 +58,274 @@ interface TenantContextType {
 
 const TenantContext = createContext<TenantContextType | null>(null);
 
+const PUBLIC_SLUGS = new Set([
+  "",
+  "auth",
+  "cadastro",
+  "planos",
+  "sign",
+  "assinar",
+  "agendar-visita",
+  "datas-eventos",
+  "orcamento",
+  "pagamento",
+  "contrato",
+  "termo-chaves",
+  "visita",
+  "p",
+  "admin",
+]);
+
+function normalizeSlug(value: string | undefined) {
+  if (!value || value === "null" || value === "undefined") return null;
+  return value;
+}
+
+function isPublicOrReservedSlug(value: string | null) {
+  return !value || PUBLIC_SLUGS.has(value);
+}
+
+function resetTenantState(
+  setTenant: (tenant: Tenant | null) => void,
+  setPlan: (plan: Plan | null) => void,
+  setIsTrialing: (value: boolean) => void,
+  setTrialDaysLeft: (value: number) => void
+) {
+  setTenant(null);
+  setPlan(null);
+  setIsTrialing(false);
+  setTrialDaysLeft(0);
+}
+
 export function TenantProvider({ children }: { children: ReactNode }) {
-  const [user, setUser]                     = useState<User | null>(null);
-  const [tenant, setTenant]                 = useState<Tenant | null>(null);
-  const [plan, setPlan]                     = useState<Plan | null>(null);
+  const { slug: rawSlug } = useParams<{ slug?: string }>();
+  const slug = normalizeSlug(rawSlug);
+
+  const [user, setUser] = useState<User | null>(null);
+  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
-  const [loading, setLoading]               = useState(true);
-  const [isTrialing, setIsTrialing]         = useState(false);
-  const [trialDaysLeft, setTrialDaysLeft]   = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [isTrialing, setIsTrialing] = useState(false);
+  const [trialDaysLeft, setTrialDaysLeft] = useState(0);
   const [tenantError, setTenantError] = useState<string | null>(null);
 
-  // Refs — stable across renders, safe in async closures
-  const inFlightRef  = useRef(false);
-  const tenantRef    = useRef<Tenant | null>(null);
-  const userRef      = useRef<User | null>(null);
-  tenantRef.current  = tenant;
-  userRef.current    = user;
+  const tenantRef = useRef<Tenant | null>(null);
+  const userRef = useRef<User | null>(null);
+  const requestSeqRef = useRef(0);
+  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /**
-   * loadTenant — receives `currentUser` directly from the auth event.
-   * NEVER calls getSafeSession() internally → eliminates the race condition
-   * where the session isn't available yet when the auth callback fires.
-   *
-   * silent=true → no loading spinner (used for background refreshes)
-   */
+  tenantRef.current = tenant;
+  userRef.current = user;
+
   const loadTenant = useCallback(async (currentUser: User, silent = false) => {
-    if (inFlightRef.current) return;
-    inFlightRef.current = true;
+    const requestId = ++requestSeqRef.current;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
     if (!silent) setLoading(true);
+    setTenantError(null);
 
-    const fallbackTimer = setTimeout(() => {
-
-  console.warn(
-    '[TenantContext] loadTenant timeout'
-  );
-
-  inFlightRef.current = false;
-
-  setLoading(false);
-
-}, 12000);
+    fallbackTimer = setTimeout(() => {
+      if (requestSeqRef.current !== requestId) return;
+      console.warn("[TenantContext] loadTenant timeout");
+      setLoading(false);
+    }, 12000);
 
     try {
-      // 1. Platform admin check
       const { data: adminData, error: adminErr } = await (supabase as any)
-        .from('platform_admins')
-        .select('id')
-        .eq('user_id', currentUser.id)
+        .from("platform_admins")
+        .select("id")
+        .eq("user_id", currentUser.id)
         .maybeSingle();
+
       if (adminErr) {
-  console.error(
-    '[TenantContext] platform_admins:',
-    JSON.stringify(adminErr, null, 2)
-  );
-}
+        console.error("[TenantContext] platform_admins:", adminErr);
+      }
+
+      if (requestSeqRef.current !== requestId) return;
       setIsPlatformAdmin(!!adminData);
 
-      // 2. Tenant membership
-      const { data: memberData, error: memberErr } = await (supabase as any)
-        .from('tenant_members')
-        .select('tenant_id, role')
-        .eq('user_id', currentUser.id)
-        .eq('is_active', true)
-        .limit(1);
-
-      if (memberErr) {
-       console.error(
-  '[TenantContext] tenant_members:',
-  JSON.stringify(memberErr, null, 2)
-);
+      if (isPublicOrReservedSlug(slug)) {
+        resetTenantState(setTenant, setPlan, setIsTrialing, setTrialDaysLeft);
         return;
       }
 
-      const membership = memberData?.[0] ?? null;
-      if (!membership) {
-  setTenantError(
-    'Nenhuma empresa encontrada para esta conta.'
-  );
-  return;
-}
-
-      // 3. Tenant data
       const { data: tenantData, error: tenantErr } = await (supabase as any)
-        .from('tenants')
-        .select('*')
-        .eq('id', membership.tenant_id)
+        .from("tenants")
+        .select("*")
+        .eq("slug", slug)
         .maybeSingle();
 
+      if (requestSeqRef.current !== requestId) return;
+
       if (tenantErr) {
-  console.error(
-    '[TenantContext] tenants:',
-    JSON.stringify(tenantErr, null, 2)
-  );
+        console.error("[TenantContext] tenants:", tenantErr);
+        resetTenantState(setTenant, setPlan, setIsTrialing, setTrialDaysLeft);
+        setTenantError("Erro ao carregar empresa.");
+        return;
+      }
 
-  return;
-}
-     if (!tenantData) {
-  setTenantError(
-    'Empresa não encontrada.'
-  );
-  return;
-}
+      if (!tenantData) {
+        resetTenantState(setTenant, setPlan, setIsTrialing, setTrialDaysLeft);
+        setTenantError("Empresa não encontrada.");
+        return;
+      }
 
-      setTenant(tenantData as any);
-      setTenantError(null);
+      const { data: memberData, error: memberErr } = await (supabase as any)
+        .from("tenant_members")
+        .select("id")
+        .eq("tenant_id", tenantData.id)
+        .eq("user_id", currentUser.id)
+        .eq("is_active", true)
+        .maybeSingle();
 
-      // 4. Trial calculation
-      const trialEnd = tenantData.trial_ends_at ? new Date(tenantData.trial_ends_at) : null;
+      if (requestSeqRef.current !== requestId) return;
+
+      if (memberErr) {
+        console.error("[TenantContext] tenant_members:", memberErr);
+        resetTenantState(setTenant, setPlan, setIsTrialing, setTrialDaysLeft);
+        setTenantError("Erro ao verificar acesso à empresa.");
+        return;
+      }
+
+      if (!memberData && !adminData) {
+        resetTenantState(setTenant, setPlan, setIsTrialing, setTrialDaysLeft);
+        setTenantError("Você não pertence a esta empresa.");
+        return;
+      }
+
+      const loadedTenant = tenantData as Tenant;
+      setTenant(loadedTenant);
+      tenantRef.current = loadedTenant;
+      localStorage.setItem("tenant_slug", loadedTenant.slug);
+
+      const trialEnd = loadedTenant.trial_ends_at ? new Date(loadedTenant.trial_ends_at) : null;
       const now = new Date();
-      const trialing = tenantData.plan_status === 'trial' && !!trialEnd && trialEnd > now;
+      const trialing = loadedTenant.plan_status === "trial" && !!trialEnd && trialEnd > now;
       setIsTrialing(trialing);
       setTrialDaysLeft(
         trialEnd ? Math.max(0, Math.ceil((trialEnd.getTime() - now.getTime()) / 86400000)) : 0
       );
 
-      // 5. Plan
-      if (tenantData.plan_id) {
-        const { data: planData, error: planErr } = await (supabase as any)
-          .from('plans')
-          .select('id, name, display_name, price_monthly, features, feature_ids, max_users, max_users_count, color, description')
-          .eq('id', tenantData.plan_id)
-          .maybeSingle();
-        if (planErr) console.error(
-  '[TenantContext] plans:',
-  JSON.stringify(planErr, null, 2)
-);
-        setPlan(planData
-          ? { ...planData, feature_ids: planData.feature_ids ?? [], features: planData.features ?? [] } as any
-          : null
-        );
-      } else {
+      if (!loadedTenant.plan_id) {
         setPlan(null);
+        return;
       }
+
+      const { data: planData, error: planErr } = await (supabase as any)
+        .from("plans")
+        .select("id, name, display_name, price_monthly, features, feature_ids, max_users, max_users_count, color, description")
+        .eq("id", loadedTenant.plan_id)
+        .maybeSingle();
+
+      if (requestSeqRef.current !== requestId) return;
+
+      if (planErr) {
+        console.error("[TenantContext] plans:", planErr);
+      }
+
+      setPlan(
+        planData
+          ? {
+              ...planData,
+              feature_ids: planData.feature_ids ?? [],
+              features: planData.features ?? [],
+            } as Plan
+          : null
+      );
     } catch (err) {
-      console.error(
-  '[TenantContext] loadTenant exception:',
-  err instanceof Error
-    ? err.message
-    : JSON.stringify(err, null, 2)
-);
+      if (requestSeqRef.current === requestId) {
+        console.error("[TenantContext] loadTenant exception:", err);
+        resetTenantState(setTenant, setPlan, setIsTrialing, setTrialDaysLeft);
+        setTenantError("Erro inesperado ao carregar empresa.");
+      }
     } finally {
-      clearTimeout(fallbackTimer);
-      inFlightRef.current = false;
-      setLoading(false);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      if (requestSeqRef.current === requestId) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [slug]);
 
-  // refreshTenant: silent (no loading spinner) — prevents wizard step reset
   const refreshTenant = useCallback(async () => {
+    if (!userRef.current) return;
+    await loadTenant(userRef.current, true);
+  }, [loadTenant]);
 
-  if (!userRef.current) return;
+  const debouncedRefreshTenant = useCallback(() => {
+    if (refreshTimeoutRef.current) {
+      clearTimeout(refreshTimeoutRef.current);
+    }
 
-  if (inFlightRef.current) return;
+    refreshTimeoutRef.current = setTimeout(() => {
+      refreshTenant();
+    }, 500);
+  }, [refreshTenant]);
 
-  await loadTenant(
-    userRef.current,
-    true
-  );
-
-}, [loadTenant]);
-
-  // Single auth subscription — no getSafeSession() race condition
-  const refreshTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-const debouncedRefreshTenant = useCallback(() => {
-  if (refreshTimeoutRef.current) {
-    clearTimeout(refreshTimeoutRef.current);
-  }
-
-  refreshTimeoutRef.current = setTimeout(() => {
-    refreshTenant();
-  }, 500);
-}, [refreshTenant]);
   useEffect(() => {
     let mounted = true;
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (!mounted) return;
-
-        const currentUser = session?.user ?? null;
-
-        if (currentUser) {
-          setUser(currentUser);
-
-          if (
-  event === 'INITIAL_SESSION' ||
-  event === 'SIGNED_IN' ||
-  event === 'USER_UPDATED'
-) {
-
-  await loadTenant(currentUser);
-
-}
-          // TOKEN_REFRESHED: do nothing — session stays valid, tenant data unchanged
-        } else {
-          // SIGNED_OUT or no session on INITIAL_SESSION
-          setUser(null);
-          setTenant(null);
-          setPlan(null);
-          setIsTrialing(false);
-          setTrialDaysLeft(0);
-          setIsPlatformAdmin(false);
-          setLoading(false);
-        }
+    const authFallback = setTimeout(() => {
+      if (mounted) {
+        setLoading(false);
       }
-    );
+    }, 12000);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      clearTimeout(authFallback);
+
+      const currentUser = session?.user ?? null;
+      setUser(currentUser);
+
+      if (!currentUser) {
+        resetTenantState(setTenant, setPlan, setIsTrialing, setTrialDaysLeft);
+        setIsPlatformAdmin(false);
+        setTenantError(null);
+        setLoading(false);
+      }
+    });
 
     return () => {
       mounted = false;
+      clearTimeout(authFallback);
       subscription.unsubscribe();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Realtime: refresh tenant data on DB changes (silent — no loading flash)
+  useEffect(() => {
+    if (!user) return;
+    loadTenant(user);
+  }, [user?.id, loadTenant]);
+
   useEffect(() => {
     if (!user?.id || !tenant?.id) return;
+
     const channel = supabase
       .channel(`tenant_ctx_${user.id}_${tenant.id}`)
-      .on('postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'tenants', filter: `id=eq.${tenant.id}` },
-        (payload) => {
-
-  if (
-    payload.eventType === 'UPDATE'
-  ) {
-    debouncedRefreshTenant();
-  }
-
-}
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "tenants", filter: `id=eq.${tenant.id}` },
+        () => debouncedRefreshTenant()
       )
-      .on('postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'tenant_members', filter: `user_id=eq.${user.id}` },
-        (payload) => {
-
-  if (
-    payload.eventType === 'INSERT'
-  ) {
-    debouncedRefreshTenant();
-  }
-
-}
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "tenant_members", filter: `user_id=eq.${user.id}` },
+        () => debouncedRefreshTenant()
       )
       .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [user?.id, tenant?.id, debouncedRefreshTenant]);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimeoutRef.current) {
+        clearTimeout(refreshTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const isTrialExpiringSoon = isTrialing && trialDaysLeft <= 2 && trialDaysLeft > 0;
   const isAccessBlocked = tenant?.access_blocked === true;
@@ -306,39 +334,50 @@ const debouncedRefreshTenant = useCallback(() => {
     if (isPlatformAdmin) return true;
     if (isAccessBlocked) return false;
     if (!tenant) return false;
+
     if (isTrialing && trialDaysLeft > 0) {
-  return [
-    'tab_clients',
-    'tab_contracts',
-    'tab_financial',
-    'tab_visits',
-    'tab_agenda',
-    'tab_budgets',
-  ].includes(feature);
-}
-    if (!plan) return ['tab_clients', 'tab_contracts', 'tab_financial', 'tab_visits'].includes(feature);
+      return [
+        "tab_clients",
+        "tab_contracts",
+        "tab_financial",
+        "tab_visits",
+        "tab_agenda",
+        "tab_budgets",
+      ].includes(feature);
+    }
+
+    if (!plan) {
+      return ["tab_clients", "tab_contracts", "tab_financial", "tab_visits"].includes(feature);
+    }
+
     const featureIds: string[] = (plan as any).feature_ids ?? [];
     if (featureIds.length > 0) return featureIds.includes(feature);
     return (plan.features as string[]).includes(feature);
   }, [isPlatformAdmin, isAccessBlocked, tenant, isTrialing, trialDaysLeft, plan]);
 
-  // Memoized context value — prevents unnecessary re-renders in all consumers
   const contextValue = useMemo<TenantContextType>(() => ({
-  tenant,
-  plan,
-  loading,
-  tenantError,
-  isPlatformAdmin,
-  hasFeature,
-  isTrialing,
-  trialDaysLeft,
-  isTrialExpiringSoon,
-  isAccessBlocked,
-  refreshTenant,
-}), [
-    tenant, plan, loading, tenantError, isPlatformAdmin,
-    hasFeature, isTrialing, trialDaysLeft,
-    isTrialExpiringSoon, isAccessBlocked,
+    tenant,
+    plan,
+    loading,
+    tenantError,
+    isPlatformAdmin,
+    hasFeature,
+    isTrialing,
+    trialDaysLeft,
+    isTrialExpiringSoon,
+    isAccessBlocked,
+    refreshTenant,
+  }), [
+    tenant,
+    plan,
+    loading,
+    tenantError,
+    isPlatformAdmin,
+    hasFeature,
+    isTrialing,
+    trialDaysLeft,
+    isTrialExpiringSoon,
+    isAccessBlocked,
     refreshTenant,
   ]);
 
@@ -352,10 +391,8 @@ const debouncedRefreshTenant = useCallback(() => {
 export function useTenant(): TenantContextType {
   const ctx = useContext(TenantContext);
   if (!ctx) {
-  throw new Error(
-    'useTenant must be used within TenantProvider'
-  );
-}
+    throw new Error("useTenant must be used within TenantProvider");
+  }
 
-return ctx;
+  return ctx;
 }

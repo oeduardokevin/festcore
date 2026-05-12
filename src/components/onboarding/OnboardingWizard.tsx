@@ -39,6 +39,10 @@ export function OnboardingWizard() {
   } = useOnboarding();
 
   const [activeStep, setActiveStep] = useState(0);
+  const tenantPath = (path: string) => {
+    const slug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
+    return slug ? `/${slug}${path}` : path;
+  };
 
   if (!show) return null;
 
@@ -58,7 +62,7 @@ export function OnboardingWizard() {
       case 'company_info':    return <OnboardingStepCompanyInfo onComplete={() => { completeStep('company_info'); goNext(); }} />;
       case 'guide':           return <OnboardingStepGuide
                                         onComplete={() => { completeStep('guide'); goNext(); }}
-                                        onNavigateTo={(path) => { closeTemporarily(); navigate(path); }}
+                                        onNavigateTo={(path) => { closeTemporarily(); navigate(tenantPath(path)); }}
                                       />;
       case 'invite_team':     return <OnboardingStepInviteTeam onComplete={() => { completeStep('invite_team'); goNext(); }} />;
       case 'google_calendar': return <OnboardingStepGoogleCalendar onComplete={() => { completeStep('google_calendar'); goNext(); }} />;
@@ -286,7 +290,7 @@ function LockedStep({ step }: { step: OnboardingStep }) {
       <span className="text-base font-extrabold" style={{ color: '#5B50F0' }}>
         {step.planRequired}
       </span>
-      <a href="/settings?tab=plano"
+      <a href={tenantPath("/settings?tab=plano")}
          className="mt-6 px-6 py-3 rounded-xl text-sm font-semibold text-white inline-flex items-center gap-2 transition-all hover:opacity-90"
          style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
         Fazer upgrade <ArrowRight size={15} />

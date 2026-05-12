@@ -6,6 +6,7 @@ import { getBudgets } from "@/data/budgetStore";
 import { getVisits } from "@/data/visitStore";
 import { useIsMobile } from "@/hooks/use-mobile";
 import SearchResults, { type SearchResult } from "@/components/SearchResults";
+import { useTenant } from "@/contexts/TenantContext";
 
 interface GlobalSearchProps {
   variant?: "inline" | "icon";
@@ -22,11 +23,17 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
   const [visits, setVisits] = useState<any[]>([]);
   const navigate = useNavigate();
   const isMobile = useIsMobile();
+  const { tenant } = useTenant();
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const normalize = (s: any) =>
     String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  const tenantPath = (path: string) => {
+    const slug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
+    return slug ? `/${slug}${path}` : path;
+  };
 
   // Close on outside click (only for inline desktop dropdown)
   useEffect(() => {
@@ -111,7 +118,7 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
         type: "client",
         title: client.name || client.nome || "Cliente",
         subtitle: client.phone || client.telefone || client.cpf || client.email || "",
-        to: `/clients?highlight=${client.id}`,
+        to: tenantPath(`/clients?highlight=${client.id}`),
       }));
 
     contracts
@@ -128,7 +135,7 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
           type: "contract",
           title: client?.name || client?.nome || "Contrato",
           subtitle: `${contract.eventType || contract.event_type || ""} • ${statusLabel}`,
-          to: `/contracts?highlight=${contract.id}`,
+          to: tenantPath(`/contracts?highlight=${contract.id}`),
         });
       });
 
@@ -144,7 +151,7 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
         type: "visit",
         title: visit.clientName || visit.client_name || "Visita",
         subtitle: `${visit.visitDate || visit.visit_date || ""}${visit.visitTime || visit.visit_time ? " • " + (visit.visitTime || visit.visit_time) : ""}`,
-        to: `/visits?highlight=${visit.id}`,
+        to: tenantPath(`/visits?highlight=${visit.id}`),
       }));
 
     budgets
@@ -157,11 +164,11 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
         type: "budget",
         title: budget.clientName || budget.client_name || "Orçamento",
         subtitle: budget.eventType || budget.event_type || "",
-        to: `/budgets?highlight=${budget.id}`,
+        to: tenantPath(`/budgets?highlight=${budget.id}`),
       }));
 
     setResults(out);
-  }, [query, clients, contracts, visits, budgets]);
+  }, [query, clients, contracts, visits, budgets, tenant?.slug]);
 
   const goTo = (r: SearchResult) => {
     setOpen(false);

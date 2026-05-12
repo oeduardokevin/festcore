@@ -5,7 +5,7 @@ import GlobalSearch from "@/components/GlobalSearch";
 import { useTenant } from "@/contexts/TenantContext";
 
 const PAGE_TITLES: Record<string, string> = {
-  "/": "",
+  "/dashboard": "",
   "/clients": "Clientes",
   "/contracts": "Contratos",
   "/financial": "Financeiro",
@@ -22,9 +22,10 @@ export default function MobileTopBar() {
   const navigate = useNavigate();
   const { tenant } = useTenant();
   const companyName = tenant?.name || "Dashboard";
-  const title = PAGE_TITLES[pathname] || companyName;
-  const isHome = pathname === "/";
-  const isMainTab = ["/visits", "/contracts", "/clients"].includes(pathname);
+  const currentPath = "/" + (pathname.split("/")[2] || "dashboard");
+  const title = PAGE_TITLES[currentPath] || companyName;
+  const isHome = currentPath === "/dashboard";
+  const isMainTab = ["/visits", "/contracts", "/clients"].includes(currentPath);
   const logoUrl = tenant?.logo_url;
 
   return (

@@ -55,6 +55,7 @@ export function useAuth() {
       Object.keys(localStorage)
         .filter(k => k.startsWith('sb-'))
         .forEach(k => localStorage.removeItem(k));
+      localStorage.removeItem('tenant_slug');
       sessionStorage.clear();
       setSession(null);
       setUser(null);

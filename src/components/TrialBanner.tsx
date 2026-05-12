@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 export function TrialBanner() {
   const { isExpiringSoon, isTrialExpired, trialDaysLeft } = usePlanFeatures();
-  const { isTrialing } = useTenant();
+  const { isTrialing, tenant } = useTenant();
   const [dismissed, setDismissed] = useState(false);
 
   if (dismissed) return null;
@@ -32,7 +32,7 @@ export function TrialBanner() {
         }
       </div>
       <div className="flex items-center gap-3">
-        <a href="/settings?tab=plano"
+        <a href={tenant?.slug ? `/${tenant.slug}/settings?tab=plano` : "/auth"}
            className="px-3 py-1 rounded-lg text-xs font-bold transition-all hover:opacity-90"
            style={{ background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.4)' }}>
           Ver Planos

@@ -1,10 +1,17 @@
 import Payments from "@/pages/admin/Payments";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useParams,
+} from "react-router-dom";
 import Layout from "@/components/Layout";
 import { useAuth } from "@/hooks/useAuth";
 import { useContractNotifications } from "@/hooks/useContractNotifications";
@@ -12,8 +19,8 @@ import { PushNotificationPrompt } from "@/components/PushNotificationPrompt";
 import { captureUtmParams } from "@/lib/utmTracker";
 import { TenantProvider, useTenant } from "@/contexts/TenantContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { supabase } from "@/integrations/supabase/client";
 
-// Lazy-loaded pages
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Clients = lazy(() => import("@/pages/Clients"));
 const Contracts = lazy(() => import("@/pages/Contracts"));
@@ -42,56 +49,21 @@ const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
 const PublicVisitBooking = lazy(() => import("@/pages/public/PublicVisitBooking"));
 const Plans = lazy(() => import("@/pages/Plans"));
 
-function PageLoader() {
-  return (
-    <div className="flex min-h-[50vh] items-center justify-center">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-    </div>
-  );
-}
-
 const queryClient = new QueryClient({
-  
   defaultOptions: {
     queries: {
-
-      // Cache por 5 minutos
       staleTime: 1000 * 60 * 5,
-
-      // Garbage collection em 30 minutos
       gcTime: 1000 * 60 * 30,
-
-      // NÃO recarrega ao trocar aba
       refetchOnWindowFocus: false,
-
-      // NÃO recarrega ao reconectar internet
       refetchOnReconnect: true,
-
-      // Sempre valida cache ao montar
       refetchOnMount: "always",
-
-      // Evita retry infinito visual
       retry: (failureCount, error: any) => {
-
-  // Não tentar novamente erros 4xx
-  if (
-    error?.status >= 400 &&
-    error?.status < 500
-  ) {
-    return false;
-  }
-
-  // Máximo 2 tentativas
-  return failureCount < 2;
-},
-
-retryDelay: (attempt) =>
-  Math.min(1000 * 2 ** attempt, 5000),
-
-      // Timeout real
+        if (error?.status >= 400 && error?.status < 500) return false;
+        return failureCount < 2;
+      },
+      retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
       networkMode: "online",
     },
-
     mutations: {
       retry: 1,
     },
@@ -99,72 +71,97 @@ retryDelay: (attempt) =>
 });
 
 if (import.meta.env.DEV) {
-
   queryClient.getQueryCache().subscribe((event) => {
-
-    if (event?.type === 'updated') {
-
-      const query = event.query;
-
-      if (query.state.status === 'error') {
-
-        console.error(
-          '[ReactQuery]',
-          query.queryKey,
-          query.state.error
-        );
-      }
+    if (event?.type !== "updated") return;
+    const query = event.query;
+    if (query.state.status === "error") {
+      console.error("[ReactQuery]", query.queryKey, query.state.error);
     }
-
   });
-
 }
 
-/** Redirect /p/:tenantSlug (no sub-path) to the booking page */
+function PageLoader({ label = "Carregando..." }: { label?: string }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent" />
+        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+function PageChunkFallback() {
+  return <div className="min-h-[240px]" aria-hidden="true" />;
+}
+
+function SlugRedirect() {
+  const slug = localStorage.getItem("tenant_slug");
+
+  if (!slug || slug === "null" || slug === "undefined") {
+    localStorage.removeItem("tenant_slug");
+    return <Navigate to="/auth" replace />;
+  }
+
+  return <Navigate to={`/${slug}/dashboard`} replace />;
+}
+
 function PublicTenantRedirect() {
   const { tenantSlug } = useParams<{ tenantSlug: string }>();
   return <Navigate to={`/p/${tenantSlug}/agendar-visita`} replace />;
 }
 
 function NoTenantFallback() {
-  // User is authenticated but has no company linked yet → prompt to complete signup
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 text-center gap-4">
-      <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4 text-center">
+      <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent" />
       <div>
         <p className="font-semibold text-foreground">Configurando sua conta...</p>
-        <p className="text-sm text-muted-foreground mt-1">Se demorar mais de 10s, <a href="/cadastro" className="underline text-indigo-600">clique aqui</a> para finalizar o cadastro.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Se sua empresa ainda não existe, finalize o cadastro.
+        </p>
+        <a href="/cadastro" className="mt-3 inline-block text-sm font-semibold text-indigo-600 underline">
+          Finalizar cadastro
+        </a>
       </div>
+    </div>
+  );
+}
+
+function TenantErrorFallback({ message }: { message: string }) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4 text-center">
+      <div>
+        <p className="font-semibold text-foreground">{message}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Entre novamente ou selecione uma empresa vinculada à sua conta.
+        </p>
+      </div>
+      <a href="/auth" className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">
+        Ir para login
+      </a>
     </div>
   );
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useAuth();
-  const { tenant, loading: tenantLoading, isPlatformAdmin } = useTenant();
+  const { tenant, loading: tenantLoading, isPlatformAdmin, tenantError } = useTenant();
 
-  // Push notifications only when authenticated
   useContractNotifications();
 
-  // Still resolving session — show skeleton, not blank
   if (authLoading || tenantLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-muted-foreground font-medium">Carregando...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
-  // Definitively no session → login page
   if (!user) {
     return <Navigate to="/auth" replace />;
   }
 
-  // Authenticated but no tenant yet — show info, don't auto-redirect to /cadastro
-  // (avoids false-positive redirect when loadTenant timed out temporarily)
+  if (tenantError) {
+    return <TenantErrorFallback message={tenantError} />;
+  }
+
   if (!tenant && !isPlatformAdmin) {
     return <NoTenantFallback />;
   }
@@ -174,147 +171,176 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function AuthRoute() {
   const { user, loading } = useAuth();
+  const [target, setTarget] = useState<string | null>(null);
+  const [resolving, setResolving] = useState(false);
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <p className="text-muted-foreground">Carregando...</p>
-      </div>
-    );
+  useEffect(() => {
+    let cancelled = false;
+
+    async function resolveTarget() {
+      if (!user) {
+        setTarget(null);
+        return;
+      }
+
+      setResolving(true);
+
+      const storedSlug = localStorage.getItem("tenant_slug");
+      if (storedSlug && storedSlug !== "null" && storedSlug !== "undefined") {
+        if (!cancelled) {
+          setTarget(`/${storedSlug}/dashboard`);
+          setResolving(false);
+        }
+        return;
+      }
+
+      const { data: adminData } = await (supabase as any)
+        .from("platform_admins")
+        .select("id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (adminData) {
+        if (!cancelled) {
+          setTarget("/admin");
+          setResolving(false);
+        }
+        return;
+      }
+
+      const { data: membership } = await (supabase as any)
+        .from("tenant_members")
+        .select("tenant_id, tenants(slug)")
+        .eq("user_id", user.id)
+        .eq("is_active", true)
+        .limit(1)
+        .maybeSingle();
+
+      const tenantSlug = (membership as any)?.tenants?.slug;
+      if (tenantSlug) {
+        localStorage.setItem("tenant_slug", tenantSlug);
+      }
+
+      if (!cancelled) {
+        setTarget(tenantSlug ? `/${tenantSlug}/dashboard` : "/cadastro");
+        setResolving(false);
+      }
+    }
+
+    resolveTarget();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  if (loading || resolving) {
+    return <PageLoader label="Carregando..." />;
   }
 
-  if (user) {
-    return <Navigate to="/" replace />;
+  if (user && target) {
+    return <Navigate to={target} replace />;
   }
 
   return <Auth />;
 }
 
-const App = () => {
-  useEffect(() => { captureUtmParams(); }, []);
+function AdminRoute({ children }: { children: React.ReactNode }) {
   return (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <Suspense
-  fallback={
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-
-        <p className="text-sm text-muted-foreground font-medium">
-          Carregando módulo...
-        </p>
-      </div>
-    </div>
-  }
->
-            <Routes>
-              <Route path="/auth" element={<AuthRoute />} />
-              <Route path="/cadastro" element={<RegisterCompany />} />
-              <Route path="/planos" element={<Plans />} />
-              <Route path="/sign" element={<SignContract />} />
-              <Route path="/assinar/:slug" element={<SignContract />} />
-              <Route path="/agendar-visita" element={<BookVisit />} />
-              <Route path="/datas-eventos" element={<EventDates />} />
-              <Route path="/orcamento/:token" element={<BudgetPublicView />} />
-              <Route path="/pagamento/sucesso" element={<PaymentSuccess />} />
-              <Route path="/pagamento/pendente" element={<PaymentPending />} />
-              <Route path="/pagamento/falha" element={<PaymentFailure />} />
-              <Route path="/contrato/acesso" element={<ClientContractView />} />
-              <Route path="/contrato/:slug" element={<ClientContractView />} />
-              <Route path="/termo-chaves" element={<KeyDeliverySign />} />
-              <Route path="/visita/:slug" element={<VisitConfirmation />} />
-              {/* Rotas públicas multi-tenant: /p/:tenantSlug/... */}
-              {/* BUG-003: /p/:slug sem sub-path → redireciona para agendar-visita */}
-              <Route path="/p/:tenantSlug" element={<PublicTenantRedirect />} />
-              <Route path="/p/:tenantSlug/assinar/:slug" element={<SignContract />} />
-              <Route path="/p/:tenantSlug/agendar-visita" element={<BookVisit />} />
-              <Route path="/p/:tenantSlug/datas-eventos" element={<EventDates />} />
-              <Route path="/p/:tenantSlug/orcamento/:token" element={<BudgetPublicView />} />
-              <Route path="/p/:tenantSlug/contrato/:slug" element={<ClientContractView />} />
-              <Route path="/p/:tenantSlug/termo-chaves" element={<KeyDeliverySign />} />
-              <Route path="/p/:tenantSlug/visita/:slug" element={<VisitConfirmation />} />
-              <Route
-  path="/admin/*"
-  element={
     <TenantProvider>
-      <ProtectedRoute>
-        <Routes>
-
-          <Route
-            path=""
-            element={<AdminPanel />}
-          />
-
-          <Route
-            path="payments"
-            element={<Payments />}
-          />
-
-        </Routes>
-      </ProtectedRoute>
+      <ProtectedRoute>{children}</ProtectedRoute>
     </TenantProvider>
-  }
-/>
-              <Route
-  path="/*"
-  element={
+  );
+}
+
+function PrivateTenantShell() {
+  return (
     <TenantProvider>
-
       <ProtectedRoute>
-
         <ErrorBoundary>
           <Layout>
-
-            <Suspense
-              fallback={
-                <div className="flex min-h-[40vh] items-center justify-center">
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-
-                    <p className="text-sm text-muted-foreground">
-                      Carregando página...
-                    </p>
-                  </div>
-                </div>
-              }
-            >
-
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/clients" element={<Clients />} />
-                <Route path="/contracts" element={<Contracts />} />
-                <Route path="/financial" element={<Financial />} />
-                <Route path="/financial-ai" element={<FinancialAI />} />
-                <Route path="/agenda" element={<Agenda />} />
-                <Route path="/reports" element={<Reports />} />
-                <Route path="/budgets" element={<Budgets />} />
-                <Route path="/visits" element={<Visits />} />
-                <Route path="/marketing" element={<Marketing />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-
+            <Suspense fallback={<PageChunkFallback />}>
+              <Outlet />
             </Suspense>
-
           </Layout>
         </ErrorBoundary>
-
         <PushNotificationPrompt />
-
       </ProtectedRoute>
-
     </TenantProvider>
-  }
-/>
-            </Routes>
-          </Suspense>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
+  );
+}
+
+function AppRoutes() {
+  return (
+    <Suspense fallback={<PageLoader label="Carregando módulo..." />}>
+      <Routes>
+        <Route path="/" element={<SlugRedirect />} />
+        <Route path="/auth" element={<AuthRoute />} />
+        <Route path="/cadastro" element={<RegisterCompany />} />
+        <Route path="/planos" element={<Plans />} />
+        <Route path="/sign" element={<SignContract />} />
+        <Route path="/assinar/:slug" element={<SignContract />} />
+        <Route path="/agendar-visita" element={<BookVisit />} />
+        <Route path="/datas-eventos" element={<EventDates />} />
+        <Route path="/orcamento/:token" element={<BudgetPublicView />} />
+        <Route path="/pagamento/sucesso" element={<PaymentSuccess />} />
+        <Route path="/pagamento/pendente" element={<PaymentPending />} />
+        <Route path="/pagamento/falha" element={<PaymentFailure />} />
+        <Route path="/contrato/acesso" element={<ClientContractView />} />
+        <Route path="/contrato/:slug" element={<ClientContractView />} />
+        <Route path="/termo-chaves" element={<KeyDeliverySign />} />
+        <Route path="/visita/:slug" element={<VisitConfirmation />} />
+
+        <Route path="/p/:tenantSlug" element={<PublicTenantRedirect />} />
+        <Route path="/p/:tenantSlug/assinar/:slug" element={<SignContract />} />
+        <Route path="/p/:tenantSlug/agendar-visita" element={<BookVisit />} />
+        <Route path="/p/:tenantSlug/datas-eventos" element={<EventDates />} />
+        <Route path="/p/:tenantSlug/orcamento/:token" element={<BudgetPublicView />} />
+        <Route path="/p/:tenantSlug/contrato/:slug" element={<ClientContractView />} />
+        <Route path="/p/:tenantSlug/termo-chaves" element={<KeyDeliverySign />} />
+        <Route path="/p/:tenantSlug/visita/:slug" element={<VisitConfirmation />} />
+        <Route path="/p/:tenantSlug/*" element={<PublicVisitBooking />} />
+
+        <Route path="/admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />
+        <Route path="/admin/payments" element={<AdminRoute><Payments /></AdminRoute>} />
+
+        <Route path="/:slug" element={<PrivateTenantShell />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="clients" element={<Clients />} />
+          <Route path="contracts" element={<Contracts />} />
+          <Route path="financial" element={<Financial />} />
+          <Route path="financial-ai" element={<FinancialAI />} />
+          <Route path="agenda" element={<Agenda />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="budgets" element={<Budgets />} />
+          <Route path="visits" element={<Visits />} />
+          <Route path="marketing" element={<Marketing />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
+  );
+}
+
+const App = () => {
+  useEffect(() => {
+    captureUtmParams();
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <AppRoutes />
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 };
 

@@ -4,6 +4,7 @@ import {
   Plus, Users, CalendarClock,
   FileText, Receipt, DollarSign
 } from 'lucide-react';
+import { useTenant } from '@/contexts/TenantContext';
 
 interface QuickAction {
   label: string;
@@ -18,6 +19,11 @@ export function QuickActionButton() {
   const navigate = useNavigate();
   const location = useLocation();
   const ref = useRef<HTMLDivElement>(null);
+  const { tenant } = useTenant();
+  const tenantPath = (path: string) => {
+    const slug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
+    return slug ? `/${slug}${path}` : path;
+  };
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -37,35 +43,35 @@ export function QuickActionButton() {
       icon: Users,
       color: '#5B50F0',
       bg: '#EEF0FD',
-      onClick: () => navigate('/clients?action=new'),
+      onClick: () => navigate(tenantPath('/clients?action=new')),
     },
     {
       label: 'Agendar Visita',
       icon: CalendarClock,
       color: '#2E90FA',
       bg: '#EFF8FF',
-      onClick: () => navigate('/visits?action=new'),
+      onClick: () => navigate(tenantPath('/visits?action=new')),
     },
     {
       label: 'Novo Contrato',
       icon: FileText,
       color: '#16A34A',
       bg: '#ECFDF3',
-      onClick: () => navigate('/contracts?action=new'),
+      onClick: () => navigate(tenantPath('/contracts?action=new')),
     },
     {
       label: 'Novo Orçamento',
       icon: Receipt,
       color: '#F79009',
       bg: '#FFFAEB',
-      onClick: () => navigate('/budgets?action=new'),
+      onClick: () => navigate(tenantPath('/budgets?action=new')),
     },
     {
       label: 'Lançamento Financeiro',
       icon: DollarSign,
       color: '#EF6820',
       bg: '#FFF6ED',
-      onClick: () => navigate('/financial?action=new'),
+      onClick: () => navigate(tenantPath('/financial?action=new')),
     },
   ];
 

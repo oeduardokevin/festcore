@@ -5,9 +5,10 @@ import {
   Users,
   LayoutDashboard,
 } from "lucide-react";
+import { useTenant } from "@/contexts/TenantContext";
 
 const items = [
-  { to: "/", label: "Início", icon: LayoutDashboard },
+  { to: "/dashboard", label: "Início", icon: LayoutDashboard },
   { to: "/visits", label: "Visitas", icon: ClipboardCheck },
   { to: "/contracts", label: "Contratos", icon: FileText },
   { to: "/clients", label: "Clientes", icon: Users },
@@ -15,6 +16,9 @@ const items = [
 
 export default function MobileBottomNav() {
   const { pathname } = useLocation();
+  const { tenant } = useTenant();
+  const tenantSlug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
+  const currentPath = "/" + (pathname.split("/")[2] || "dashboard");
 
   return (
     <nav
@@ -26,11 +30,11 @@ export default function MobileBottomNav() {
     >
       <div className="flex items-stretch justify-around" style={{ height: "var(--mobile-bottom-h)" }}>
         {items.map((item) => {
-          const active = pathname === item.to;
+          const active = currentPath === item.to;
           return (
             <Link
               key={item.to}
-              to={item.to}
+              to={`/${tenantSlug}${item.to}`}
               className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors duration-150 ${
                 active
                   ? "text-primary"

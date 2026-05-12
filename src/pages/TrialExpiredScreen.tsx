@@ -50,7 +50,7 @@ export function TrialExpiredScreen() {
         </div>
 
         {/* CTA */}
-        <a href="/settings?tab=plano"
+        <a href={tenant?.slug ? `/${tenant.slug}/settings?tab=plano` : "/auth"}
            className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl text-white font-bold text-base transition-all hover:opacity-90"
            style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)', boxShadow: '0 4px 20px rgba(91,80,240,0.4)' }}>
           <Zap size={18} />

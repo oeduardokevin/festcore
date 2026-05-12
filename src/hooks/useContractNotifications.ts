@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { addNotification } from "@/hooks/useNotifications";
+import { useTenant } from "@/contexts/TenantContext";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -68,8 +69,11 @@ export function useNotificationPermission() {
   return { permission, isSubscribed, subscribeToPush };
 }
 export function useContractNotifications() {
+  const { tenant } = useTenant();
+
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
+    const tenantPath = (path: string) => tenant?.slug ? `/${tenant.slug}${path}` : path;
 
     const showNotif = (title: string, body: string, tag: string, url: string, icon: string) => {
       addNotification({ title, body, tag, url, icon });
@@ -114,7 +118,7 @@ export function useContractNotifications() {
             "Contrato Assinado!",
             `${row.client_name} assinou o contrato para ${fmtDate(row.event_date)}.`,
             `contract-signed-${row.contract_id}`,
-            "/contracts",
+            tenantPath("/contracts"),
             "✅"
           );
         }
@@ -132,7 +136,7 @@ export function useContractNotifications() {
             "Nova Visita Agendada!",
             `${row.client_name} agendou visita para ${fmtDate(row.visit_date)} às ${time}h.`,
             `visit-booked-${row.id}`,
-            `/visits?visit=${row.id}`,
+            tenantPath(`/visits?visit=${row.id}`),
             "📅"
           );
         }
@@ -153,7 +157,7 @@ export function useContractNotifications() {
             "Pagamento Recebido!",
             `Pagamento de ${amount} registrado. ${row.description || ""}`,
             `payment-${row.id}`,
-            "/contracts",
+            tenantPath("/contracts"),
             "💰"
           );
         }
@@ -173,7 +177,7 @@ export function useContractNotifications() {
                 "Pagamento Completo!",
                 `Contrato totalmente pago.`,
                 `contract-paid-${newRow.id}`,
-                "/contracts",
+                tenantPath("/contracts"),
                 "🎉"
               );
             } else if (
@@ -184,7 +188,7 @@ export function useContractNotifications() {
                 "Sinal Pago!",
                 `O sinal do contrato foi confirmado.`,
                 `contract-deposit-${newRow.id}`,
-                "/contracts",
+                tenantPath("/contracts"),
                 "✨"
               );
             }
@@ -204,7 +208,7 @@ export function useContractNotifications() {
             "Chaves Entregues!",
             `${row.client_name} assinou o termo de entrega de chaves.`,
             `keys-${row.id}`,
-            "/contracts",
+            tenantPath("/contracts"),
             "🔑"
           );
         }
@@ -229,7 +233,7 @@ export function useContractNotifications() {
               "Visita Confirmada!",
               `${newRow.client_name} confirmou para ${fmtDate(newRow.visit_date)} às ${time}h.`,
               `visit-confirmed-${newRow.id}`,
-              `/visits?visit=${newRow.id}`,
+              tenantPath(`/visits?visit=${newRow.id}`),
               "✅"
             );
           }
@@ -245,7 +249,7 @@ export function useContractNotifications() {
               "Visita Reagendada!",
               `${newRow.client_name} reagendou para ${fmtDate(newRow.visit_date)} às ${time}h.`,
               `visit-rescheduled-${newRow.id}`,
-              `/visits?visit=${newRow.id}`,
+              tenantPath(`/visits?visit=${newRow.id}`),
               "🔄"
             );
           }
@@ -259,5 +263,5 @@ export function useContractNotifications() {
         supabase.removeChannel(channel);
       }
     };
-  }, []);
+  }, [tenant?.slug]);
 }

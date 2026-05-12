@@ -73,29 +73,22 @@ export default function PaymentModal({
     return;
   }
 
-  if (
-  !tenant?.id ||
-  tenant.id === "public-plan-selection"
-) {
-  alert("Faça login na empresa antes de assinar um plano.");
-  return;
-}
+  if (!tenant?.id || !tenant?.slug) {
+    alert("Faça login ou cadastre sua empresa antes de enviar o comprovante.");
+    return;
+  }
 
   try {
 
     setLoading(true);
 
-    console.log("1 - iniciando upload");
-
     const filePath =
-      `${tenant?.id || "public"}/${Date.now()}-${file.name}`;
+      `${tenant.id}/${Date.now()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
 
     const upload =
       await supabase.storage
         .from("payment-proofs")
         .upload(filePath, file);
-
-    console.log("2 - upload resposta", upload);
 
     if (upload.error) {
       console.error(upload.error);
@@ -107,18 +100,12 @@ export default function PaymentModal({
         .from("payment-proofs")
         .getPublicUrl(filePath);
 
-    console.log("3 - public url", publicUrlData);
-
     const insertResponse =
       await supabase
         .from("payment_proofs")
         .insert({
 
-          tenant_id:
-  tenant?.id &&
-  tenant.id !== "public-plan-selection"
-    ? tenant.id
-    : null,
+          tenant_id: tenant.id,
 
           plan_id: plan.id,
 
@@ -131,8 +118,6 @@ export default function PaymentModal({
         })
         .select();
 
-    console.log("4 - insert payment proof", insertResponse);
-
     if (insertResponse.error) {
       console.error(insertResponse.error);
       throw insertResponse.error;
@@ -144,27 +129,20 @@ export default function PaymentModal({
         .update({
 
           plan_id: plan.id,
+          plan_status: "active",
 
         })
-        .eq(
-  "id",
-  tenant?.id &&
-  tenant.id !== "public-plan-selection"
-    ? tenant.id
-    : ""
-)
+        .eq("id", tenant.id)
         .select();
-
-    console.log("5 - update tenant", updateResponse);
 
     if (updateResponse.error) {
       console.error(updateResponse.error);
       throw updateResponse.error;
     }
 
-    alert("Plano liberado com sucesso!");
+    alert("Comprovante enviado com sucesso!");
 
-    window.location.href = "/dashboard";
+    window.location.href = `/${tenant.slug}/settings?tab=plano`;
 
   } catch (err: any) {
 

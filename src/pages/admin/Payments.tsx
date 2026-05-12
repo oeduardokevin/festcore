@@ -35,6 +35,15 @@ export default function Payments() {
   async function approvePayment(payment: any) {
 
     await supabase
+      .from("tenants")
+      .update({
+        plan_id: payment.plan_id,
+        plan_status: "active",
+        access_blocked: false,
+      })
+      .eq("id", payment.tenant_id);
+
+    await supabase
       .from("payment_proofs")
       .update({
         status: "approved",
@@ -53,6 +62,7 @@ export default function Payments() {
       .from("tenants")
       .update({
         plan_id: FREE_PLAN_ID,
+        plan_status: "trial",
       })
       .eq("id", payment.tenant_id);
 

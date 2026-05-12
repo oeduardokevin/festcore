@@ -37,15 +37,55 @@ export default function Auth() {
       if (error) throw error;
 
       const user = authData?.user;
-      if (user) {
-        await supabase
-          .from("platform_admins" as any)
-          .select("id")
-          .eq("user_id", user.id)
-          .maybeSingle();
-      }
       clearTimeout(safetyTimer);
-      navigate("/");
+
+      if (!user) {
+        navigate("/cadastro");
+        return;
+      }
+
+      const { data: adminData } = await (supabase as any)
+        .from("platform_admins")
+        .select("id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (adminData) {
+        navigate("/admin");
+        return;
+      }
+
+      const { data: membership } =
+  await (supabase as any)
+    .from("tenant_members")
+    .select(`
+      tenant_id,
+      tenants (
+        slug
+      )
+    `)
+    .eq("user_id", user.id)
+    .eq("is_active", true)
+    .limit(1)
+    .maybeSingle();
+
+const tenantSlug =
+  (membership as any)?.tenants?.slug;
+
+if (!tenantSlug) {
+
+  navigate("/cadastro");
+
+  return;
+
+}
+
+localStorage.setItem(
+  "tenant_slug",
+  tenantSlug
+);
+
+navigate(`/${tenantSlug}/dashboard`);
     } catch (error: any) {
       clearTimeout(safetyTimer);
       setShowPassword(false); // BUG-017: hide password after failed login attempt

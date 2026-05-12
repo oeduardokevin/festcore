@@ -5,13 +5,16 @@ import { useTenant } from '@/contexts/TenantContext';
 export function OnboardingStepGoogleCalendar({ onComplete }: { onComplete: () => void }) {
   const { tenant } = useTenant();
   const connected = tenant?.google_calendar_enabled;
+  const settingsUrl = tenant?.slug
+    ? `${window.location.origin}/${tenant.slug}/settings?tab=integrations`
+    : `${window.location.origin}/auth`;
 
   const handleConnect = async () => {
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         scopes: 'https://www.googleapis.com/auth/calendar',
-        redirectTo: `${window.location.origin}/settings?tab=integrations`,
+        redirectTo: settingsUrl,
       },
     });
   };

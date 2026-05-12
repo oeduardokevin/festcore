@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useTenant } from "@/contexts/TenantContext";
 
 type Action = {
   id: string;
@@ -141,7 +142,12 @@ export default function QuickActions() {
   const [recents, setRecents] = useState<string[]>(() => loadRecents());
   const navigate = useNavigate();
   const isMobile = useIsMobile();
+  const { tenant } = useTenant();
   const inputRef = useRef<HTMLInputElement>(null);
+  const tenantPath = (path: string) => {
+    const slug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
+    return slug ? `/${slug}${path}` : path;
+  };
 
   // Cmd/Ctrl+J shortcut (avoids conflict with GlobalSearch's Cmd+K)
   useEffect(() => {
@@ -194,7 +200,13 @@ export default function QuickActions() {
     pushRecent(a.id);
     setOpen(false);
     setQuery("");
-    a.run(navigate);
+    const navigateWithTenant = ((to: any, options?: any) => {
+      if (typeof to === "string" && !to.startsWith("/admin")) {
+        return navigate(tenantPath(to), options);
+      }
+      return navigate(to, options);
+    }) as ReturnType<typeof useNavigate>;
+    a.run(navigateWithTenant);
   };
 
   const filtered = useMemo(() => {

@@ -40,6 +40,10 @@ export default function Dashboard() {
   isPlatformAdmin,
 } = useTenant();
   const { user } = useAuth();
+  const tenantPath = useCallback((path: string) => {
+    const slug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
+    return slug ? `/${slug}${path}` : path;
+  }, [tenant?.slug]);
   const firstName =
     (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] ||
     user?.email?.split("@")[0] ||
@@ -357,18 +361,18 @@ const funcEnd = useMemo(
   const funcFaltaDash = Math.max(0, empTotalDue - empTotalPaid);
 
 const goContracts = useCallback(
-  () => navigate("/contracts"),
-  [navigate]
+  () => navigate(tenantPath("/contracts")),
+  [navigate, tenantPath]
 );
 
 const goFinancial = useCallback(
-  () => navigate("/financial"),
-  [navigate]
+  () => navigate(tenantPath("/financial")),
+  [navigate, tenantPath]
 );
 
 const goAgenda = useCallback(
-  () => navigate("/agenda"),
-  [navigate]
+  () => navigate(tenantPath("/agenda")),
+  [navigate, tenantPath]
 );
 
   const statCards = useMemo(() => [
@@ -476,13 +480,13 @@ const goAgenda = useCallback(
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => navigate("/contracts")} className="gap-1.5 h-9 rounded-xl text-xs">
+          <Button size="sm" onClick={() => navigate(tenantPath("/contracts"))} className="gap-1.5 h-9 rounded-xl text-xs">
             <Plus size={14} /> Novo contrato
           </Button>
-          <Button size="sm" variant="outline" onClick={() => navigate("/financial")} className="gap-1.5 h-9 rounded-xl text-xs">
+          <Button size="sm" variant="outline" onClick={() => navigate(tenantPath("/financial"))} className="gap-1.5 h-9 rounded-xl text-xs">
             <DollarSign size={14} /> Pagamento
           </Button>
-          <Button size="sm" variant="outline" onClick={() => navigate("/agenda")} className="gap-1.5 h-9 rounded-xl text-xs">
+          <Button size="sm" variant="outline" onClick={() => navigate(tenantPath("/agenda"))} className="gap-1.5 h-9 rounded-xl text-xs">
             <CalendarDays size={14} /> Agenda
           </Button>
           <Button
@@ -521,7 +525,7 @@ const goAgenda = useCallback(
             </div>
           </div>
           <button
-            onClick={() => navigate("/settings?tab=plano")}
+            onClick={() => navigate(tenantPath("/settings?tab=plano"))}
             className="shrink-0 bg-white text-[#5B50F0] px-4 py-2 rounded-xl text-sm font-bold hover:bg-white/90 transition-colors whitespace-nowrap"
           >
             Ver Planos →
@@ -534,7 +538,7 @@ const goAgenda = useCallback(
         <div className="flex flex-wrap gap-2.5">
           {alerts.unsignedCount > 0 && (
             <button
-              onClick={() => navigate("/contracts")}
+              onClick={() => navigate(tenantPath("/contracts"))}
               className="flex items-center gap-2.5 rounded-xl border border-warning/20 bg-warning/5 px-4 py-2.5 text-xs hover:bg-warning/10 transition-all duration-200 group"
             >
               <AlertTriangle size={14} className="text-warning" />
@@ -544,7 +548,7 @@ const goAgenda = useCallback(
           )}
           {alerts.urgentPayments > 0 && (
             <button
-              onClick={() => navigate("/contracts?payment=pending_urgent")}
+              onClick={() => navigate(tenantPath("/contracts?payment=pending_urgent"))}
               className="flex items-center gap-2.5 rounded-xl border border-danger/20 bg-danger/5 px-4 py-2.5 text-xs hover:bg-danger/10 transition-all duration-200 group"
             >
               <AlertTriangle size={14} className="text-danger" />
@@ -561,7 +565,7 @@ const goAgenda = useCallback(
           {billingAlerts.payLater.map(c => (
             <button
               key={`pl-${c.id}`}
-              onClick={() => navigate(`/contracts?highlight=${c.id}`)}
+              onClick={() => navigate(tenantPath(`/contracts?highlight=${c.id}`))}
               className="w-full flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-left hover:bg-warning/10 transition-all duration-200 group cursor-pointer"
             >
               <DollarSign size={16} className="text-warning mt-0.5 shrink-0" />
@@ -583,7 +587,7 @@ const goAgenda = useCallback(
             return (
               <button
                 key={`pd-${c.id}`}
-                onClick={() => navigate(`/contracts?highlight=${c.id}`)}
+                onClick={() => navigate(tenantPath(`/contracts?highlight=${c.id}`))}
                 className="w-full flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-left hover:bg-warning/10 transition-all duration-200 group cursor-pointer"
               >
                 <AlertTriangle size={16} className="text-warning mt-0.5 shrink-0" />
@@ -755,7 +759,7 @@ const goAgenda = useCallback(
               <h2 className="text-base font-bold" style={{ color: '#0F1117' }}>Próximos eventos</h2>
               <p className="text-[11px] mt-0.5" style={{ color: '#667085' }}>Agenda dos próximos dias</p>
             </div>
-            <button onClick={() => navigate("/agenda")}
+            <button onClick={() => navigate(tenantPath("/agenda"))}
                     className="text-[11px] font-medium flex items-center gap-1 rounded-lg px-3 py-1.5 transition-colors"
                     style={{ color: '#5B50F0', background: '#EEF0FD' }}>
               Ver agenda <ArrowRight size={10} />
@@ -767,7 +771,7 @@ const goAgenda = useCallback(
             ) : (
               <div className="divide-y divide-[#F7F8FA]">
                 {upcoming.map((ev) => (
-                  <div key={ev.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#F7F8FA] transition-colors cursor-pointer" onClick={() => navigate("/agenda")}>
+                  <div key={ev.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#F7F8FA] transition-colors cursor-pointer" onClick={() => navigate(tenantPath("/agenda"))}>
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: '#EEF0FD' }}>
                       <CalendarDays size={14} style={{ color: '#5B50F0' }} />
                     </div>
@@ -793,7 +797,7 @@ const goAgenda = useCallback(
               <h2 className="text-base font-bold" style={{ color: '#0F1117' }}>Pagamentos pendentes</h2>
               <p className="text-[11px] mt-0.5" style={{ color: '#667085' }}>Aguardando confirmação</p>
             </div>
-            <button onClick={() => navigate("/financial")}
+            <button onClick={() => navigate(tenantPath("/financial"))}
                     className="text-[11px] font-medium flex items-center gap-1 rounded-lg px-3 py-1.5 transition-colors"
                     style={{ color: '#5B50F0', background: '#EEF0FD' }}>
               Financeiro <ArrowRight size={10} />
@@ -805,7 +809,7 @@ const goAgenda = useCallback(
             ) : (
               <div className="divide-y divide-[#F7F8FA]">
                 {pendingPayments.map((c) => (
-                  <div key={c.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#F7F8FA] transition-colors cursor-pointer" onClick={() => navigate("/financial")}>
+                  <div key={c.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#F7F8FA] transition-colors cursor-pointer" onClick={() => navigate(tenantPath("/financial"))}>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold truncate" style={{ color: '#0F1117' }}>{c.clientName}</p>
                       <p className="text-[11px]" style={{ color: '#667085' }}>{c.eventType}</p>

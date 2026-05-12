@@ -265,30 +265,24 @@ export default function RegisterCompany() {
       timedOut = true;
       setLoading(false);
       setError('A operação demorou mais que o esperado. Verifique sua conexão e tente novamente. Se o problema persistir, tente recarregar a página.');
-      console.error('[RegisterCompany] Timeout de 15 segundos estourou!');
+      console.error('[RegisterCompany] Timeout de 15 segundos estourou.');
     }, 15000);
 
     try {
-      console.log('[RegisterCompany] Iniciando handleSubmit');
       let userId;
       
-      console.log('[RegisterCompany] getUser...');
       const { data: currentUserData } = await supabase.auth.getUser();
       const currentUser = currentUserData?.user;
-      console.log('[RegisterCompany] getUser concluído:', !!currentUser);
       
       if (currentUser) {
          userId = currentUser.id;
-         console.log('[RegisterCompany] Usuário já logado. Pulando signUp.');
       } else {
         setLoadingStep('auth');
-        console.log('[RegisterCompany] signUp...');
         const { data: authData, error: authError } = await supabase.auth.signUp({
           email,
           password,
           options: { data: { full_name: name } },
         });
-        console.log('[RegisterCompany] signUp concluído. Erro:', !!authError);
 
         if (authError) {
           if (authError.message.includes('rate limit') || (authError as any).status === 429) {
@@ -309,12 +303,10 @@ export default function RegisterCompany() {
         userId = authData.user.id;
 
         if (!authData.session) {
-          console.log('[RegisterCompany] signInWithPassword...');
           const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
             email,
             password,
           });
-          console.log('[RegisterCompany] signInWithPassword concluído. Erro:', !!signInError);
 
           if (signInError || !signInData.session) {
             setLoading(false);
@@ -326,17 +318,12 @@ export default function RegisterCompany() {
         }
       }
 
-      console.log('[RegisterCompany] Gerando slug...');
       const slug = await generateUniqueSlug(companyName || name);
-      console.log('[RegisterCompany] Slug gerado:', slug);
 
-      console.log('[RegisterCompany] Geocoding...');
       const addressStr = [street, number, neighborhood, city, state, 'Brasil'].filter(Boolean).join(', ');
       const coords = await geocodeAddress(addressStr);
-      console.log('[RegisterCompany] Geocoding concluído:', coords);
 
       setLoadingStep('tenant');
-      console.log('[RegisterCompany] Criando tenant...');
       const tenantId = crypto.randomUUID();
       
       const { error: tenantError } = await (supabase as any)
@@ -362,7 +349,6 @@ export default function RegisterCompany() {
           trial_ends_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
           is_active: true,
         });
-      console.log('[RegisterCompany] Criar tenant concluído. Erro:', !!tenantError);
 
       if (tenantError) {
         console.error(
@@ -387,15 +373,12 @@ toast({
         return;
       }
 
-      console.log('[RegisterCompany] Usando userId:', userId);
-
       if (!userId) {
         setError('Sessão não encontrada. Tente fazer login manualmente.');
         return;
       }
 
       setLoadingStep('membership');
-      console.log('[RegisterCompany] Criando membership...');
       const { error: memberError } = await supabase
         .from('tenant_members' as any)
         .insert({
@@ -415,7 +398,6 @@ toast({
       }
 
       setLoadingStep('onboarding');
-      console.log('[RegisterCompany] Criando onboarding...');
       const { error: onboardingError } = await (supabase as any)
         .from('tenant_onboarding')
         .upsert(
@@ -431,13 +413,17 @@ toast({
         // Onboarding não é crítico — continua mesmo se falhar
       }
 
-      console.log('[RegisterCompany] Cadastro 100% finalizado. Redirecionando...');
       clearTimeout(safetyTimer);
       if (timedOut) return; // BUG-012: don't navigate if timeout already fired
 
       // FORÇAR A ATUALIZAÇÃO DO ESTADO GLOBAL!
 
-      navigate('/');
+      localStorage.setItem(
+  "tenant_slug",
+  slug
+);
+
+navigate(`/${slug}/dashboard`);
     } catch (err: any) {
       clearTimeout(safetyTimer);
       console.error(
@@ -476,7 +462,8 @@ toast({
           <button
             onClick={async () => {
               await supabase.auth.signOut();
-              window.location.href = '/auth';
+              localStorage.removeItem("tenant_slug");
+              navigate('/auth');
             }}
             className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-gray-900 transition-colors"
           >

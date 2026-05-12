@@ -15,6 +15,7 @@ export default function FeatureGuard({
   const {
     hasFeature,
     isPlatformAdmin,
+    tenant,
   } = useTenant();
 
   if (
@@ -26,7 +27,7 @@ export default function FeatureGuard({
 
   return (
     <Navigate
-      to="/"
+      to={tenant?.slug ? `/${tenant.slug}/dashboard` : "/auth"}
       replace
     />
   );
