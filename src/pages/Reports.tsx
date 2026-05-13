@@ -495,9 +495,9 @@ export default function Reports() {
 
         {/* ══════ ABA GERAL ══════ */}
         <TabsContent value="geral" className="space-y-6">
-          <div className="flex justify-end">
+          <div className="flex justify-stretch md:justify-end">
             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-[200px] h-9 text-sm rounded-lg">
+              <SelectTrigger className="h-9 w-full text-sm rounded-lg md:w-[200px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

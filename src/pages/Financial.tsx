@@ -176,7 +176,7 @@ export default function Financial() {
   };
 
   return (
-    <div>
+    <div className="min-w-0 overflow-hidden">
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>
@@ -204,7 +204,7 @@ export default function Financial() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 gap-3 mb-6 md:grid-cols-4 md:gap-4">
         {[
           {
             label: 'Receita do mês',
@@ -240,15 +240,15 @@ export default function Financial() {
           },
         ].map(card => (
           <div key={card.label}
-               className="bg-white rounded-2xl border p-5 flex items-center gap-4"
+               className="bg-white rounded-2xl border p-3 md:p-5 flex items-center gap-3 md:gap-4 min-w-0"
                style={{ borderColor: '#EAECF0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-            <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0"
+            <div className="w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center flex-shrink-0"
                  style={{ background: card.iconBg }}>
               <card.icon size={22} color={card.iconColor} />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-medium truncate" style={{ color: '#667085' }}>{card.label}</p>
-              <p className="text-xl font-extrabold leading-tight truncate"
+              <p className="text-base md:text-xl font-extrabold leading-tight truncate"
                  style={{ color: '#0F1117', letterSpacing: '-0.3px' }}>
                 {card.value}
               </p>
@@ -262,17 +262,17 @@ export default function Financial() {
       <div className="bg-white rounded-2xl border overflow-hidden"
            style={{ borderColor: '#EAECF0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
 
-        <div className="flex items-center justify-between px-5 py-4 border-b"
+        <div className="flex flex-col gap-3 px-4 py-4 border-b md:flex-row md:items-center md:justify-between md:px-5"
              style={{ borderColor: '#F3F4F6' }}>
           {/* Abas */}
-          <div className="flex gap-1 p-1 rounded-xl" style={{ background: '#F7F8FA' }}>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl md:flex" style={{ background: '#F7F8FA' }}>
             {([
               { id: 'all',     label: 'Todos' },
               { id: 'income',  label: 'Entradas' },
               { id: 'expense', label: 'Saídas' },
             ] as { id: FinancialTab; label: string }[]).map(t => (
               <button key={t.id} onClick={() => setTab(t.id)}
-                      className="px-4 py-1.5 rounded-lg text-sm font-semibold transition-all"
+                      className="px-2 md:px-4 py-1.5 rounded-lg text-sm font-semibold transition-all"
                       style={{
                         background: tab === t.id ? 'white' : 'transparent',
                         color: tab === t.id ? '#5B50F0' : '#667085',
@@ -288,7 +288,7 @@ export default function Financial() {
             <Filter size={14} color="#98A2B3" />
             <input type="month" value={filterMonth}
                    onChange={e => setFilterMonth(e.target.value)}
-                   className="border rounded-xl px-3 py-1.5 text-sm outline-none"
+                   className="w-full border rounded-xl px-3 py-1.5 text-sm outline-none"
                    style={{ borderColor: '#EAECF0', color: '#344054' }} />
           </div>
         </div>
@@ -310,7 +310,8 @@ export default function Financial() {
             </p>
           </div>
         ) : (
-          <table className="w-full">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px]">
             <thead>
               <tr style={{ background: '#F7F8FA', borderBottom: '1px solid #F3F4F6' }}>
                 {['Data', 'Descrição', 'Categoria', 'Forma de pag.', 'Status', 'Valor'].map(h => (
@@ -375,6 +376,7 @@ export default function Financial() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

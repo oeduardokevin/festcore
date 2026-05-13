@@ -12,6 +12,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import MobileTopBar from "@/components/MobileTopBar";
+import MobileMoreMenu from "@/components/MobileMoreMenu";
 import IOSInstallBanner from "@/components/IOSInstallBanner";
 import { supabase } from "@/integrations/supabase/client";
 import GlobalSearch from "@/components/GlobalSearch";
@@ -131,6 +132,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
   const { tenant, isTrialing, trialDaysLeft } = useTenant();
@@ -165,7 +167,7 @@ const currentLabel =
     <TrialExpiredGuard>
     <div className="flex min-h-screen" style={{ background: "var(--fc-bg)" }}>
       {/* Mobile overlay */}
-      {mobileOpen && (
+      {mobileOpen && !isMobile && (
         <div
           className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm md:hidden"
           onClick={() => setMobileOpen(false)}
@@ -176,9 +178,7 @@ const currentLabel =
       <aside
         className={`z-50 flex shrink-0 flex-col bg-white border-r border-[#EAECF0] w-[220px] ${
           isMobile
-            ? `fixed inset-y-0 left-0 w-[min(86vw,320px)] rounded-r-[28px] shadow-2xl transition-transform duration-300 ease-in-out ${
-                mobileOpen ? "translate-x-0" : "-translate-x-full"
-              }`
+            ? "hidden"
             : "md:sticky md:top-0 md:h-screen"
         }`}
       >
@@ -433,12 +433,12 @@ const currentLabel =
         </header>
 
         {/* Mobile header */}
-        {isMobile && <MobileTopBar onOpenMenu={() => setMobileOpen(true)} />}
+        {isMobile && <MobileTopBar onOpenMenu={() => setMobileMoreOpen(true)} />}
 
         {/* Content */}
         <div
           key={location.pathname}
-          className={`page-enter max-w-[1440px] ${
+          className={`page-enter w-full max-w-[1440px] min-w-0 ${
             isMobile
               ? "px-4 pt-[calc(var(--safe-top)+var(--mobile-header-h)+8px)] pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+16px)]"
               : "p-6 md:p-8"
@@ -448,7 +448,8 @@ const currentLabel =
         </div>
       </main>
 
-      {isMobile && <MobileBottomNav onOpenMenu={() => setMobileOpen(true)} />}
+      {isMobile && <MobileBottomNav onOpenMenu={() => setMobileMoreOpen(true)} />}
+      {isMobile && <MobileMoreMenu open={mobileMoreOpen} onClose={() => setMobileMoreOpen(false)} />}
       {isMobile && <IOSInstallBanner />}
       <QuickActionButton />
       <TrialExpiringModal />

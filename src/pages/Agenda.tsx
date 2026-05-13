@@ -149,25 +149,25 @@ export default function Agenda() {
   };
 
   return (
-    <div>
+    <div className="min-w-0 overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-extrabold" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
+      <div className="flex flex-col gap-4 mb-5 md:flex-row md:items-center md:justify-between md:mb-6">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold leading-tight" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
             Agenda
           </h1>
-          <p className="text-sm mt-0.5" style={{ color: '#667085' }}>
+          <p className="text-sm mt-0.5 max-w-[220px] md:max-w-none" style={{ color: '#667085' }}>
             Visitas agendadas e eventos confirmados
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 md:gap-3">
+          <div className="flex flex-1 items-center justify-between gap-2 md:flex-none">
             <button onClick={prevMonth}
                     className="w-9 h-9 rounded-xl flex items-center justify-center border transition-all hover:bg-gray-50"
                     style={{ borderColor: '#EAECF0' }}>
               <ChevronLeft size={18} color="#667085" />
             </button>
-            <span className="font-bold text-sm min-w-32 text-center" style={{ color: '#0F1117' }}>
+            <span className="font-bold text-sm min-w-0 flex-1 text-center md:min-w-32" style={{ color: '#0F1117' }}>
               {MONTH_NAMES[month]} {year}
             </span>
             <button onClick={nextMonth}
@@ -177,22 +177,22 @@ export default function Agenda() {
             </button>
           </div>
           <button onClick={() => setCurrentDate(new Date())}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold border transition-all hover:bg-gray-50"
+                  className="shrink-0 px-3 py-2 md:px-4 rounded-xl text-sm font-semibold border transition-all hover:bg-gray-50"
                   style={{ borderColor: '#EAECF0', color: '#5B50F0' }}>
             Hoje
           </button>
         </div>
       </div>
 
-      <div className="flex gap-5">
+      <div className="flex min-w-0 flex-col gap-4 md:flex-row md:gap-5">
         {/* Calendário */}
-        <div className="flex-1 bg-white rounded-2xl border overflow-hidden"
+        <div className="w-full min-w-0 bg-white rounded-2xl border overflow-hidden md:flex-1"
              style={{ borderColor: '#EAECF0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
 
           {/* Header dos dias */}
           <div className="grid grid-cols-7 border-b" style={{ borderColor: '#F3F4F6' }}>
             {DAY_NAMES.map(d => (
-              <div key={d} className="py-3 text-center text-xs font-bold uppercase tracking-wide"
+              <div key={d} className="py-2.5 text-center text-[10px] font-bold uppercase tracking-wide md:py-3 md:text-xs"
                    style={{ color: '#98A2B3' }}>
                 {d}
               </div>
@@ -209,7 +209,7 @@ export default function Agenda() {
             <div className="grid grid-cols-7">
               {cells.map((day, idx) => {
                 if (!day) return (
-                  <div key={`empty-${idx}`} className="min-h-24 border-b border-r"
+                  <div key={`empty-${idx}`} className="min-h-[58px] border-b border-r md:min-h-24"
                        style={{ borderColor: '#F7F8FA', background: '#FAFAFA' }} />
                 );
 
@@ -221,7 +221,7 @@ export default function Agenda() {
                   <div
                     key={day}
                     onClick={() => setSelectedDay(isSelected ? null : day)}
-                    className="min-h-24 border-b border-r p-2 cursor-pointer transition-all"
+                    className="min-h-[58px] min-w-0 border-b border-r p-1 cursor-pointer transition-all md:min-h-24 md:p-2"
                     style={{
                       borderColor: '#F3F4F6',
                       background: isSelected ? '#EEF0FD' : isTodayDay ? '#F0F4FF' : 'white',
@@ -229,7 +229,7 @@ export default function Agenda() {
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span
-                        className="w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold"
+                        className="w-6 h-6 md:w-7 md:h-7 flex items-center justify-center rounded-full text-xs md:text-sm font-bold"
                         style={{
                           background: isTodayDay ? '#5B50F0' : 'transparent',
                           color: isTodayDay ? 'white' : isSelected ? '#5B50F0' : '#344054',
@@ -244,7 +244,7 @@ export default function Agenda() {
                         <div
                           key={evt.id}
                           onClick={e => { e.stopPropagation(); setSelectedEvent(evt); }}
-                          className="px-1.5 py-0.5 rounded-md text-xs font-semibold truncate cursor-pointer transition-all hover:opacity-80"
+                          className="h-1.5 w-1.5 rounded-full text-[0px] cursor-pointer transition-all hover:opacity-80 md:h-auto md:w-auto md:px-1.5 md:py-0.5 md:rounded-md md:text-xs md:font-semibold md:truncate"
                           style={{
                             background: evt.type === 'visit' ? '#EFF8FF' : '#EEF0FD',
                             color: evt.type === 'visit' ? '#2E90FA' : '#5B50F0',
@@ -254,7 +254,7 @@ export default function Agenda() {
                         </div>
                       ))}
                       {dayEvts.length > 2 && (
-                        <div className="text-xs font-medium px-1"
+                        <div className="text-[9px] md:text-xs font-medium px-1"
                              style={{ color: '#98A2B3' }}>
                           +{dayEvts.length - 2} mais
                         </div>
@@ -268,7 +268,7 @@ export default function Agenda() {
         </div>
 
         {/* Painel lateral */}
-        <div className="w-72 flex-shrink-0">
+        <div className="w-full flex-shrink-0 md:w-72">
           {/* Legenda */}
           <div className="bg-white rounded-2xl border p-4 mb-4"
                style={{ borderColor: '#EAECF0' }}>

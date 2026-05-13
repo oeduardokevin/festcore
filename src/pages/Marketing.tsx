@@ -168,11 +168,11 @@ export default function Marketing() {
       )}
 
       {/* Filters */}
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4 sm:flex sm:flex-wrap sm:items-end">
         <div className="grid gap-1.5">
           <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">Período</Label>
           <Select value={period} onValueChange={setPeriod}>
-            <SelectTrigger className="w-[140px] h-9 rounded-lg text-sm"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-full rounded-lg text-sm sm:w-[140px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="today">Hoje</SelectItem>
               <SelectItem value="7d">7 dias</SelectItem>
@@ -186,18 +186,18 @@ export default function Marketing() {
           <>
             <div className="grid gap-1.5">
               <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">De</Label>
-              <Input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)} className="h-9 w-[150px] rounded-lg text-sm" />
+              <Input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)} className="h-9 w-full rounded-lg text-sm sm:w-[150px]" />
             </div>
             <div className="grid gap-1.5">
               <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">Até</Label>
-              <Input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)} className="h-9 w-[150px] rounded-lg text-sm" />
+              <Input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)} className="h-9 w-full rounded-lg text-sm sm:w-[150px]" />
             </div>
           </>
         )}
         <div className="grid gap-1.5">
           <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">Origem</Label>
           <Select value={originFilter} onValueChange={setOriginFilter}>
-            <SelectTrigger className="w-[150px] h-9 rounded-lg text-sm"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-full rounded-lg text-sm sm:w-[150px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas</SelectItem>
               <SelectItem value="Orgânico">Orgânico</SelectItem>
