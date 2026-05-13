@@ -8,6 +8,7 @@ import { getSafeErrorMessage } from "@/lib/errorSanitizer";
 import { Upload, FileText, Check, Loader2, Landmark, AlertTriangle, X } from "lucide-react";
 import { addManualEntry, addExpense } from "@/data/store";
 import type { Contract, Client } from "@/types";
+import { supabase } from "@/integrations/supabase/client";
 
 const PARSE_PDF_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/parse-statement-pdf`;
 const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -143,9 +144,18 @@ export default function FinancialImport({ contracts, clients, payments, manualEn
       try {
         const arrayBuffer = await file.arrayBuffer();
         const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          toast.error("Sua sessão expirou. Faça login novamente.");
+          return;
+        }
         const res = await fetch(PARSE_PDF_URL, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
+          headers: {
+            "Content-Type": "application/json",
+            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+            Authorization: `Bearer ${session.access_token}`,
+          },
           body: JSON.stringify({ pdf_base64: base64, type: "entries" }),
         });
         const result = await res.json();

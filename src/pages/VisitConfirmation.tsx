@@ -72,16 +72,15 @@ export default function VisitConfirmation() {
     if (!slug) return;
     (async () => {
       try {
-        const { data, error: err } = await (supabase.from("visits" as any) as any)
-          .select("*")
-          .eq("confirmation_slug", slug)
-          .single();
-        if (err || !data) {
+        const { data, error: err } = await (supabase as any)
+          .rpc("get_public_visit_by_slug", { p_confirmation_slug: slug });
+        const row = Array.isArray(data) ? data[0] : data;
+        if (err || !row) {
           setError("Visita não encontrada.");
           return;
         }
-        setVisit(data);
-        setConfirmed(!!data.confirmed_at || data.status === "Confirmada");
+        setVisit(row);
+        setConfirmed(!!row.confirmed_at || row.status === "Confirmada");
 
         setAddress("");
       } catch {
@@ -113,14 +112,7 @@ export default function VisitConfirmation() {
         p_confirmation_token: visit.confirmation_token,
       });
 
-      if (rpcError) {
-        const confirmedAt = new Date().toISOString();
-        const { error: updateError } = await (supabase.from("visits" as any) as any)
-          .update({ status: "Confirmada", confirmed_at: confirmedAt })
-          .eq("id", visit.id)
-          .eq("confirmation_token", visit.confirmation_token);
-        if (updateError) throw updateError;
-      }
+      if (rpcError) throw rpcError;
 
       const confirmedAt = rpcData?.confirmed_at || new Date().toISOString();
       setVisit((current) => current ? { ...current, status: "Confirmada", confirmed_at: confirmedAt } : current);

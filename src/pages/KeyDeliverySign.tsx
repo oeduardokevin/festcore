@@ -27,11 +27,12 @@ export default function KeyDeliverySign() {
 
   useEffect(() => {
     if (!token) { setError("Token inválido"); setLoading(false); return; }
-    supabase.from("key_delivery_terms").select("*").eq("token", token).single()
-      .then(({ data, error: e }) => {
-        if (e || !data) { setError("Termo não encontrado"); setLoading(false); return; }
-        if (data.status === "signed") { setSigned(true); }
-        setTerm(data);
+    (supabase as any).rpc("get_key_delivery_term_by_token", { p_token: token })
+      .then(({ data, error: e }: any) => {
+        const row = Array.isArray(data) ? data[0] : data;
+        if (e || !row) { setError("Termo não encontrado"); setLoading(false); return; }
+        if (row.status === "signed") { setSigned(true); }
+        setTerm(row);
         setLoading(false);
       });
   }, [token]);
@@ -104,14 +105,12 @@ export default function KeyDeliverySign() {
       const sigData = sigCanvasRef.current!.toDataURL("image/png");
       const rubData = rubCanvasRef.current!.toDataURL("image/png");
 
-      const { error: e } = await supabase.from("key_delivery_terms").update({
-        signature_image: sigData,
-        rubric_image: rubData,
-        status: "signed",
-        signed_at: new Date().toISOString(),
-        signed_ip: "",
-        user_agent: navigator.userAgent,
-      }).eq("token", token);
+      const { error: e } = await (supabase as any).rpc("public_sign_key_delivery_term", {
+        p_token: token,
+        p_signature_image: sigData,
+        p_rubric_image: rubData,
+        p_user_agent: navigator.userAgent,
+      });
 
       if (e) throw e;
       setSigned(true);

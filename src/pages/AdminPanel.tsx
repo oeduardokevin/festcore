@@ -361,6 +361,79 @@ const parseCoordinate = (value: unknown) => {
   return Number.NaN;
 };
 
+declare global {
+  interface Window {
+    google?: any;
+    __festcoreGoogleMapsPromise?: Promise<any>;
+  }
+}
+
+const loadGoogleMaps = (apiKey: string) => {
+  if (!apiKey) return Promise.resolve(null);
+  if (window.google?.maps) return Promise.resolve(window.google.maps);
+  if (window.__festcoreGoogleMapsPromise) return window.__festcoreGoogleMapsPromise;
+
+  window.__festcoreGoogleMapsPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-festcore-google-maps="true"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(window.google?.maps ?? null), { once: true });
+      existing.addEventListener('error', reject, { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=pt-BR&region=BR`;
+    script.async = true;
+    script.defer = true;
+    script.dataset.festcoreGoogleMaps = 'true';
+    script.onload = () => resolve(window.google?.maps ?? null);
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+
+  return window.__festcoreGoogleMapsPromise;
+};
+
+const fromGoogleMaps = async (tenant: Tenant, apiKey: string) => {
+  const maps = await loadGoogleMaps(apiKey);
+  if (!maps?.Geocoder) return null;
+
+  const address = [
+    tenant.street && tenant.number ? `${tenant.street}, ${tenant.number}` : tenant.street,
+    tenant.neighborhood,
+    tenant.city,
+    tenant.state,
+    normalizeCep(tenant.cep),
+    'Brasil',
+  ].filter(Boolean).join(', ');
+
+  if (!address.trim()) return null;
+
+  const geocoder = new maps.Geocoder();
+  const result = await new Promise<{ lat: number; lng: number } | null>((resolve) => {
+    geocoder.geocode(
+      {
+        address,
+        componentRestrictions: { country: 'BR' },
+        region: 'br',
+      },
+      (results: any[], status: string) => {
+        if (status !== 'OK' || !results?.[0]?.geometry?.location) {
+          resolve(null);
+          return;
+        }
+
+        const location = results[0].geometry.location;
+        const lat = typeof location.lat === 'function' ? location.lat() : Number(location.lat);
+        const lng = typeof location.lng === 'function' ? location.lng() : Number(location.lng);
+        resolve(isBrazilCoordinate(lat, lng) ? { lat, lng } : null);
+      },
+    );
+  });
+
+  return result;
+};
+
 const fromBrazilApiCep = async (cep: string) => {
   const response = await fetch(`https://brasilapi.com.br/api/cep/v2/${cep}`, {
     headers: { Accept: 'application/json' },
@@ -416,8 +489,17 @@ const fromNominatim = async (tenant: Tenant, addressOverride?: Partial<Tenant>) 
   return null;
 };
 
-async function geocodeTenantAddress(tenant: Tenant): Promise<{ lat: number; lng: number } | null> {
+async function geocodeTenantAddress(tenant: Tenant, googleMapsApiKey?: string): Promise<{ lat: number; lng: number } | null> {
   const cep = normalizeCep(tenant.cep);
+
+  if (googleMapsApiKey) {
+    try {
+      const coords = await fromGoogleMaps(tenant, googleMapsApiKey);
+      if (coords) return coords;
+    } catch (error) {
+      console.warn('[AdminMap] Google Maps geocoding failed:', error);
+    }
+  }
 
   if (cep.length === 8) {
     try {
@@ -456,21 +538,25 @@ async function geocodeTenantAddress(tenant: Tenant): Promise<{ lat: number; lng:
 function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => void }) {
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [geocodeMessage, setGeocodeMessage] = useState<string | null>(null);
+  const googleMapsApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+  const hasGoogleMaps = Boolean(googleMapsApiKey);
   const tenantsWithCoords = tenants.filter(hasCoordinates);
   const tenantsMissingCoords = tenants.filter(t => !hasCoordinates(t) && hasGeocodableAddress(t));
+  const tenantsWithAddress = tenants.filter(hasGeocodableAddress);
   const mapKey = tenantsWithCoords
     .map(t => `${t.id}:${Number(t.latitude).toFixed(6)},${Number(t.longitude).toFixed(6)}`)
     .join('|');
 
-  const updateMissingCoordinates = async () => {
-    if (tenantsMissingCoords.length === 0 || isGeocoding) return;
+  const updateCoordinates = async (forceRefresh = false) => {
+    const targets = forceRefresh ? tenantsWithAddress : tenantsMissingCoords;
+    if (targets.length === 0 || isGeocoding) return;
 
     setIsGeocoding(true);
-    setGeocodeMessage(`Atualizando ${tenantsMissingCoords.length} localização${tenantsMissingCoords.length !== 1 ? 's' : ''}...`);
+    setGeocodeMessage(`Atualizando ${targets.length} localização${targets.length !== 1 ? 's' : ''}...`);
 
     let updated = 0;
-    for (const tenant of tenantsMissingCoords) {
-      const coords = await geocodeTenantAddress(tenant);
+    for (const tenant of targets) {
+      const coords = await geocodeTenantAddress(tenant, googleMapsApiKey);
       if (!coords) continue;
 
       const { error } = await (supabase as any)
@@ -499,7 +585,7 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
   };
 
   useEffect(() => {
-    updateMissingCoordinates();
+    updateCoordinates(false);
   }, [tenantsMissingCoords.map(t => `${t.id}:${getTenantAddressText(t)}`).join('|')]);
 
   useEffect(() => {
@@ -507,6 +593,91 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
     let L: any = null;
 
     const initMap = async () => {
+      const container = document.getElementById('admin-map');
+      if (!container) return;
+
+      if (hasGoogleMaps) {
+        const maps = await loadGoogleMaps(googleMapsApiKey);
+        if (!maps) return;
+
+        map = new maps.Map(container, {
+          center: { lat: -15.7801, lng: -47.9292 },
+          zoom: 4,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: true,
+          clickableIcons: false,
+        });
+
+        const bounds = new maps.LatLngBounds();
+        const infoWindow = new maps.InfoWindow();
+
+        tenantsWithCoords.forEach(tenant => {
+          const color = tenant.plan_status === 'active' ? '#16A34A'
+                      : tenant.plan_status === 'trial'  ? '#F79009'
+                      : '#F63D68';
+          const position = { lat: Number(tenant.latitude), lng: Number(tenant.longitude) };
+          const statusLabel = tenant.plan_status === 'active' ? 'Ativo'
+                            : tenant.plan_status === 'trial'  ? 'Trial'
+                            : 'Suspenso';
+
+          const marker = new maps.Marker({
+            map,
+            position,
+            title: tenant.name,
+            label: {
+              text: tenant.name.charAt(0),
+              color: '#FFFFFF',
+              fontWeight: '800',
+              fontSize: '14px',
+            },
+            icon: {
+              path: maps.SymbolPath.CIRCLE,
+              scale: 16,
+              fillColor: color,
+              fillOpacity: 1,
+              strokeColor: '#FFFFFF',
+              strokeWeight: 3,
+            },
+          });
+
+          marker.addListener('click', () => {
+            infoWindow.setContent(`
+              <div style="font-family: Plus Jakarta Sans, sans-serif; min-width: 190px; padding: 4px;">
+                ${tenant.logo_url
+                  ? `<img src="${tenant.logo_url}" style="height:36px;object-fit:contain;margin-bottom:8px;border-radius:6px;"/>`
+                  : ''
+                }
+                <p style="font-weight:800;font-size:14px;color:#0F1117;margin:0 0 2px">${tenant.name}</p>
+                <p style="font-size:12px;color:#667085;margin:0 0 6px">${[tenant.city, tenant.state].filter(Boolean).join(', ')}</p>
+                <p style="font-size:11px;color:#98A2B3;margin:0 0 8px">${getTenantAddressText(tenant)}</p>
+                <span style="
+                  display:inline-block;
+                  padding:2px 10px;
+                  border-radius:20px;
+                  font-size:11px;
+                  font-weight:600;
+                  background:${color}22;
+                  color:${color};
+                ">${statusLabel}</span>
+              </div>
+            `);
+            infoWindow.open({ anchor: marker, map });
+          });
+
+          bounds.extend(position);
+        });
+
+        if (tenantsWithCoords.length === 1) {
+          map.setCenter(bounds.getCenter());
+          map.setZoom(15);
+        } else if (tenantsWithCoords.length > 1) {
+          map.fitBounds(bounds, 80);
+        }
+
+        return;
+      }
+
       L = await import('leaflet');
       await import('leaflet/dist/leaflet.css');
 
@@ -517,7 +688,6 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
         shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
       });
 
-      const container = document.getElementById('admin-map');
       if (!container || (container as any)._leaflet_id) return;
 
       map = L.map('admin-map').setView([-15.7801, -47.9292], 4);
@@ -594,8 +764,11 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
     };
 
     initMap();
-    return () => { if (map) map.remove(); };
-  }, [mapKey]);
+    return () => {
+      if (hasGoogleMaps && map) return;
+      if (map) map.remove();
+    };
+  }, [mapKey, hasGoogleMaps, googleMapsApiKey]);
 
   return (
     <div>
@@ -614,18 +787,30 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
           )}
         </div>
 
-        {/* Legenda */}
         <div className="flex items-center gap-4">
-          {[
-            { color: '#16A34A', label: 'Ativo' },
-            { color: '#F79009', label: 'Trial' },
-            { color: '#F63D68', label: 'Suspenso' },
-          ].map(item => (
-            <div key={item.label} className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-full" style={{ background: item.color }} />
-              <span className="text-xs font-medium" style={{ color: '#667085' }}>{item.label}</span>
-            </div>
-          ))}
+          <button
+            type="button"
+            onClick={() => updateCoordinates(true)}
+            disabled={isGeocoding || tenantsWithAddress.length === 0}
+            className="rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            style={{ background: '#5B50F0' }}
+          >
+            {isGeocoding ? 'Atualizando...' : 'Atualizar mapa'}
+          </button>
+
+          {/* Legenda */}
+          <div className="flex items-center gap-4">
+            {[
+              { color: '#16A34A', label: 'Ativo' },
+              { color: '#F79009', label: 'Trial' },
+              { color: '#F63D68', label: 'Suspenso' },
+            ].map(item => (
+              <div key={item.label} className="flex items-center gap-1.5">
+                <div className="w-3 h-3 rounded-full" style={{ background: item.color }} />
+                <span className="text-xs font-medium" style={{ color: '#667085' }}>{item.label}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -636,12 +821,12 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
               {tenantsMissingCoords.length} empresa{tenantsMissingCoords.length !== 1 ? 's' : ''} com endereço, mas sem coordenadas
             </p>
             <p className="text-xs mt-0.5" style={{ color: '#98A2B3' }}>
-              O FestCore tenta localizar automaticamente pelo CEP, número e cidade cadastrados.
+              O FestCore tenta localizar automaticamente pelo Google Maps quando configurado, ou pelo CEP e endereço cadastrados.
             </p>
           </div>
           <button
             type="button"
-            onClick={updateMissingCoordinates}
+            onClick={() => updateCoordinates(false)}
             disabled={isGeocoding}
             className="rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             style={{ background: '#5B50F0' }}

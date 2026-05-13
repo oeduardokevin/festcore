@@ -1,7 +1,30 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+const json = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+const requireUser = async (req: Request) => {
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader) return null;
+
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_ANON_KEY")!,
+    { global: { headers: { Authorization: authHeader } } },
+  );
+
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return null;
+  return user;
 };
 
 Deno.serve(async (req) => {
@@ -10,21 +33,39 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { pdfBase64 } = await req.json();
+    const user = await requireUser(req);
+    if (!user) {
+      return json({ success: false, error: "Unauthorized" }, 401);
+    }
+
+    let pdfBase64 = "";
+    const contentType = req.headers.get("content-type") || "";
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      const file = formData.get("file");
+      if (file instanceof File) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        pdfBase64 = btoa(binary);
+      }
+    } else {
+      const body = await req.json();
+      pdfBase64 = body.pdfBase64;
+    }
 
     if (!pdfBase64) {
-      return new Response(
-        JSON.stringify({ success: false, error: "PDF base64 is required" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return json({ success: false, error: "PDF base64 is required" }, 400);
+    }
+
+    if (typeof pdfBase64 !== "string" || pdfBase64.length > 15 * 1024 * 1024) {
+      return json({ success: false, error: "PDF inválido ou muito grande" }, 400);
     }
 
     const openaiApiKey = Deno.env.get("OPENAI_API_KEY");
     if (!openaiApiKey) {
-      return new Response(
-        JSON.stringify({ success: false, error: "AI not configured" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return json({ success: false, error: "AI not configured" }, 500);
     }
 
     const systemPrompt = `Você é um assistente especializado em extrair dados de contratos de locação de espaço para eventos (festas, casamentos, confraternizações).
@@ -111,49 +152,31 @@ Os campos a extrair são:
 
     if (!response.ok) {
       if (response.status === 429) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Limite de requisições excedido. Tente novamente em alguns segundos." }),
-          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return json({ success: false, error: "Limite de requisições excedido. Tente novamente em alguns segundos." }, 429);
       }
       if (response.status === 402) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Créditos insuficientes para processamento de IA." }),
-          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return json({ success: false, error: "Créditos insuficientes para processamento de IA." }, 402);
       }
       const text = await response.text();
       console.error("AI error:", response.status, text);
-      return new Response(
-        JSON.stringify({ success: false, error: "Erro ao processar PDF com IA" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return json({ success: false, error: "Erro ao processar PDF com IA" }, 500);
     }
 
     const data = await response.json();
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
 
     if (!toolCall) {
-      return new Response(
-        JSON.stringify({ success: false, error: "IA não conseguiu extrair dados do PDF" }),
-        { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return json({ success: false, error: "IA não conseguiu extrair dados do PDF" }, 422);
     }
 
     const extracted = JSON.parse(toolCall.function.arguments);
 
-    return new Response(
-      JSON.stringify({ success: true, data: extracted }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({ success: true, data: extracted });
   } catch (error) {
     console.error("Error:", error);
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: error instanceof Error ? error.message : "Erro desconhecido",
-      }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({
+      success: false,
+      error: error instanceof Error ? error.message : "Erro desconhecido",
+    }, 500);
   }
 });
