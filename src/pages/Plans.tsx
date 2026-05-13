@@ -205,7 +205,7 @@ const handleDowngradeConfirm = async () => {
 
   <div className="max-w-6xl mx-auto px-6 pb-20">
 
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:flex lg:flex-wrap lg:justify-center gap-6">
 
       {plans.filter((plan) => {
         const isFreePlan = Number(plan.price_monthly) === 0;
@@ -266,6 +266,7 @@ const isDowngrade =
               transition-all
               duration-300
               hover:-translate-y-2 hover:scale-[1.01]
+              lg:w-[280px]
             "
             style={{
               borderColor: isPopular
