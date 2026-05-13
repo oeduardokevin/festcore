@@ -19,6 +19,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { FcTable, FcThead, FcTh, FcTr, FcTd } from "@/components/ui/fc-components";
 import { cpfMask, phoneMask, cepMask } from "@/lib/masks";
+import { formatCompactNumber } from "@/lib/formatCompactNumber";
 
 const ORIGIN_OPTIONS = ["Orgânico", "Tráfego Pago"];
 
@@ -293,7 +294,7 @@ export default function Clients() {
               </div>
               <span className="text-xs font-medium truncate" style={{ color: "var(--fc-text-500)" }}>{label}</span>
             </div>
-            <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--fc-text-900)" }}>{value}</p>
+            <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--fc-text-900)" }}>{formatCompactNumber(value)}</p>
           </div>
         ))}
       </div>

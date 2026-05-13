@@ -677,7 +677,7 @@ serve(async (req) => {
                 `📋 Restante: ${fmtCurrency(Number(updatedContract.remaining_value))}`, ``,
                 `📊 Status Contrato: ${contractStatusLabels[updatedContract.status] || updatedContract.status}`,
                 `💳 Status Pagamento: ${paymentStatusLabels[updatedContract.payment_status] || updatedContract.payment_status}`, ``,
-                `🆔 ID Contrato: ${updatedContract.id}`, ``, `— Criado automaticamente pelo CRM Lamoniê`,
+                `🆔 ID Contrato: ${updatedContract.id}`, ``, `— Criado automaticamente pelo FestCore CRM`,
               ].join("\n");
 
               const PAYMENT_COLOR_IDS: Record<string, string> = { pending: "5", deposit_paid: "2", paid_full: "10", cancelled: "8" };
@@ -693,7 +693,7 @@ serve(async (req) => {
                 start: { date: updatedContract.event_date },
                 end: { date: endDate.toISOString().split("T")[0] },
                 colorId,
-                extendedProperties: { private: { contract_id: updatedContract.id, crm: "lamonie" } },
+                extendedProperties: { private: { contract_id: updatedContract.id, crm: "festcore" } },
               };
 
               await fetch(

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import PaymentModal from "@/components/PaymentModal";
 import { supabase } from '@/integrations/supabase/client';
 import {
@@ -126,13 +127,13 @@ const loadPlans = async () => {
     FestCore
   </span>
 </div>
-          <a
-            href="/auth"
+          <Link
+            to={currentTenant?.slug ? `/${currentTenant.slug}/dashboard` : "/auth"}
             className="text-sm font-semibold transition-colors"
             style={{ color: '#5B50F0' }}
           >
-            Já tenho conta →
-          </a>
+            {currentTenant?.slug ? "Voltar para dashboard →" : "Já tenho conta →"}
+          </Link>
         </div>
       </div>
 

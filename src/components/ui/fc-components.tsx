@@ -1,6 +1,7 @@
 import { ReactNode, memo } from 'react';
 import { cn } from '@/lib/utils';
 import { useTenant } from '@/contexts/TenantContext';
+import { formatCompactNumber } from '@/lib/formatCompactNumber';
 
 // ─── Logo ───────────────────────────────────────────────────
 export function FestCoreLogo({ collapsed = false }: { collapsed?: boolean }) {
@@ -62,6 +63,8 @@ interface KpiCardProps {
 }
 
 function KpiCardComponent({ label, value, change, changeUp, icon, iconBg, iconColor }: KpiCardProps) {
+  const displayValue = /^-?\d+(\.\d+)?$/.test(String(value)) ? formatCompactNumber(value) : value;
+
   return (
     <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex items-center gap-4"
          style={{ boxShadow: 'var(--fc-shadow-sm)' }}>
@@ -72,7 +75,7 @@ function KpiCardComponent({ label, value, change, changeUp, icon, iconBg, iconCo
       <div className="min-w-0 flex-1">
         <p className="text-xs font-medium mb-0.5" style={{ color: 'var(--fc-text-500)' }}>{label}</p>
         <p className="text-2xl font-bold leading-tight" style={{ color: 'var(--fc-text-900)', letterSpacing: '-0.5px' }}>
-          {value}
+          {displayValue}
         </p>
         {change && (
           <p className="text-xs font-medium mt-0.5 flex items-center gap-1"

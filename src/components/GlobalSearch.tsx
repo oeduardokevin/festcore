@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, X, ArrowLeft } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { getClients, getContracts } from "@/data/store";
 import { getBudgets } from "@/data/budgetStore";
 import { getVisits } from "@/data/visitStore";
@@ -61,12 +61,10 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
     return () => document.removeEventListener("keydown", handler);
   }, []);
 
-  // Lock body scroll when mobile fullscreen open
+  // Focus search when mobile popover open
   useEffect(() => {
     if (isMobile && open) {
-      document.body.style.overflow = "hidden";
       setTimeout(() => inputRef.current?.focus(), 80);
-      return () => { document.body.style.overflow = ""; };
     }
   }, [isMobile, open]);
 
@@ -186,10 +184,10 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
     />
   );
 
-  // ===== Mobile: icon trigger + fullscreen modal =====
+  // ===== Mobile: compact popover under the header =====
   if (isMobile) {
     return (
-      <>
+      <div className="relative">
         {variant === "icon" && (
           <button
             onClick={() => setOpen(true)}
@@ -210,17 +208,10 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
         )}
         {open && (
           <div
-            className="fixed inset-0 z-[100] bg-background flex flex-col"
-            style={{ paddingTop: "var(--safe-top)" }}
+            className="fixed left-3 right-3 z-[100] rounded-3xl border border-border bg-white shadow-2xl overflow-hidden"
+            style={{ top: "calc(var(--safe-top) + var(--mobile-header-h) + 8px)" }}
           >
             <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
-              <button
-                onClick={() => { setOpen(false); setQuery(""); setResults([]); }}
-                className="flex items-center justify-center w-10 h-10 rounded-xl text-muted-foreground"
-                aria-label="Fechar"
-              >
-                <ArrowLeft size={22} />
-              </button>
               <div className="relative flex-1">
                 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                 <input
@@ -242,7 +233,7 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
                 )}
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto">
+            <div className="max-h-[55dvh] overflow-y-auto">
               {query.trim().length < 2 ? (
                 <div className="px-4 py-6 text-xs text-muted-foreground/70 text-center">
                   Digite ao menos 2 caracteres para buscar.
@@ -253,7 +244,7 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
             </div>
           </div>
         )}
-      </>
+      </div>
     );
   }
 

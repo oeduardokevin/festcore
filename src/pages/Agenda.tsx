@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
+import { formatCompactNumber } from '@/lib/formatCompactNumber';
 
 interface AgendaEvent {
   id: string;
@@ -369,19 +370,19 @@ export default function Agenda() {
               <div className="flex justify-between items-center">
                 <span className="text-xs" style={{ color: '#667085' }}>Visitas agendadas</span>
                 <span className="text-sm font-bold" style={{ color: '#2E90FA' }}>
-                  {events.filter(e => e.type === 'visit').length}
+                  {formatCompactNumber(events.filter(e => e.type === 'visit').length)}
                 </span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-xs" style={{ color: '#667085' }}>Eventos / Contratos</span>
                 <span className="text-sm font-bold" style={{ color: '#5B50F0' }}>
-                  {events.filter(e => e.type === 'contract').length}
+                  {formatCompactNumber(events.filter(e => e.type === 'contract').length)}
                 </span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-xs" style={{ color: '#667085' }}>Total de dias com eventos</span>
                 <span className="text-sm font-bold" style={{ color: '#0F1117' }}>
-                  {new Set(events.map(e => new Date(e.date + 'T12:00:00').getDate())).size}
+                  {formatCompactNumber(new Set(events.map(e => new Date(e.date + 'T12:00:00').getDate())).size)}
                 </span>
               </div>
             </div>

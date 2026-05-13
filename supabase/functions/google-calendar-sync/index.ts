@@ -812,7 +812,7 @@ function buildDescription(contract: Record<string, unknown>, client: Record<stri
     ``,
     `🆔 ID Contrato: ${contract.id}`,
     ``,
-    `— Criado automaticamente pelo CRM Lamoniê`,
+    `— Criado automaticamente pelo FestCore CRM`,
   ].join('\n');
 }
 
@@ -865,7 +865,7 @@ function buildVisitEventBody(visit: Record<string, any>) {
   };
 
   const createdAt = new Date(visit.created_at);
-  const createdAtStr = `${createdAt.toLocaleDateString('pt-BR')} às ${createdAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  const createdAtStr = `${createdAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} às ${createdAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })}`;
   const startTime = normalizeGoogleTime(visit.visit_time);
   const { date: endDateValue, time: endTime } = addHoursToLocalDateTime(visit.visit_date, startTime, 1);
 
@@ -884,13 +884,13 @@ function buildVisitEventBody(visit: Record<string, any>) {
       `🗓️ Data de cadastro: ${createdAtStr}`,
       visit.notes ? `📝 Observações: ${visit.notes}` : '',
       '',
-      '— Criado automaticamente pelo CRM Lamoniê',
+      '— Criado automaticamente pelo FestCore CRM',
     ].filter(Boolean).join('\n'),
     location: 'Espaço Lamoniê',
     start: { dateTime: `${visit.visit_date}T${startTime}`, timeZone: 'America/Sao_Paulo' },
     end: { dateTime: `${endDateValue}T${endTime}`, timeZone: 'America/Sao_Paulo' },
     colorId: visit.status === 'Confirmada' ? '10' : visit.status === 'Remarcada' ? '5' : '7',
-    extendedProperties: { private: { visit_id: visit.id, crm: 'lamonie' } },
+    extendedProperties: { private: { visit_id: visit.id, crm: 'festcore' } },
   };
 }
 

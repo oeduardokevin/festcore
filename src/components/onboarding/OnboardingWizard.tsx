@@ -15,6 +15,7 @@ import { OnboardingStepInviteTeam } from './steps/OnboardingStepInviteTeam';
 import { OnboardingStepGoogleCalendar } from './steps/OnboardingStepGoogleCalendar';
 import { OnboardingStepMercadoPago } from './steps/OnboardingStepMercadoPago';
 import { OnboardingStepSettingsShortcut } from './steps/OnboardingStepSettingsShortcut';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 const STEP_ICONS: Record<string, LucideIcon> = {
   logo:            Upload,
@@ -37,6 +38,7 @@ const SELF_NAVIGATING_STEPS = new Set([
 export function OnboardingWizard() {
   const { tenant } = useTenant();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const {
     show, visibleSteps, completedSteps, isStepLocked, isStepCompleted,
     isUpgradeFlow, upgradePlanName, completeStep,
@@ -98,17 +100,21 @@ export function OnboardingWizard() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4"
          style={{ background: 'rgba(15,17,23,0.7)', backdropFilter: 'blur(8px)' }}>
-      <div className="w-full max-w-4xl bg-white rounded-3xl overflow-hidden flex"
-           style={{ maxHeight: '90vh', boxShadow: '0 25px 60px rgba(0,0,0,0.2)' }}>
+      <div className="w-full max-w-4xl bg-white overflow-hidden flex flex-col sm:flex-row rounded-none sm:rounded-3xl"
+           style={{
+             height: isMobile ? '100dvh' : undefined,
+             maxHeight: isMobile ? '100dvh' : '90vh',
+             boxShadow: '0 25px 60px rgba(0,0,0,0.2)',
+           }}>
 
         {/* ── SIDEBAR ESQUERDA ── */}
-        <div className="w-72 flex-shrink-0 flex flex-col p-6"
+        <div className="w-full sm:w-72 flex-shrink-0 flex flex-col p-4 sm:p-6 max-h-[42dvh] sm:max-h-none"
              style={{ background: 'linear-gradient(160deg, #1E1B4B 0%, #312E81 100%)' }}>
 
-          <div className="mb-6">
-            <div className="flex items-center gap-2 mb-4">
+          <div className="mb-4 sm:mb-6">
+            <div className="flex items-center gap-2 mb-3 sm:mb-4">
               <div className="w-8 h-8 rounded-xl flex items-center justify-center"
                    style={{ background: 'rgba(255,255,255,0.15)' }}>
                 <Sparkles size={16} color="white" />
@@ -127,7 +133,7 @@ export function OnboardingWizard() {
               </div>
             ) : (
               <div>
-                <h2 className="text-xl font-extrabold text-white leading-tight">
+                <h2 className="text-lg sm:text-xl font-extrabold text-white leading-tight">
                   Vamos configurar seu espaço 🎪
                 </h2>
                 <p className="text-xs mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>
@@ -138,7 +144,7 @@ export function OnboardingWizard() {
           </div>
 
           {/* Barra de progresso */}
-          <div className="mb-5">
+          <div className="mb-3 sm:mb-5">
             <div className="flex justify-between items-center mb-1.5">
               <span className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.7)' }}>Progresso</span>
               <span className="text-xs font-bold text-white">{progress}%</span>
@@ -150,7 +156,7 @@ export function OnboardingWizard() {
           </div>
 
           {/* Lista de etapas */}
-          <div className="flex-1 space-y-1 overflow-y-auto">
+          <div className="flex-1 space-y-1 overflow-y-auto pr-1">
             {visibleSteps.map((step, index) => {
               const Icon = STEP_ICONS[step.id] ?? Circle;
               const isDone = isStepCompleted(step.id);
@@ -162,7 +168,7 @@ export function OnboardingWizard() {
                   key={step.id}
                   onClick={() => !isLocked && setActiveStep(index)}
                   disabled={isLocked}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all"
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-all"
                   style={{
                     background: isActive ? 'rgba(255,255,255,0.15)' : 'transparent',
                     cursor: isLocked ? 'not-allowed' : 'pointer',
@@ -204,7 +210,7 @@ export function OnboardingWizard() {
           </div>
 
           {/* Botão finalizar */}
-          <div className="mt-4 pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+          <div className="mt-3 pt-3 sm:mt-4 sm:pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}>
             <button
               onClick={finishOnboarding}
               className="w-full py-2.5 rounded-xl text-sm font-semibold transition-all"
@@ -220,9 +226,9 @@ export function OnboardingWizard() {
         </div>
 
         {/* ── CONTEÚDO DIREITO ── */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0">
           {/* Header */}
-          <div className="flex items-center justify-between px-8 pt-7 pb-0">
+          <div className="flex items-start justify-between gap-3 px-4 sm:px-8 pt-4 sm:pt-7 pb-0">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full"
@@ -236,10 +242,10 @@ export function OnboardingWizard() {
                   </span>
                 )}
               </div>
-              <h3 className="text-xl font-extrabold" style={{ color: '#0F1117' }}>
+              <h3 className="text-lg sm:text-xl font-extrabold" style={{ color: '#0F1117' }}>
                 {currentStep.title}
               </h3>
-              <p className="text-sm mt-0.5" style={{ color: '#667085' }}>
+              <p className="text-xs sm:text-sm mt-0.5" style={{ color: '#667085' }}>
                 {currentStep.description}
               </p>
             </div>
@@ -251,13 +257,13 @@ export function OnboardingWizard() {
           </div>
 
           {/* Conteúdo da etapa */}
-          <div className="flex-1 overflow-y-auto px-8 py-6">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6">
             {renderStepContent()}
           </div>
 
           {/* Footer navegação */}
           {!locked && (
-            <div className="px-8 py-5 flex justify-between items-center"
+            <div className="px-4 sm:px-8 py-4 sm:py-5 flex justify-between items-center gap-2"
                  style={{ borderTop: '1px solid #EAECF0' }}>
               <button
                 onClick={() => setActiveStep(prev => Math.max(0, prev - 1))}

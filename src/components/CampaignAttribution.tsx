@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Megaphone, Users, CalendarDays, FileText, DollarSign, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { getSourceLabel } from "@/lib/utmTracker";
+import { formatCompactNumber } from "@/lib/formatCompactNumber";
 
 interface CampaignData {
   campaign: string;
@@ -89,14 +90,14 @@ export function CampaignAttribution({ visits, contracts }: Props) {
             <div className="rounded-full bg-primary/10 p-2"><CalendarDays size={14} className="text-primary" /></div>
             <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Visitas rastreadas</p>
           </div>
-          <p className="text-3xl font-display font-bold tracking-tight">{totals.trackedVisits}</p>
+          <p className="text-3xl font-display font-bold tracking-tight">{formatCompactNumber(totals.trackedVisits)}</p>
         </div>
         <div className="stat-card">
           <div className="flex items-center gap-2 mb-3">
             <div className="rounded-full bg-success/10 p-2"><FileText size={14} className="text-success" /></div>
             <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Contratos rastreados</p>
           </div>
-          <p className="text-3xl font-display font-bold text-success tracking-tight">{totals.trackedContracts}</p>
+          <p className="text-3xl font-display font-bold text-success tracking-tight">{formatCompactNumber(totals.trackedContracts)}</p>
         </div>
         <div className="stat-card">
           <div className="flex items-center gap-2 mb-3">
@@ -142,8 +143,8 @@ export function CampaignAttribution({ visits, contracts }: Props) {
                   <td className="px-4 py-3">
                     <Badge variant="outline" className="text-[10px]">{getSourceLabel(c.source)}</Badge>
                   </td>
-                  <td className="text-center px-4 py-3 tabular-nums">{c.visits}</td>
-                  <td className="text-center px-4 py-3 tabular-nums">{c.contracts}</td>
+                  <td className="text-center px-4 py-3 tabular-nums">{formatCompactNumber(c.visits)}</td>
+                  <td className="text-center px-4 py-3 tabular-nums">{formatCompactNumber(c.contracts)}</td>
                   <td className="text-center px-4 py-3">
                     <Badge variant="outline" className={`text-[10px] ${c.conversionRate >= 30 ? "bg-success/10 text-success border-success/20" : ""}`}>
                       {c.conversionRate}%

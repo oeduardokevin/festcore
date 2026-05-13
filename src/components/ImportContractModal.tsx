@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { addClient, addContract, getClients, addDocument } from "@/data/store";
 import type { EventType } from "@/types";
 import { NumericInput } from "@/components/NumericInput";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface Props {
   open: boolean;
@@ -42,6 +43,7 @@ interface ExtractedData {
 type Step = "upload" | "processing" | "review" | "error";
 
 export default function ImportContractModal({ open, onOpenChange, onImported }: Props) {
+  const isMobile = useIsMobile();
   const [step, setStep] = useState<Step>("upload");
   const [file, setFile] = useState<File | null>(null);
   const [extracted, setExtracted] = useState<ExtractedData | null>(null);
@@ -204,10 +206,17 @@ export default function ImportContractModal({ open, onOpenChange, onImported }: 
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) reset(); onOpenChange(v); }}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent
+        hideClose={isMobile}
+        className={isMobile ? "max-w-[100vw] w-full h-[100dvh] max-h-[100dvh] rounded-none border-0 flex flex-col p-0" : "max-w-lg max-h-[90vh] overflow-y-auto"}
+      >
+        <div className={isMobile ? "shrink-0 border-b border-border px-4 py-4" : ""}>
         <DialogHeader>
           <DialogTitle className="font-display text-xl">Importar contrato (PDF)</DialogTitle>
         </DialogHeader>
+        </div>
+
+        <div className={isMobile ? "flex-1 overflow-y-auto px-4 py-5" : ""}>
 
         {step === "upload" && (
           <div className="py-8">
@@ -223,11 +232,22 @@ export default function ImportContractModal({ open, onOpenChange, onImported }: 
             />
             <div
               onClick={() => fileRef.current?.click()}
-              className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border hover:border-primary/50 p-10 cursor-pointer transition-colors"
+              className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border hover:border-primary/50 p-6 sm:p-10 cursor-pointer transition-colors text-center"
             >
               <Upload size={32} className="text-muted-foreground" />
               <p className="text-sm font-medium">Clique para selecionar o PDF do contrato</p>
               <p className="text-xs text-muted-foreground">Máximo 10MB</p>
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-2 h-11 rounded-xl"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  fileRef.current?.click();
+                }}
+              >
+                <Upload size={16} /> Selecionar PDF
+              </Button>
             </div>
           </div>
         )}
@@ -318,6 +338,7 @@ export default function ImportContractModal({ open, onOpenChange, onImported }: 
             </Button>
           </div>
         )}
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -29,6 +29,7 @@ import { CurrencyInput } from "@/components/CurrencyInput";
 import { NumericInput } from "@/components/NumericInput";
 import { FcTable, FcThead, FcTh, FcTr, FcTd } from "@/components/ui/fc-components";
 import { TableSkeleton } from "@/components/TableSkeleton";
+import { formatCompactNumber } from "@/lib/formatCompactNumber";
 
 const EVENT_TYPES_OPTIONS = [
   "Aniversário 15 anos", "Aniversário Adulto", "Aniversário Infantil", "Casamento",
@@ -1004,8 +1005,8 @@ export default function Visits() {
                 {active && <Badge variant="outline" className="text-[9px] px-1.5 py-0 ml-auto shrink-0">✓</Badge>}
               </div>
               <p className="text-2xl font-bold" style={{ color: 'var(--fc-text-900)' }}>
-                {value}
-                {sub !== undefined && <span className="text-sm font-normal ml-1" style={{ color: 'var(--fc-text-500)' }}>/ {sub}</span>}
+                {formatCompactNumber(value)}
+                {sub !== undefined && <span className="text-sm font-normal ml-1" style={{ color: 'var(--fc-text-500)' }}>/ {formatCompactNumber(sub)}</span>}
               </p>
             </div>
           );

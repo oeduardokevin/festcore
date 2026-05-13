@@ -34,6 +34,7 @@ import { AttributionBadge } from "@/components/AttributionBadge";
 import ReservationCountdown from "@/components/ReservationCountdown";
 import { FcTable, FcThead, FcTh, FcTr, FcTd } from "@/components/ui/fc-components";
 import { TableSkeleton } from "@/components/TableSkeleton";
+import { formatCompactNumber } from "@/lib/formatCompactNumber";
 
 const EVENT_TYPES: EventType[] = [
   "Aniversário 15 anos", "Aniversário Adulto", "Aniversário Infantil", "Casamento",
@@ -401,7 +402,7 @@ export default function Contracts() {
               <span className="text-xs font-medium truncate" style={{ color: 'var(--fc-text-500)' }}>{label}</span>
               {statusFilter === key && <Badge variant="outline" className="text-[9px] px-1.5 py-0 ml-auto shrink-0">✓</Badge>}
             </div>
-            <p className="text-2xl font-bold tabular-nums" style={{ color: 'var(--fc-text-900)' }}>{value}</p>
+            <p className="text-2xl font-bold tabular-nums" style={{ color: 'var(--fc-text-900)' }}>{formatCompactNumber(value)}</p>
           </div>
         ))}
       </div>

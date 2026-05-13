@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getContracts, getClients, getActivePayments, getManualEntries, getExpenses } from "@/data/store";
 import { getVisits, type Visit } from "@/data/visitStore";
+import { formatCompactNumber } from "@/lib/formatCompactNumber";
 import type { Contract } from "@/types";
 import OriginReports from "@/components/OriginReports";
 import { format, parseISO, startOfMonth, endOfMonth, isBefore, isAfter, subMonths } from "date-fns";
@@ -515,7 +516,7 @@ export default function Reports() {
                 <div className="rounded-full bg-primary/10 p-2"><CalendarDays size={14} className="text-primary" /></div>
                 <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Visitas no mês</p>
               </div>
-              <p className="text-3xl font-display font-bold tracking-tight">{stats.monthVisits}</p>
+              <p className="text-3xl font-display font-bold tracking-tight">{formatCompactNumber(stats.monthVisits)}</p>
             </div>
             <div className="stat-card">
               <div className="flex items-center gap-2 mb-3">
@@ -523,7 +524,9 @@ export default function Reports() {
                 <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Conversão</p>
               </div>
               <p className="text-3xl font-display font-bold text-success tracking-tight">{stats.conversionRate}%</p>
-              <p className="text-[10px] text-muted-foreground mt-1">{stats.converted} de {stats.confirmedVisits} visitas</p>
+              <p className="text-[10px] text-muted-foreground mt-1">
+                {formatCompactNumber(stats.converted)} de {formatCompactNumber(stats.confirmedVisits)} visitas
+              </p>
             </div>
             <div className="stat-card">
               <div className="flex items-center gap-2 mb-3">

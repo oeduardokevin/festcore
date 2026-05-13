@@ -257,7 +257,7 @@ Deno.serve(async (req) => {
       }
 
       const payload = JSON.stringify({
-        title: title || 'Lamoniê CRM',
+        title: title || 'FestCore CRM',
         body: notifBody || '',
         url: notifUrl || '/visits',
         tag: tag || 'default',

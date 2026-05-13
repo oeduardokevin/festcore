@@ -587,7 +587,7 @@ Deno.serve(async (req) => {
               notes ? `📝 Observações: ${notes}` : '',
               `🌐 Origem: Orgânico (agendamento online)`,
               '',
-              '— Criado automaticamente pelo CRM Lamoniê',
+              '— Criado automaticamente pelo FestCore CRM',
             ].filter(Boolean).join('\n');
 
             const eventBody = {
@@ -597,7 +597,7 @@ Deno.serve(async (req) => {
               start: { dateTime: startDateTime, timeZone: 'America/Sao_Paulo' },
               end: { dateTime: endDateTime, timeZone: 'America/Sao_Paulo' },
               colorId: '7',
-              extendedProperties: { private: { visit_id: visit.id, crm: 'lamonie' } },
+              extendedProperties: { private: { visit_id: visit.id, crm: 'festcore' } },
             };
 
             const googleRes = await fetch(

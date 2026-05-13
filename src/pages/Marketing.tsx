@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { formatCompactNumber } from "@/lib/formatCompactNumber";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
@@ -222,7 +223,9 @@ export default function Marketing() {
               </div>
               <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">{card.label}</span>
             </div>
-            <p className="text-2xl font-display font-bold">{card.value}</p>
+            <p className="text-2xl font-display font-bold">
+              {typeof card.value === "number" ? formatCompactNumber(card.value) : card.value}
+            </p>
           </div>
         ))}
       </div>
@@ -242,11 +245,11 @@ export default function Marketing() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg bg-card border border-border p-3 text-center">
                   <p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider">Leads</p>
-                  <p className="text-xl font-bold mt-1">{d.leads}</p>
+                  <p className="text-xl font-bold mt-1">{formatCompactNumber(d.leads)}</p>
                 </div>
                 <div className="rounded-lg bg-card border border-border p-3 text-center">
                   <p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider">Contratos</p>
-                  <p className="text-xl font-bold mt-1">{d.contracts}</p>
+                  <p className="text-xl font-bold mt-1">{formatCompactNumber(d.contracts)}</p>
                 </div>
                 <div className="rounded-lg bg-card border border-border p-3 text-center">
                   <p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider">Faturamento</p>
@@ -284,7 +287,9 @@ export default function Marketing() {
                   className={`${step.color} rounded-lg py-3 text-center transition-all`}
                   style={{ width: `${Math.max(maxWidth, 30)}%` }}
                 >
-                  <span className="text-sm font-semibold text-white drop-shadow-sm">{step.label}: {step.count}</span>
+                  <span className="text-sm font-semibold text-white drop-shadow-sm">
+                    {step.label}: {formatCompactNumber(step.count)}
+                  </span>
                 </div>
               </div>
             );
