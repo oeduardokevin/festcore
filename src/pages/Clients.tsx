@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Pencil, Trash2, Loader2, Phone, Users, UserPlus, Megaphone } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2, Phone, Users, UserPlus, Megaphone, Filter } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -323,34 +323,37 @@ export default function Clients() {
         )})}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(260px,1fr)_180px_180px]">
-        <div className="relative">
+      <div className={isMobile ? "flex items-center gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-[minmax(260px,1fr)_180px_180px]"}>
+        <div className={isMobile ? "relative min-w-0 flex-1" : "relative"}>
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#98A2B3' }} />
           <Input placeholder="Buscar por nome, CPF ou telefone"
-                 className="pl-9 h-10 text-sm rounded-xl border-[#EAECF0] bg-white focus:border-[#5B50F0]"
+                 className={isMobile ? "pl-9 h-9 text-sm rounded-lg border-[#EAECF0] bg-white focus:border-[#5B50F0]" : "pl-9 h-10 text-sm rounded-xl border-[#EAECF0] bg-white focus:border-[#5B50F0]"}
                  value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
+        {isMobile && <Filter size={13} className="shrink-0 text-muted-foreground" />}
         <Select value={originFilter} onValueChange={setOriginFilter}>
-          <SelectTrigger className="h-10 rounded-xl border-[#EAECF0] bg-white text-sm">
+          <SelectTrigger className={isMobile ? "h-9 w-40 rounded-lg border-[#EAECF0] bg-white text-xs" : "h-10 rounded-xl border-[#EAECF0] bg-white text-sm"}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Todas as origens</SelectItem>
+            <SelectItem value="all">{isMobile ? "Todos" : "Todas as origens"}</SelectItem>
             {ORIGIN_OPTIONS.map((origin) => (
               <SelectItem key={origin} value={origin}>{origin}</SelectItem>
             ))}
             <SelectItem value="empty">Sem origem</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={periodFilter} onValueChange={setPeriodFilter}>
-          <SelectTrigger className="h-10 rounded-xl border-[#EAECF0] bg-white text-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos os clientes</SelectItem>
-            <SelectItem value="today">Clientes de hoje</SelectItem>
-          </SelectContent>
-        </Select>
+        {!isMobile && (
+          <Select value={periodFilter} onValueChange={setPeriodFilter}>
+            <SelectTrigger className="h-10 rounded-xl border-[#EAECF0] bg-white text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os clientes</SelectItem>
+              <SelectItem value="today">Clientes de hoje</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       {pageLoading ? (
