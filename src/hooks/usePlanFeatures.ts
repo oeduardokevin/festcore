@@ -33,7 +33,13 @@ export function usePlanFeatures() {
     return featureIds.includes(featureId);
   };
 
-  const isTrialExpired = !isTrialing && !plan && !!tenant && !isPlatformAdmin;
+  const isTrialExpired =
+    tenant?.plan_status === 'trial' &&
+    !isTrialing &&
+    trialDaysLeft <= 0 &&
+    !plan &&
+    !!tenant &&
+    !isPlatformAdmin;
   const isExpiringSoon = isTrialing && trialDaysLeft <= 2 && trialDaysLeft > 0;
 
   // Nome do plano mínimo necessário para uma feature

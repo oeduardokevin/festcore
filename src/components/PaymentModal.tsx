@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import {
   X,
   Copy,
   Upload,
+  CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -21,12 +24,33 @@ export default function PaymentModal({
   plan,
   tenant,
 }: Props) {
+  const navigate = useNavigate();
 
   const [file, setFile] =
     useState<File | null>(null);
 
   const [loading, setLoading] =
     useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  const [copyMessage, setCopyMessage] =
+    useState("");
+
+  const [submitted, setSubmitted] =
+    useState(false);
+
+  useEffect(() => {
+    if (!submitted || !tenant?.slug) return;
+
+    const timer = window.setTimeout(() => {
+      onClose();
+      navigate(`/${tenant.slug}/dashboard`, { replace: true });
+    }, 2600);
+
+    return () => window.clearTimeout(timer);
+  }, [submitted, tenant?.slug, navigate, onClose]);
 
   const PIX_KEYS = {
 
@@ -56,11 +80,13 @@ export default function PaymentModal({
         pixCode
       );
 
-      alert("PIX copiado!");
+      setCopyMessage("PIX copiado!");
+      setError("");
 
     } catch {
 
-      alert("Erro ao copiar PIX");
+      setCopyMessage("");
+      setError("Erro ao copiar PIX.");
 
     }
 
@@ -69,18 +95,20 @@ export default function PaymentModal({
   const handleUpload = async () => {
 
   if (!file) {
-    alert("Selecione um comprovante");
+    setError("Selecione um comprovante antes de continuar.");
     return;
   }
 
   if (!tenant?.id || !tenant?.slug) {
-    alert("Faça login ou cadastre sua empresa antes de enviar o comprovante.");
+    setError("Faça login ou cadastre sua empresa antes de enviar o comprovante.");
     return;
   }
 
   try {
 
     setLoading(true);
+    setError("");
+    setCopyMessage("");
 
     const filePath =
       `${tenant.id}/${Date.now()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
@@ -128,15 +156,13 @@ export default function PaymentModal({
       .update({ plan_status: "pending_payment" })
       .eq("id", tenant.id);
 
-    alert("Comprovante enviado com sucesso! Aguarde a aprovação do admin.");
-
-    window.location.href = `/${tenant.slug}/settings?tab=plano`;
+    setSubmitted(true);
 
   } catch (err: any) {
 
     console.error("ERRO FINAL:", err);
 
-    alert(
+    setError(
       err?.message ||
       JSON.stringify(err) ||
       "Erro ao enviar comprovante"
@@ -174,6 +200,44 @@ export default function PaymentModal({
         shadow-2xl
       ">
 
+        {submitted ? (
+          <div className="p-7 text-center">
+            <div
+              className="w-16 h-16 rounded-3xl flex items-center justify-center mx-auto mb-5"
+              style={{ background: "#ECFDF3" }}
+            >
+              <CheckCircle2 size={34} color="#16A34A" />
+            </div>
+
+            <h2 className="text-xl font-extrabold" style={{ color: "#0F1117" }}>
+              Comprovante enviado
+            </h2>
+
+            <p className="text-sm mt-2 leading-relaxed" style={{ color: "#667085" }}>
+              Recebemos o comprovante do plano <strong>{plan.display_name}</strong>.
+              Agora é só aguardar a aprovação do administrador para liberar o acesso.
+            </p>
+
+            <div
+              className="mt-5 rounded-2xl px-4 py-3 text-sm text-left"
+              style={{ background: "#F7F8FA", color: "#344054", border: "1px solid #EAECF0" }}
+            >
+              Status: <strong>pagamento em análise</strong>
+            </div>
+
+            <button
+              onClick={() => {
+                onClose();
+                navigate(`/${tenant.slug}/dashboard`, { replace: true });
+              }}
+              className="mt-6 w-full h-12 rounded-2xl text-white font-bold transition hover:opacity-90"
+              style={{ background: "linear-gradient(135deg, #5B50F0, #7A5AF8)" }}
+            >
+              Voltar para dashboard
+            </button>
+          </div>
+        ) : (
+        <>
         {/* HEADER */}
 
         <div className="
@@ -366,6 +430,14 @@ export default function PaymentModal({
 
           </div>
 
+          {copyMessage && (
+            <div className="mb-4 flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold"
+                 style={{ background: "#ECFDF3", color: "#16A34A", border: "1px solid #ABEFC6" }}>
+              <CheckCircle2 size={16} />
+              {copyMessage}
+            </div>
+          )}
+
           {/* UPLOAD */}
 
           <label className="
@@ -434,6 +506,14 @@ export default function PaymentModal({
 
           )}
 
+          {error && (
+            <div className="mb-4 flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold"
+                 style={{ background: "#FFF1F3", color: "#E11D48", border: "1px solid #FECDD3" }}>
+              <AlertTriangle size={16} />
+              {error}
+            </div>
+          )}
+
           {/* WARNING */}
 
           <div className="
@@ -497,6 +577,8 @@ export default function PaymentModal({
           </div>
 
         </div>
+        </>
+        )}
 
       </div>
 

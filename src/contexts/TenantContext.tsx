@@ -97,6 +97,19 @@ function resetTenantState(
   setTrialDaysLeft(0);
 }
 
+function getTrialState(tenant: Tenant | null) {
+  const trialEnd = tenant?.trial_ends_at ? new Date(tenant.trial_ends_at) : null;
+  const now = new Date();
+  const trialDaysLeft = trialEnd
+    ? Math.max(0, Math.ceil((trialEnd.getTime() - now.getTime()) / 86400000))
+    : 0;
+
+  return {
+    isTrialing: tenant?.plan_status === "trial" && !!trialEnd && trialEnd > now,
+    trialDaysLeft,
+  };
+}
+
 export function TenantProvider({ children }: { children: ReactNode }) {
   const { slug: rawSlug } = useParams<{ slug?: string }>();
   const slug = normalizeSlug(rawSlug);
@@ -199,13 +212,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       tenantRef.current = loadedTenant;
       localStorage.setItem("tenant_slug", loadedTenant.slug);
 
-      const trialEnd = loadedTenant.trial_ends_at ? new Date(loadedTenant.trial_ends_at) : null;
-      const now = new Date();
-      const trialing = loadedTenant.plan_status === "trial" && !!trialEnd && trialEnd > now;
-      setIsTrialing(trialing);
-      setTrialDaysLeft(
-        trialEnd ? Math.max(0, Math.ceil((trialEnd.getTime() - now.getTime()) / 86400000)) : 0
-      );
+      const trialState = getTrialState(loadedTenant);
+      setIsTrialing(trialState.isTrialing);
+      setTrialDaysLeft(trialState.trialDaysLeft);
 
       if (!loadedTenant.plan_id) {
         setPlan(null);
@@ -318,6 +327,27 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       supabase.removeChannel(channel);
     };
   }, [user?.id, tenant?.id, debouncedRefreshTenant]);
+
+  useEffect(() => {
+    if (!tenant) return;
+
+    const updateTrialCountdown = () => {
+      const trialState = getTrialState(tenantRef.current);
+      setIsTrialing(trialState.isTrialing);
+      setTrialDaysLeft(trialState.trialDaysLeft);
+    };
+
+    updateTrialCountdown();
+    const interval = window.setInterval(updateTrialCountdown, 60 * 1000);
+    window.addEventListener("focus", updateTrialCountdown);
+    document.addEventListener("visibilitychange", updateTrialCountdown);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", updateTrialCountdown);
+      document.removeEventListener("visibilitychange", updateTrialCountdown);
+    };
+  }, [tenant?.id, tenant?.trial_ends_at, tenant?.plan_status]);
 
   useEffect(() => {
     return () => {

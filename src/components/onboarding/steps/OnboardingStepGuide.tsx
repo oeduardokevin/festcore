@@ -1,5 +1,6 @@
 import { CheckCircle2, Users, CalendarClock, FileText, DollarSign, BarChart3, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { usePlanFeatures } from '@/hooks/usePlanFeatures';
 
 interface GuideStep {
   icon: React.ElementType;
@@ -10,6 +11,7 @@ interface GuideStep {
   tourPath: string;
   buttonLabel: string;
   tourId: string;
+  featureId: string;
 }
 
 const GUIDE_STEPS: GuideStep[] = [
@@ -22,6 +24,7 @@ const GUIDE_STEPS: GuideStep[] = [
     tourPath: '/clients?tour=clients',
     buttonLabel: 'Ir para Clientes',
     tourId: 'clients',
+    featureId: 'tab_clients',
   },
   {
     icon: CalendarClock,
@@ -32,6 +35,7 @@ const GUIDE_STEPS: GuideStep[] = [
     tourPath: '/visits?tour=visits',
     buttonLabel: 'Ir para Visitas',
     tourId: 'visits',
+    featureId: 'tab_visits',
   },
   {
     icon: FileText,
@@ -42,6 +46,7 @@ const GUIDE_STEPS: GuideStep[] = [
     tourPath: '/budgets?tour=budgets',
     buttonLabel: 'Ir para Orçamentos',
     tourId: 'budgets',
+    featureId: 'tab_budgets',
   },
   {
     icon: FileText,
@@ -52,6 +57,7 @@ const GUIDE_STEPS: GuideStep[] = [
     tourPath: '/contracts?tour=contracts',
     buttonLabel: 'Ir para Contratos',
     tourId: 'contracts',
+    featureId: 'tab_contracts',
   },
   {
     icon: DollarSign,
@@ -62,6 +68,7 @@ const GUIDE_STEPS: GuideStep[] = [
     tourPath: '/financial?tour=financial',
     buttonLabel: 'Ir para Financeiro',
     tourId: 'financial',
+    featureId: 'tab_financial',
   },
   {
     icon: BarChart3,
@@ -72,6 +79,7 @@ const GUIDE_STEPS: GuideStep[] = [
     tourPath: '/reports?tour=reports',
     buttonLabel: 'Ir para Relatórios',
     tourId: 'reports',
+    featureId: 'tab_reports',
   },
 ];
 
@@ -82,6 +90,8 @@ interface Props {
 
 export function OnboardingStepGuide({ onComplete, onNavigateTo }: Props) {
   const navigate = useNavigate();
+  const { canAccess } = usePlanFeatures();
+  const availableSteps = GUIDE_STEPS.filter(step => canAccess(step.featureId));
 
   const handleNavigate = (path: string) => {
     if (onNavigateTo) {
@@ -97,7 +107,7 @@ export function OnboardingStepGuide({ onComplete, onNavigateTo }: Props) {
         Clique em qualquer etapa para abrir a página e explorar de verdade — o tour vai te guiar.
       </p>
 
-      {GUIDE_STEPS.map((step, i) => (
+      {availableSteps.map((step, i) => (
         <div
           key={i}
           className="flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer group transition-all hover:shadow-md"
