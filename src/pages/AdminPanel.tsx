@@ -17,6 +17,11 @@ interface Tenant {
   id: string;
   name: string;
   slug: string;
+  cep?: string;
+  street?: string;
+  number?: string;
+  complement?: string;
+  neighborhood?: string;
   city?: string;
   state?: string;
   email?: string;
@@ -116,6 +121,26 @@ export default function AdminPanel() {
     navigate('/auth');
   };
 
+  const handleBackToCrm = () => {
+    const storedSlug = localStorage.getItem('tenant_slug');
+    const storedTenant = storedSlug
+      ? tenants.find((tenant) => tenant.slug === storedSlug && tenant.is_active !== false)
+      : null;
+    const targetTenant =
+      storedTenant ||
+      tenants.find((tenant) => tenant.plan_status === 'active' && tenant.is_active !== false) ||
+      tenants.find((tenant) => tenant.is_active !== false) ||
+      tenants[0];
+
+    if (!targetTenant?.slug) {
+      navigate('/auth', { replace: true });
+      return;
+    }
+
+    localStorage.setItem('tenant_slug', targetTenant.slug);
+    navigate(`/${targetTenant.slug}/dashboard`);
+  };
+
 const navItems: {
   id: AdminTab;
   label: string;
@@ -192,7 +217,7 @@ const navItems: {
         </nav>
         
 <button
-  onClick={() => navigate('/')}
+  onClick={handleBackToCrm}
   className="mt-2 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all w-full hover:bg-gray-100"
   style={{ color: '#667085' }}
 >
@@ -217,7 +242,7 @@ const navItems: {
         ) : (
           <>
             {activeTab === 'overview'  && <AdminOverview tenants={tenants} plans={plans} />}
-            {activeTab === 'map'       && <AdminMap tenants={tenants} />}
+            {activeTab === 'map'       && <AdminMap tenants={tenants} onRefresh={refreshData} />}
             {activeTab === 'companies' && <AdminCompanies tenants={tenants} plans={plans} onRefresh={refreshData} />}
             {activeTab === 'plans'     && <AdminPlans plans={plans} features={features} onRefresh={refreshData} />}
             {activeTab === 'payments' && <Payments />}
@@ -300,9 +325,102 @@ function AdminOverview({ tenants, plans }: { tenants: Tenant[]; plans: Plan[] })
   );
 }
 
+const hasCoordinates = (tenant: Tenant) => {
+  const lat = Number(tenant.latitude);
+  const lng = Number(tenant.longitude);
+  return Number.isFinite(lat) && Number.isFinite(lng);
+};
+
+const getTenantAddressParts = (tenant: Tenant) => [
+  tenant.street,
+  tenant.number,
+  tenant.neighborhood,
+  tenant.city,
+  tenant.state,
+  tenant.cep,
+].filter(Boolean).map(String);
+
+const getTenantAddressText = (tenant: Tenant) => getTenantAddressParts(tenant).join(', ');
+
+const hasGeocodableAddress = (tenant: Tenant) =>
+  Boolean(tenant.cep || (tenant.street && tenant.number && tenant.city && tenant.state));
+
+async function geocodeTenantAddress(tenant: Tenant): Promise<{ lat: number; lng: number } | null> {
+  const attempts = [
+    getTenantAddressText(tenant),
+    [tenant.cep, tenant.number, tenant.city, tenant.state, 'Brasil'].filter(Boolean).join(', '),
+    [tenant.city, tenant.state, 'Brasil'].filter(Boolean).join(', '),
+  ].filter(Boolean);
+
+  for (const query of attempts) {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=${encodeURIComponent(query)}`;
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) continue;
+      const data = await response.json();
+      const first = Array.isArray(data) ? data[0] : null;
+      const lat = Number(first?.lat);
+      const lng = Number(first?.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng };
+    } catch (error) {
+      console.warn('[AdminMap] Geocoding failed:', error);
+    }
+  }
+
+  return null;
+}
+
 // ── ABA: Mapa ──────────────────────────────────────────────
-function AdminMap({ tenants }: { tenants: Tenant[] }) {
-  const tenantsWithCoords = tenants.filter(t => t.latitude && t.longitude);
+function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => void }) {
+  const [isGeocoding, setIsGeocoding] = useState(false);
+  const [geocodeMessage, setGeocodeMessage] = useState<string | null>(null);
+  const tenantsWithCoords = tenants.filter(hasCoordinates);
+  const tenantsMissingCoords = tenants.filter(t => !hasCoordinates(t) && hasGeocodableAddress(t));
+  const mapKey = tenantsWithCoords
+    .map(t => `${t.id}:${Number(t.latitude).toFixed(6)},${Number(t.longitude).toFixed(6)}`)
+    .join('|');
+
+  const updateMissingCoordinates = async () => {
+    if (tenantsMissingCoords.length === 0 || isGeocoding) return;
+
+    setIsGeocoding(true);
+    setGeocodeMessage(`Atualizando ${tenantsMissingCoords.length} localização${tenantsMissingCoords.length !== 1 ? 's' : ''}...`);
+
+    let updated = 0;
+    for (const tenant of tenantsMissingCoords) {
+      const coords = await geocodeTenantAddress(tenant);
+      if (!coords) continue;
+
+      const { error } = await (supabase as any)
+        .from('tenants')
+        .update({
+          latitude: coords.lat,
+          longitude: coords.lng,
+        })
+        .eq('id', tenant.id);
+
+      if (error) {
+        console.error('[AdminMap] Erro ao salvar coordenadas:', error);
+        continue;
+      }
+      updated += 1;
+    }
+
+    if (updated > 0) {
+      setGeocodeMessage(`${updated} localização${updated !== 1 ? 's' : ''} atualizada${updated !== 1 ? 's' : ''}.`);
+      onRefresh();
+    } else {
+      setGeocodeMessage('Não foi possível encontrar coordenadas para os endereços cadastrados.');
+    }
+
+    setIsGeocoding(false);
+  };
+
+  useEffect(() => {
+    updateMissingCoordinates();
+  }, [tenantsMissingCoords.map(t => `${t.id}:${getTenantAddressText(t)}`).join('|')]);
 
   useEffect(() => {
     let map: any = null;
@@ -363,7 +481,7 @@ function AdminMap({ tenants }: { tenants: Tenant[] }) {
                           : tenant.plan_status === 'trial'  ? 'Trial'
                           : 'Suspenso';
 
-        L.marker([tenant.latitude!, tenant.longitude!], { icon })
+        L.marker([Number(tenant.latitude), Number(tenant.longitude)], { icon })
           .addTo(map)
           .bindPopup(`
             <div style="font-family: Plus Jakarta Sans, sans-serif; min-width: 180px; padding: 4px;">
@@ -373,6 +491,7 @@ function AdminMap({ tenants }: { tenants: Tenant[] }) {
               }
               <p style="font-weight:800;font-size:14px;color:#0F1117;margin:0 0 2px">${tenant.name}</p>
               <p style="font-size:12px;color:#667085;margin:0 0 6px">${[tenant.city, tenant.state].filter(Boolean).join(', ')}</p>
+              <p style="font-size:11px;color:#98A2B3;margin:0 0 8px">${getTenantAddressText(tenant)}</p>
               <span style="
                 display:inline-block;
                 padding:2px 10px;
@@ -388,7 +507,7 @@ function AdminMap({ tenants }: { tenants: Tenant[] }) {
 
       if (tenantsWithCoords.length > 0) {
         const group = L.featureGroup(
-          tenantsWithCoords.map((t: Tenant) => L.marker([t.latitude!, t.longitude!]))
+          tenantsWithCoords.map((t: Tenant) => L.marker([Number(t.latitude), Number(t.longitude)]))
         );
         map.fitBounds(group.getBounds().pad(0.2));
       }
@@ -396,7 +515,7 @@ function AdminMap({ tenants }: { tenants: Tenant[] }) {
 
     initMap();
     return () => { if (map) map.remove(); };
-  }, [tenantsWithCoords.length]);
+  }, [mapKey]);
 
   return (
     <div>
@@ -408,6 +527,11 @@ function AdminMap({ tenants }: { tenants: Tenant[] }) {
           <p className="text-sm mt-1" style={{ color: '#667085' }}>
             {tenantsWithCoords.length} empresa{tenantsWithCoords.length !== 1 ? 's' : ''} com localização cadastrada
           </p>
+          {geocodeMessage && (
+            <p className="text-xs mt-1" style={{ color: isGeocoding ? '#5B50F0' : '#667085' }}>
+              {geocodeMessage}
+            </p>
+          )}
         </div>
 
         {/* Legenda */}
@@ -424,6 +548,28 @@ function AdminMap({ tenants }: { tenants: Tenant[] }) {
           ))}
         </div>
       </div>
+
+      {tenantsMissingCoords.length > 0 && (
+        <div className="mb-4 flex items-center justify-between rounded-2xl border bg-white px-4 py-3" style={{ borderColor: '#EAECF0' }}>
+          <div>
+            <p className="text-sm font-semibold" style={{ color: '#344054' }}>
+              {tenantsMissingCoords.length} empresa{tenantsMissingCoords.length !== 1 ? 's' : ''} com endereço, mas sem coordenadas
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: '#98A2B3' }}>
+              O FestCore tenta localizar automaticamente pelo CEP, número e cidade cadastrados.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={updateMissingCoordinates}
+            disabled={isGeocoding}
+            className="rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            style={{ background: '#5B50F0' }}
+          >
+            {isGeocoding ? 'Atualizando...' : 'Atualizar mapa'}
+          </button>
+        </div>
+      )}
 
       {tenantsWithCoords.length === 0 ? (
         <div className="bg-white rounded-2xl border p-16 text-center" style={{ borderColor: '#EAECF0' }}>
