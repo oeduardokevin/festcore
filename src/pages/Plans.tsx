@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PaymentModal from "@/components/PaymentModal";
 import { supabase } from '@/integrations/supabase/client';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
 import {
   CheckCircle2,
   Zap,
@@ -19,6 +21,8 @@ export default function Plans() {
 
 const [selectedPlan, setSelectedPlan] =
   useState<any>(null);
+  const [downgradePlan, setDowngradePlan] = useState<any>(null);
+  const [downgrading, setDowngrading] = useState(false);
 
   useEffect(() => {
 
@@ -92,6 +96,33 @@ const loadPlans = async () => {
 
   }
 
+};
+
+const handleDowngradeConfirm = async () => {
+  if (!downgradePlan || !currentTenant?.id || Number(downgradePlan.price_monthly) === 0) return;
+
+  setDowngrading(true);
+  try {
+    const { error } = await (supabase as any)
+      .from("tenants")
+      .update({
+        plan_id: downgradePlan.id,
+        plan_status: "active",
+      })
+      .eq("id", currentTenant.id);
+
+    if (error) throw error;
+
+    localStorage.setItem("tenant_slug", currentTenant.slug);
+    toast.success(`Plano alterado para ${downgradePlan.display_name || downgradePlan.name}`);
+    window.location.href = `/${currentTenant.slug}/dashboard`;
+  } catch (err: any) {
+    console.error("Erro ao fazer downgrade:", err);
+    toast.error(err?.message || "Não foi possível fazer o downgrade.");
+  } finally {
+    setDowngrading(false);
+    setDowngradePlan(null);
+  }
 };
 
   return (
@@ -176,7 +207,11 @@ const loadPlans = async () => {
 
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
 
-      {plans.map((plan) => {
+      {plans.filter((plan) => {
+        const isFreePlan = Number(plan.price_monthly) === 0;
+        if (!currentTenant?.id) return true;
+        return !isFreePlan || currentTenant?.plan_id === plan.id;
+      }).map((plan) => {
 
         const currentPlanId = currentTenant?.plan_id || null;
 
@@ -203,6 +238,7 @@ const isDowngrade =
 
         const isFree =
           Number(plan.price_monthly) === 0;
+        const planLabel = isFree ? 'Teste de 7 dias' : plan.display_name;
 
         const isEnterprise =
           plan.name === 'enterprise';
@@ -323,7 +359,7 @@ const isDowngrade =
                     color: '#101828',
                   }}
                 >
-                  {plan.display_name}
+                  {planLabel}
                 </h3>
 
                 <p
@@ -352,7 +388,7 @@ const isDowngrade =
                       color: '#101828',
                     }}
                   >
-                    Grátis
+                    Teste grátis
                   </div>
 
                 ) : (
@@ -553,7 +589,7 @@ const isDowngrade =
 
               {/* CTA */}
               <button
-              disabled={isCurrentPlan}
+              disabled={isCurrentPlan || (isFree && Boolean(currentTenant?.id))}
 
   onClick={() => {
 
@@ -561,7 +597,9 @@ const isDowngrade =
 
     if (isFree) {
 
-      window.location.href = currentTenant?.slug ? `/${currentTenant.slug}/dashboard` : "/cadastro";
+      if (currentTenant?.id) return;
+
+      window.location.href = "/cadastro";
 
       return;
 
@@ -573,6 +611,11 @@ const isDowngrade =
 
       return;
 
+    }
+
+    if (isDowngrade) {
+      setDowngradePlan(plan);
+      return;
     }
 
     setSelectedPlan(plan);
@@ -633,7 +676,7 @@ const isDowngrade =
 
       : isFree
 
-        ? 'Começar grátis'
+        ? 'Iniciar teste grátis'
 
         : 'Escolher plano'
 }
@@ -683,6 +726,31 @@ const isDowngrade =
   tenant={currentTenant}
 
 />
+
+<AlertDialog open={Boolean(downgradePlan)} onOpenChange={(open) => !open && !downgrading && setDowngradePlan(null)}>
+  <AlertDialogContent className="rounded-3xl">
+    <AlertDialogHeader>
+      <AlertDialogTitle>Confirmar downgrade?</AlertDialogTitle>
+      <AlertDialogDescription>
+        Você está alterando para o plano <strong>{downgradePlan?.display_name || downgradePlan?.name}</strong>.
+        Alguns recursos do plano atual podem ficar bloqueados imediatamente após a confirmação.
+      </AlertDialogDescription>
+    </AlertDialogHeader>
+    <AlertDialogFooter>
+      <AlertDialogCancel disabled={downgrading}>Cancelar</AlertDialogCancel>
+      <AlertDialogAction
+        disabled={downgrading}
+        onClick={(event) => {
+          event.preventDefault();
+          handleDowngradeConfirm();
+        }}
+        className="bg-[#5B50F0] hover:bg-[#4F46E5]"
+      >
+        {downgrading ? "Alterando..." : "Sim, fazer downgrade"}
+      </AlertDialogAction>
+    </AlertDialogFooter>
+  </AlertDialogContent>
+</AlertDialog>
 
 </div>
 );

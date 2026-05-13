@@ -37,6 +37,8 @@ export default function Clients() {
   const { tenant } = useTenant();
   const [clients, setClients] = useState<Client[]>([]);
   const [search, setSearch] = useState("");
+  const [originFilter, setOriginFilter] = useState("all");
+  const [periodFilter, setPeriodFilter] = useState("all");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Client | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -129,12 +131,33 @@ export default function Clients() {
     }
   }, [searchParams, setSearchParams]);
 
-  const filtered = clients.filter(
-    (c) =>
-      c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.cpf.includes(search) ||
-      c.phone.includes(search)
-  );
+  const saoPauloDay = useMemo(() => new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }), []);
+
+  const todayKey = saoPauloDay.format(new Date());
+
+  const filtered = clients.filter((c) => {
+    const query = search.trim().toLowerCase();
+    const matchesSearch =
+      !query ||
+      c.name.toLowerCase().includes(query) ||
+      c.cpf.includes(query) ||
+      c.phone.includes(query);
+
+    const matchesOrigin =
+      originFilter === "all" ||
+      (originFilter === "empty" ? !c.utmSource : c.utmSource === originFilter);
+
+    const matchesPeriod =
+      periodFilter === "all" ||
+      (periodFilter === "today" && c.createdAt && saoPauloDay.format(new Date(c.createdAt)) === todayKey);
+
+    return matchesSearch && matchesOrigin && matchesPeriod;
+  });
 
   const openNew = () => { setEditing(null); setForm(emptyForm); setTouched({}); setOpen(true); };
   const openEdit = (c: Client) => {
@@ -225,13 +248,6 @@ export default function Clients() {
   };
 
   const clientStats = useMemo(() => {
-    const spFormatter = new Intl.DateTimeFormat("sv-SE", {
-      timeZone: "America/Sao_Paulo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-    const today = spFormatter.format(new Date());
     const spDayMonth = new Intl.DateTimeFormat("pt-BR", {
       timeZone: "America/Sao_Paulo",
       day: "2-digit",
@@ -242,11 +258,11 @@ export default function Clients() {
       total: clients.length,
       createdToday: clients.filter((client) => {
         if (!client.createdAt) return false;
-        return spFormatter.format(new Date(client.createdAt)) === today;
+        return saoPauloDay.format(new Date(client.createdAt)) === todayKey;
       }).length,
       spDayMonth,
     };
-  }, [clients]);
+  }, [clients, saoPauloDay, todayKey]);
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -276,17 +292,25 @@ export default function Clients() {
             iconColor: "var(--fc-green)",
           },
           {
-            key: "created_today",
+            key: "today",
             label: `Novos ${clientStats.spDayMonth}`,
             value: clientStats.createdToday,
             icon: UserPlus,
             iconBg: "var(--fc-blue-bg)",
             iconColor: "var(--fc-blue)",
           },
-        ].map(({ key, label, value, icon: Icon, iconBg, iconColor }) => (
-          <div
+        ].map(({ key, label, value, icon: Icon, iconBg, iconColor }) => {
+          const isActive = periodFilter === key || (key === "total" && periodFilter === "all");
+          return (
+          <button
             key={key}
-            className="bg-white rounded-2xl border border-[#EAECF0] p-4 transition-all"
+            type="button"
+            onClick={() => setPeriodFilter(key === "total" ? "all" : key)}
+            className="bg-white rounded-2xl border p-4 transition-all text-left hover:-translate-y-0.5 hover:shadow-sm"
+            style={{
+              borderColor: isActive ? "#5B50F0" : "#EAECF0",
+              boxShadow: isActive ? "0 0 0 3px rgba(91,80,240,0.08)" : undefined,
+            }}
           >
             <div className="flex items-center gap-2 mb-2">
               <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: iconBg }}>
@@ -295,15 +319,38 @@ export default function Clients() {
               <span className="text-xs font-medium truncate" style={{ color: "var(--fc-text-500)" }}>{label}</span>
             </div>
             <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--fc-text-900)" }}>{formatCompactNumber(value)}</p>
-          </div>
-        ))}
+          </button>
+        )})}
       </div>
 
-      <div className="relative max-w-sm">
-        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#98A2B3' }} />
-        <Input placeholder="Buscar por nome, CPF ou telefone"
-               className="pl-9 h-10 text-sm rounded-xl border-[#EAECF0] bg-white focus:border-[#5B50F0]"
-               value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(260px,1fr)_180px_180px]">
+        <div className="relative">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#98A2B3' }} />
+          <Input placeholder="Buscar por nome, CPF ou telefone"
+                 className="pl-9 h-10 text-sm rounded-xl border-[#EAECF0] bg-white focus:border-[#5B50F0]"
+                 value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <Select value={originFilter} onValueChange={setOriginFilter}>
+          <SelectTrigger className="h-10 rounded-xl border-[#EAECF0] bg-white text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas as origens</SelectItem>
+            {ORIGIN_OPTIONS.map((origin) => (
+              <SelectItem key={origin} value={origin}>{origin}</SelectItem>
+            ))}
+            <SelectItem value="empty">Sem origem</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={periodFilter} onValueChange={setPeriodFilter}>
+          <SelectTrigger className="h-10 rounded-xl border-[#EAECF0] bg-white text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos os clientes</SelectItem>
+            <SelectItem value="today">Clientes de hoje</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {pageLoading ? (
