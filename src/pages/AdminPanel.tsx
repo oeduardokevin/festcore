@@ -325,10 +325,20 @@ function AdminOverview({ tenants, plans }: { tenants: Tenant[]; plans: Plan[] })
   );
 }
 
+const normalizeCep = (cep?: string) => (cep || '').replace(/\D/g, '');
+
+const isBrazilCoordinate = (lat: number, lng: number) =>
+  Number.isFinite(lat) &&
+  Number.isFinite(lng) &&
+  lat >= -34.2 &&
+  lat <= 6.0 &&
+  lng >= -74.0 &&
+  lng <= -32.0;
+
 const hasCoordinates = (tenant: Tenant) => {
   const lat = Number(tenant.latitude);
   const lng = Number(tenant.longitude);
-  return Number.isFinite(lat) && Number.isFinite(lng);
+  return isBrazilCoordinate(lat, lng);
 };
 
 const getTenantAddressParts = (tenant: Tenant) => [
@@ -345,31 +355,101 @@ const getTenantAddressText = (tenant: Tenant) => getTenantAddressParts(tenant).j
 const hasGeocodableAddress = (tenant: Tenant) =>
   Boolean(tenant.cep || (tenant.street && tenant.number && tenant.city && tenant.state));
 
-async function geocodeTenantAddress(tenant: Tenant): Promise<{ lat: number; lng: number } | null> {
-  const attempts = [
-    getTenantAddressText(tenant),
-    [tenant.cep, tenant.number, tenant.city, tenant.state, 'Brasil'].filter(Boolean).join(', '),
-    [tenant.city, tenant.state, 'Brasil'].filter(Boolean).join(', '),
-  ].filter(Boolean);
+const parseCoordinate = (value: unknown) => {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') return Number(value.replace(',', '.'));
+  return Number.NaN;
+};
 
-  for (const query of attempts) {
-    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=${encodeURIComponent(query)}`;
+const fromBrazilApiCep = async (cep: string) => {
+  const response = await fetch(`https://brasilapi.com.br/api/cep/v2/${cep}`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) return null;
+
+  const data = await response.json();
+  const lat = parseCoordinate(data?.location?.coordinates?.latitude);
+  const lng = parseCoordinate(data?.location?.coordinates?.longitude);
+
+  if (isBrazilCoordinate(lat, lng)) return { lat, lng };
+  return null;
+};
+
+const fromNominatim = async (tenant: Tenant, addressOverride?: Partial<Tenant>) => {
+  const source = { ...tenant, ...addressOverride };
+  const postalcode = normalizeCep(source.cep);
+  const street = [source.street, source.number].filter(Boolean).join(' ');
+  const city = source.city || 'Ribeirão das Neves';
+  const state = source.state || 'MG';
+
+  const structuredAttempts = [
+    { street, city, state, postalcode, country: 'Brasil' },
+    { postalcode, country: 'Brasil' },
+  ].filter(params => Object.values(params).some(Boolean));
+
+  for (const params of structuredAttempts) {
+    const search = new URLSearchParams({
+      format: 'jsonv2',
+      limit: '1',
+      countrycodes: 'br',
+      addressdetails: '1',
+      ...Object.fromEntries(Object.entries(params).filter(([, value]) => Boolean(value))),
+    });
+
     try {
-      const response = await fetch(url, {
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?${search.toString()}`, {
         headers: { Accept: 'application/json' },
       });
       if (!response.ok) continue;
+
       const data = await response.json();
       const first = Array.isArray(data) ? data[0] : null;
-      const lat = Number(first?.lat);
-      const lng = Number(first?.lon);
-      if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng };
+      const lat = parseCoordinate(first?.lat);
+      const lng = parseCoordinate(first?.lon);
+
+      if (isBrazilCoordinate(lat, lng)) return { lat, lng };
     } catch (error) {
-      console.warn('[AdminMap] Geocoding failed:', error);
+      console.warn('[AdminMap] Nominatim geocoding failed:', error);
     }
   }
 
   return null;
+};
+
+async function geocodeTenantAddress(tenant: Tenant): Promise<{ lat: number; lng: number } | null> {
+  const cep = normalizeCep(tenant.cep);
+
+  if (cep.length === 8) {
+    try {
+      const coords = await fromBrazilApiCep(cep);
+      if (coords) return coords;
+    } catch (error) {
+      console.warn('[AdminMap] BrasilAPI geocoding failed:', error);
+    }
+
+    try {
+      const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (response.ok) {
+        const viaCep = await response.json();
+        if (!viaCep?.erro) {
+          const coords = await fromNominatim(tenant, {
+            cep,
+            street: viaCep.logradouro || tenant.street,
+            neighborhood: viaCep.bairro || tenant.neighborhood,
+            city: viaCep.localidade || tenant.city,
+            state: viaCep.uf || tenant.state,
+          });
+          if (coords) return coords;
+        }
+      }
+    } catch (error) {
+      console.warn('[AdminMap] ViaCEP geocoding failed:', error);
+    }
+  }
+
+  return fromNominatim(tenant);
 }
 
 // ── ABA: Mapa ──────────────────────────────────────────────
