@@ -946,36 +946,36 @@ export default function Visits() {
   return (
     <div className="animate-fade-in space-y-6">
       {/* Header */}
+      {!isMobile && (
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Visitas</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Gerencie visitas presenciais ao espaço</p>
         </div>
-        {!isMobile && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => { copyText(bookingUrl); toast.success("Link copiado!"); }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#EAECF0] bg-white hover:bg-[#F7F8FA] transition-colors"
-              style={{ color: 'var(--fc-text-700)' }}
-            >
-              <Link2 size={15} /> Copiar link
-            </button>
-            <button
-              onClick={() => window.open(bookingUrl, "_blank")}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#EAECF0] bg-white hover:bg-[#F7F8FA] transition-colors"
-              style={{ color: 'var(--fc-text-700)' }}
-            >
-              <ExternalLink size={15} /> Abrir página
-            </button>
-            <button
-              onClick={() => { resetForm(); setModalOpen(true); }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#5B50F0] hover:bg-[#4F46E5] shadow-sm transition-colors"
-            >
-              <Plus size={15} /> Nova visita
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => { copyText(bookingUrl); toast.success("Link copiado!"); }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#EAECF0] bg-white hover:bg-[#F7F8FA] transition-colors"
+            style={{ color: 'var(--fc-text-700)' }}
+          >
+            <Link2 size={15} /> Copiar link
+          </button>
+          <button
+            onClick={() => window.open(bookingUrl, "_blank")}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#EAECF0] bg-white hover:bg-[#F7F8FA] transition-colors"
+            style={{ color: 'var(--fc-text-700)' }}
+          >
+            <ExternalLink size={15} /> Abrir página
+          </button>
+          <button
+            onClick={() => { resetForm(); setModalOpen(true); }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#5B50F0] hover:bg-[#4F46E5] shadow-sm transition-colors"
+          >
+            <Plus size={15} /> Nova visita
+          </button>
+        </div>
       </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {[

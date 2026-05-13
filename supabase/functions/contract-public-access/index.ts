@@ -3,8 +3,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
 };
 
 function generateSlug(name: string): string {
@@ -18,7 +19,7 @@ function generateSlug(name: string): string {
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response("ok", { status: 200, headers: corsHeaders });
   }
 
   const supabase = createClient(
@@ -65,7 +66,17 @@ serve(async (req) => {
           .eq("contract_id", externalRef);
       }
 
-      return new Response(JSON.stringify({ token: sig.token, slug }), {
+      let tenantSlug: string | null = null;
+      if (externalRef) {
+        const { data: contractTenant } = await supabase
+          .from("contracts")
+          .select("tenant:tenants(slug)")
+          .eq("id", externalRef)
+          .maybeSingle();
+        tenantSlug = (contractTenant as any)?.tenant?.slug || null;
+      }
+
+      return new Response(JSON.stringify({ token: sig.token, slug, tenantSlug }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -74,6 +85,7 @@ serve(async (req) => {
     if (action === "get-contract") {
       const token = url.searchParams.get("token");
       const slug = url.searchParams.get("slug");
+      const tenantSlug = url.searchParams.get("tenantSlug");
 
       if (!token && !slug) {
         return new Response(JSON.stringify({ error: "Token ou slug é obrigatório" }), {
@@ -108,12 +120,25 @@ serve(async (req) => {
       // Get contract
       const { data: contract, error: cErr } = await supabase
         .from("contracts")
-        .select("id, event_type, event_date, event_date_end, event_time, guest_count, total_value, deposit_value, deposit_percent, remaining_value, payment_status, payment_choice, payment_method_selected, status, rental_type, mp_preference_id")
+        .select("id, tenant_id, event_type, event_date, event_date_end, event_time, guest_count, total_value, deposit_value, deposit_percent, remaining_value, payment_status, payment_choice, payment_method_selected, status, rental_type, mp_preference_id")
         .eq("id", sig.contract_id)
         .maybeSingle();
 
       if (cErr || !contract) {
         return new Response(JSON.stringify({ error: "Contrato não encontrado" }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: tenant } = await supabase
+        .from("tenants")
+        .select("id, name, slug, logo_url, phone, email, city, state, settings")
+        .eq("id", contract.tenant_id)
+        .maybeSingle();
+
+      if (tenantSlug && tenant?.slug !== tenantSlug) {
+        return new Response(JSON.stringify({ error: "Contrato não pertence a esta empresa" }), {
           status: 404,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -127,11 +152,18 @@ serve(async (req) => {
         .order("date", { ascending: true });
 
       // Get company settings for WhatsApp
-      const { data: company } = await supabase
-        .from("company_settings")
-        .select("phone, company_name")
-        .eq("user_id", sig.user_id)
-        .maybeSingle();
+      const [{ data: company }, { data: pixSettings }] = await Promise.all([
+        supabase
+          .from("company_settings")
+          .select("phone, company_name, default_pix_key, default_bank")
+          .eq("user_id", sig.user_id)
+          .maybeSingle(),
+        supabase
+          .from("pix_settings")
+          .select("pix_key, bank, beneficiary_name")
+          .eq("user_id", sig.user_id)
+          .maybeSingle(),
+      ]);
 
       const totalPaid = (payments || []).reduce((sum, p) => sum + Number(p.amount), 0);
 
@@ -187,8 +219,14 @@ serve(async (req) => {
         },
         payments: payments || [],
         company: {
-          phone: company?.phone || "",
-          name: company?.company_name || "Espaço Lamoniê",
+          phone: tenant?.phone || company?.phone || "",
+          name: tenant?.name || company?.company_name || "FestCore CRM",
+        },
+        tenant,
+        pix: {
+          key: pixSettings?.pix_key || company?.default_pix_key || "",
+          bank: pixSettings?.bank || company?.default_bank || "",
+          beneficiary_name: pixSettings?.beneficiary_name || tenant?.name || company?.company_name || "",
         },
         slug: currentSlug,
         token: sig.token,

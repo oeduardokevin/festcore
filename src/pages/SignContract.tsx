@@ -49,6 +49,7 @@ interface SignatureData {
   reserved_until?: string;
   tenant?: {
     name?: string;
+    slug?: string;
     phone?: string;
     city?: string;
     state?: string;
@@ -709,6 +710,7 @@ export default function SignContract() {
             pixBeneficiaryName={data.pix?.beneficiary_name || data.tenant?.name || tenantDisplayName}
             companyName={data.tenant?.name || tenantDisplayName}
             companyCity={data.tenant?.city || tenantSettings.city || ""}
+            tenantSlug={data.tenant?.slug || ""}
             whatsappNumber={data.tenant?.phone || tenantSettings.phone || ""}
             onComplete={(paymentData) => {
               // Save payment choice to contract via edge function
@@ -748,7 +750,12 @@ export default function SignContract() {
             <Button
               onClick={() => {
                 const slug = data.client_name?.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-                window.location.href = slug ? `/contrato/${slug}` : `/contrato/acesso?token=${data.token}`;
+                const tenantSlug = data.tenant?.slug;
+                window.location.href = slug
+                  ? tenantSlug
+                    ? `/p/${tenantSlug}/contrato/${slug}`
+                    : `/contrato/${slug}`
+                  : `/contrato/acesso?token=${data.token}`;
               }}
             >
               Acessar meu contrato

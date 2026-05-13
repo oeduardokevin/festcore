@@ -388,22 +388,20 @@ export default function Contracts() {
           { key: "active_only", value: activeContracts, label: "Ativos", iconBg: 'var(--fc-purple-bg)', iconColor: 'var(--fc-purple)', Icon: Activity },
         ].map(({ key, value, label, iconBg, iconColor, Icon }) => (
           <div key={key}
-               className="bg-white rounded-xl border p-4 flex items-center gap-3 cursor-pointer transition-all"
+               className="bg-white rounded-2xl border p-4 cursor-pointer transition-all"
                style={{
                  borderColor: statusFilter === key ? '#5B50F0' : '#EAECF0',
-                 boxShadow: statusFilter === key ? '0 0 0 2px #EEF0FD' : 'var(--fc-shadow-xs)',
+                 boxShadow: statusFilter === key ? '0 0 0 2px #EEF0FD' : 'none',
                }}
                onClick={() => setStatusFilter(statusFilter === key ? "all" : key)}>
-            <div className="h-10 w-10 rounded-lg flex items-center justify-center shrink-0"
-                 style={{ background: iconBg }}>
-              <Icon size={20} style={{ color: iconColor }} />
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: iconBg }}>
+                <Icon size={13} style={{ color: iconColor }} />
+              </div>
+              <span className="text-xs font-medium truncate" style={{ color: 'var(--fc-text-500)' }}>{label}</span>
+              {statusFilter === key && <Badge variant="outline" className="text-[9px] px-1.5 py-0 ml-auto shrink-0">✓</Badge>}
             </div>
-            <div>
-              <p className="text-2xl font-bold tabular-nums" style={{ color: '#0F1117' }}>{value}</p>
-              <p className="text-xs" style={{ color: '#667085' }}>
-                {label}{statusFilter === key && " · Filtrado"}
-              </p>
-            </div>
+            <p className="text-2xl font-bold tabular-nums" style={{ color: 'var(--fc-text-900)' }}>{value}</p>
           </div>
         ))}
       </div>

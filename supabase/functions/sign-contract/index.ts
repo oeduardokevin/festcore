@@ -5,8 +5,9 @@ import { encode as hexEncode } from "https://deno.land/std@0.168.0/encoding/hex.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+  "Access-Control-Max-Age": "86400",
 };
 
 function parseUserAgent(ua: string): { deviceType: string; os: string; browser: string } {
@@ -37,7 +38,7 @@ async function sha256Hex(data: Uint8Array): Promise<string> {
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response("ok", { status: 200, headers: corsHeaders });
   }
 
   const supabase = createClient(
@@ -303,8 +304,15 @@ serve(async (req) => {
       }
 
       // Save document record
+      const { data: contractForPayment } = await supabase
+        .from("contracts")
+        .select("tenant_id, total_value, deposit_value")
+        .eq("id", sig.contract_id)
+        .maybeSingle();
+
       await supabase.from("documents").insert({
         user_id: sig.user_id,
+        tenant_id: contractForPayment?.tenant_id || null,
         contract_id: sig.contract_id,
         name: `Comprovante Pix - ${sig.client_name}`,
         type: "comprovante",
@@ -334,15 +342,8 @@ serve(async (req) => {
         console.error("Receipt parse error (non-blocking):", e);
       }
 
-      const { data: contractForPayment } = await supabase
-        .from("contracts")
-        .select("tenant_id, total_value, deposit_value")
-        .eq("id", sig.contract_id)
-        .maybeSingle();
-
-      // Register payment if amount was parsed or use deposit value as fallback
       const depositValue = (Number(sig.total_value) * Number(sig.deposit_percent)) / 100;
-      const paymentAmount = parsedAmount || depositValue;
+      const paymentAmount = parsedAmount || 0;
       const today = new Date().toISOString().split("T")[0];
 
       // Get current payments total
@@ -352,17 +353,16 @@ serve(async (req) => {
         .eq("contract_id", sig.contract_id);
       const currentPaid = (existingPayments || []).reduce((s: number, p: any) => s + Number(p.amount), 0);
 
-      // Insert payment
-      await supabase.from("payments").insert({
-        user_id: sig.user_id,
-        tenant_id: contractForPayment?.tenant_id || null,
-        contract_id: sig.contract_id,
-        amount: paymentAmount,
-        date: today,
-        description: parsedAmount
-          ? `Sinal via PIX - comprovante importado (R$ ${paymentAmount.toFixed(2)})`
-          : `Sinal via PIX - comprovante enviado`,
-      });
+      if (paymentAmount > 0) {
+        await supabase.from("payments").insert({
+          user_id: sig.user_id,
+          tenant_id: contractForPayment?.tenant_id || null,
+          contract_id: sig.contract_id,
+          amount: paymentAmount,
+          date: today,
+          description: `Sinal via PIX - comprovante importado (R$ ${paymentAmount.toFixed(2)})`,
+        });
+      }
 
       // Update contract payment status
       const newTotalPaid = currentPaid + paymentAmount;
@@ -373,12 +373,16 @@ serve(async (req) => {
       if (newTotalPaid >= contractTotal) newPaymentStatus = "paid_full";
       else if (newTotalPaid >= expectedDeposit) newPaymentStatus = "deposit_paid";
 
-      await supabase.from("contracts").update({
-        remaining_value: newRemaining,
-        payment_status: newPaymentStatus,
+      const contractUpdate: Record<string, unknown> = {
         payment_choice: "pagar_agora",
         payment_method_selected: "pix",
-      }).eq("id", sig.contract_id);
+      };
+      if (paymentAmount > 0) {
+        contractUpdate.remaining_value = newRemaining;
+        contractUpdate.payment_status = newPaymentStatus;
+      }
+
+      await supabase.from("contracts").update(contractUpdate).eq("id", sig.contract_id);
 
       // Send push notification about receipt
       try {
@@ -406,12 +410,37 @@ serve(async (req) => {
         console.error("Push notification error:", e);
       }
 
+      let tenantSlug: string | null = null;
+      if (contractForPayment?.tenant_id) {
+        const { data: tenant } = await supabase
+          .from("tenants")
+          .select("slug")
+          .eq("id", contractForPayment.tenant_id)
+          .maybeSingle();
+        tenantSlug = tenant?.slug || null;
+      }
+
+      const clientSlug = String(sig.slug || sig.client_name || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      const clientAreaPath = tenantSlug && clientSlug
+        ? `/p/${tenantSlug}/contrato/${clientSlug}`
+        : clientSlug
+          ? `/contrato/${clientSlug}`
+          : `/contrato/acesso?token=${sig.token}`;
+
       return new Response(JSON.stringify({ 
         success: true,
         parsed_amount: parsedAmount,
         payment_registered: paymentAmount,
         remaining: newRemaining,
         payment_status: newPaymentStatus,
+        tenant_slug: tenantSlug,
+        slug: clientSlug,
+        client_area_path: clientAreaPath,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

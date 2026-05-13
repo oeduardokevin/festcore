@@ -12,8 +12,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 const WHATSAPP_NUMBER = "5531997111502";
-const PIX_CNPJ = "61.075.137/0001-08";
-const PIX_CNPJ_CLEAN = "61075137000108";
 
 const fmt = (v: number) =>
   Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -25,11 +23,23 @@ const fmtDate = (d: string) => {
   return d;
 };
 
-function generatePixPayload(amount: number): string {
+function normalizePixText(value: string, maxLength: number): string {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7E]/g, "")
+    .trim()
+    .toUpperCase()
+    .slice(0, maxLength);
+}
+
+function generatePixPayload(amount: number, pixKey: string, merchantName: string, merchantCity: string): string {
   const formatField = (id: string, value: string) => `${id}${value.length.toString().padStart(2, "0")}${value}`;
-  const merchantAccount = formatField("00", "br.gov.bcb.pix") + formatField("01", PIX_CNPJ_CLEAN);
+  const merchantAccount = formatField("00", "br.gov.bcb.pix") + formatField("01", pixKey.trim());
   const merchantAccountField = formatField("26", merchantAccount);
   const amountStr = amount.toFixed(2);
+  const safeName = normalizePixText(merchantName || "FESTCORE CRM", 25) || "FESTCORE CRM";
+  const safeCity = normalizePixText(merchantCity || "BRASIL", 15) || "BRASIL";
   let payload = "";
   payload += formatField("00", "01");
   payload += merchantAccountField;
@@ -37,8 +47,8 @@ function generatePixPayload(amount: number): string {
   payload += formatField("53", "986");
   payload += formatField("54", amountStr);
   payload += formatField("58", "BR");
-  payload += formatField("59", "FESTCORE CRM");
-  payload += formatField("60", "RIBEIRAO NEVES");
+  payload += formatField("59", safeName);
+  payload += formatField("60", safeCity);
   payload += formatField("62", formatField("05", "***"));
   payload += "6304";
   let crc = 0xFFFF;
@@ -87,6 +97,8 @@ interface ContractData {
   };
   payments: { amount: number; date: string; description: string }[];
   company: { phone: string; name: string };
+  tenant?: { id: string; name: string; slug: string; logo_url?: string; phone?: string; email?: string; city?: string; state?: string; settings?: any } | null;
+  pix?: { key: string; bank: string; beneficiary_name: string };
   slug: string | null;
   token: string;
   userId: string;
@@ -119,7 +131,10 @@ export default function ClientContractView() {
     }
     const load = async () => {
       try {
-        const qp = urlSlug ? `action=get-contract&slug=${urlSlug}` : `action=get-contract&token=${tokenParam}`;
+        const qp = new URLSearchParams({ action: "get-contract" });
+        if (urlSlug) qp.set("slug", urlSlug);
+        if (tokenParam) qp.set("token", tokenParam);
+        if (tenantSlug) qp.set("tenantSlug", tenantSlug);
         const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/contract-public-access?${qp}`;
         const res = await fetch(url, {
           headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
@@ -129,7 +144,12 @@ export default function ClientContractView() {
         setData(json);
 
         if (tokenParam && json.slug) {
-          window.history.replaceState(null, "", `/contrato/${json.slug}`);
+          const nextTenantSlug = tenantSlug || json.tenant?.slug;
+          window.history.replaceState(
+            null,
+            "",
+            nextTenantSlug ? `/p/${nextTenantSlug}/contrato/${json.slug}` : `/contrato/${json.slug}`
+          );
         }
       } catch (e: any) {
         setError(e.message || "Erro ao carregar contrato");
@@ -138,7 +158,7 @@ export default function ClientContractView() {
       }
     };
     load();
-  }, [tokenParam, urlSlug]);
+  }, [tokenParam, urlSlug, tenantSlug]);
 
   if (loading) {
     return (
@@ -163,6 +183,7 @@ export default function ClientContractView() {
   }
 
   const { signature: sig, contract, payments, company } = data;
+  const tenantForHeader = publicTenant || data.tenant || null;
   const whatsappNumber = company.phone?.replace(/\D/g, "") || WHATSAPP_NUMBER;
   const depositValue = Number(contract.deposit_value) || (Number(contract.total_value) * Number(contract.deposit_percent)) / 100;
   const isPaid = contract.payment_status === "paid" || contract.total_paid >= depositValue;
@@ -175,15 +196,19 @@ export default function ClientContractView() {
     : { icon: Clock, label: "Sinal pendente", color: "bg-amber-500/15 text-amber-700 border-amber-500/30" };
 
   // PIX functions
-  const pixPayload = hasRemaining ? generatePixPayload(remainingValue) : "";
-  const qrUrl = hasRemaining ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(pixPayload)}` : "";
+  const pixKey = data.pix?.key?.trim() || "";
+  const hasPixKey = pixKey.length > 0;
+  const pixPayload = hasRemaining && hasPixKey
+    ? generatePixPayload(remainingValue, pixKey, data.pix?.beneficiary_name || company.name, data.tenant?.city || "")
+    : "";
+  const qrUrl = pixPayload ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(pixPayload)}` : "";
 
   const copyPix = async () => {
     try {
-      await navigator.clipboard.writeText(pixPayload);
+      await navigator.clipboard.writeText(pixKey);
     } catch {
       const el = document.createElement("textarea");
-      el.value = pixPayload;
+      el.value = pixKey;
       document.body.appendChild(el);
       el.select();
       document.execCommand("copy");
@@ -294,9 +319,9 @@ export default function ClientContractView() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950/30 dark:to-background">
       {/* Header */}
-      {publicTenant ? (
+      {tenantForHeader ? (
         <PublicPageHeader
-          tenant={publicTenant}
+          tenant={tenantForHeader as any}
           title="Área do Cliente"
           subtitle={`Contrato de ${sig.client_name}`}
         />
@@ -482,24 +507,37 @@ export default function ClientContractView() {
                         <p className="text-2xl font-bold text-primary">{fmt(remainingValue)}</p>
                       </div>
 
-                      {/* QR Code */}
-                      <div className="flex justify-center">
-                        <div className="bg-white rounded-xl p-3 shadow-sm border">
-                          <img src={qrUrl} alt="QR Code PIX" className="w-[200px] h-[200px]" />
+                      {hasPixKey ? (
+                        <>
+                        {/* QR Code */}
+                        <div className="flex justify-center">
+                          <div className="bg-white rounded-xl p-3 shadow-sm border">
+                            <img src={qrUrl} alt="QR Code PIX" className="w-[200px] h-[200px]" />
+                          </div>
                         </div>
-                      </div>
 
-                      {/* Copy PIX */}
-                      <div className="bg-secondary rounded-xl p-4">
-                        <p className="text-xs text-muted-foreground mb-1">Chave PIX (CNPJ)</p>
-                        <div className="flex items-center gap-2">
-                          <code className="text-sm font-mono text-foreground flex-1 break-all">{PIX_CNPJ}</code>
-                          <Button variant="outline" size="sm" onClick={copyPix} className="shrink-0 gap-1.5">
-                            <Copy size={14} />
-                            {copied ? "Copiado!" : "Copiar"}
-                          </Button>
+                        {/* Copy PIX */}
+                        <div className="bg-secondary rounded-xl p-4">
+                          <p className="text-xs text-muted-foreground mb-1">Chave Pix da empresa</p>
+                          <div className="flex items-center gap-2">
+                            <code className="text-sm font-mono text-foreground flex-1 break-all">{pixKey}</code>
+                            <Button variant="outline" size="sm" onClick={copyPix} className="shrink-0 gap-1.5">
+                              <Copy size={14} />
+                              {copied ? "Copiado!" : "Copiar"}
+                            </Button>
+                          </div>
+                          {(data.pix?.beneficiary_name || data.pix?.bank) && (
+                            <p className="mt-2 text-xs text-muted-foreground">
+                              {data.pix?.beneficiary_name || company.name}{data.pix?.bank ? ` • ${data.pix.bank}` : ""}
+                            </p>
+                          )}
                         </div>
-                      </div>
+                        </>
+                      ) : (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                          A empresa ainda não cadastrou uma chave Pix para este contrato.
+                        </div>
+                      )}
 
                       {/* Upload receipt */}
                       <div className="space-y-2">
@@ -518,7 +556,7 @@ export default function ClientContractView() {
                           variant="outline"
                           className="w-full h-12 rounded-xl gap-2"
                           onClick={() => fileInputRef.current?.click()}
-                          disabled={uploading}
+                          disabled={uploading || !hasPixKey}
                         >
                           {uploading ? (
                             <>

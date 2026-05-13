@@ -26,6 +26,7 @@ interface Props {
   pixBeneficiaryName?: string;
   companyName?: string;
   companyCity?: string;
+  tenantSlug?: string;
   whatsappNumber?: string;
   onComplete: (paymentData?: { payment_choice: string; payment_method_selected: string; payment_due_date?: string }) => void;
 }
@@ -106,11 +107,14 @@ export default function SignContractPayment({
   pixBeneficiaryName = "",
   companyName = "FESTCORE CRM",
   companyCity = "",
+  tenantSlug = "",
   whatsappNumber = "",
   onComplete
 }: Props) {
   const clientSlug = generateSlug(clientName);
-  const clientAreaUrl = `/contrato/${clientSlug}`;
+  const clientAreaUrl = tenantSlug && clientSlug
+    ? `/p/${tenantSlug}/contrato/${clientSlug}`
+    : `/contrato/${clientSlug}`;
   const [method, setMethod] = useState<PaymentMethod>(null);
   const [copied, setCopied] = useState(false);
   const [installments, setInstallments] = useState<number | null>(null);
@@ -119,6 +123,7 @@ export default function SignContractPayment({
   const [receiptSent, setReceiptSent] = useState(false);
   const [paidAmount, setPaidAmount] = useState<number | null>(null);
   const [remainingAmount, setRemainingAmount] = useState<number | null>(null);
+  const [resolvedClientAreaUrl, setResolvedClientAreaUrl] = useState(clientAreaUrl);
   const [cardLoading, setCardLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -209,13 +214,14 @@ export default function SignContractPayment({
       const result = await res.json();
       if (result.success) {
         setReceiptSent(true);
-        setPaidAmount(result.payment_registered || depositValue);
+        setPaidAmount(typeof result.payment_registered === "number" ? result.payment_registered : null);
         setRemainingAmount(result.remaining ?? null);
+        setResolvedClientAreaUrl(result.client_area_path || clientAreaUrl);
         savePaymentChoice("pagar_agora", "pix");
         // Auto-redirect to contract view after 2 seconds
         setRedirecting(true);
         setTimeout(() => {
-          window.location.href = clientAreaUrl;
+          window.location.href = result.client_area_path || clientAreaUrl;
         }, 2000);
       } else {
         throw new Error(result.error || "Erro ao processar comprovante");
@@ -423,7 +429,9 @@ export default function SignContractPayment({
             <div className="bg-secondary rounded-xl p-4 mt-5 text-left space-y-2 max-w-sm mx-auto">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Valor enviado:</span>
-                <span className="font-semibold text-foreground">{fmt(paidAmount || depositValue)}</span>
+                <span className="font-semibold text-foreground">
+                  {paidAmount !== null && paidAmount > 0 ? fmt(paidAmount) : "Em validação"}
+                </span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Método:</span>
@@ -436,7 +444,7 @@ export default function SignContractPayment({
             </div>
 
             <Button
-              onClick={() => window.location.href = clientAreaUrl}
+              onClick={() => window.location.href = resolvedClientAreaUrl}
               className="mt-6 w-full h-11 rounded-xl"
             >
               Acessar meu contrato

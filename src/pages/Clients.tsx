@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Pencil, Trash2, Loader2, Phone, Users, Megaphone } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2, Phone, Users, UserPlus, Megaphone } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -223,6 +223,30 @@ export default function Clients() {
     return c.address || "—";
   };
 
+  const clientStats = useMemo(() => {
+    const spFormatter = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "America/Sao_Paulo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const today = spFormatter.format(new Date());
+    const spDayMonth = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      day: "2-digit",
+      month: "2-digit",
+    }).format(new Date());
+
+    return {
+      total: clients.length,
+      createdToday: clients.filter((client) => {
+        if (!client.createdAt) return false;
+        return spFormatter.format(new Date(client.createdAt)) === today;
+      }).length,
+      spDayMonth,
+    };
+  }, [clients]);
+
   return (
     <div className="animate-fade-in space-y-6">
       {!isMobile && (
@@ -239,6 +263,40 @@ export default function Clients() {
           </button>
         </div>
       )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          {
+            key: "total",
+            label: "Clientes cadastrados",
+            value: clientStats.total,
+            icon: Users,
+            iconBg: "var(--fc-green-bg)",
+            iconColor: "var(--fc-green)",
+          },
+          {
+            key: "created_today",
+            label: `Novos ${clientStats.spDayMonth}`,
+            value: clientStats.createdToday,
+            icon: UserPlus,
+            iconBg: "var(--fc-blue-bg)",
+            iconColor: "var(--fc-blue)",
+          },
+        ].map(({ key, label, value, icon: Icon, iconBg, iconColor }) => (
+          <div
+            key={key}
+            className="bg-white rounded-2xl border border-[#EAECF0] p-4 transition-all"
+          >
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: iconBg }}>
+                <Icon size={13} style={{ color: iconColor }} />
+              </div>
+              <span className="text-xs font-medium truncate" style={{ color: "var(--fc-text-500)" }}>{label}</span>
+            </div>
+            <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--fc-text-900)" }}>{value}</p>
+          </div>
+        ))}
+      </div>
 
       <div className="relative max-w-sm">
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#98A2B3' }} />
