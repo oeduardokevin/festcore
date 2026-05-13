@@ -605,7 +605,6 @@ Deno.serve(async (req) => {
         .from('visits')
         .select('*')
         .eq('user_id', user.id)
-        .neq('status', 'Cancelada')
         .order('visit_date', { ascending: true });
 
       if (visitsError) {
@@ -617,6 +616,17 @@ Deno.serve(async (req) => {
       const results: Array<{ id: string; success: boolean; google_event_id?: string | null; error?: string }> = [];
 
       for (const visit of visits || []) {
+        if (isCancelledVisitStatus(visit.status)) {
+          if (visit.google_event_id) {
+            try {
+              await deleteVisitEventFromGoogle(supabase, visit, settings);
+            } catch (err) {
+              console.error(`Failed to delete cancelled visit ${visit.id}:`, err);
+            }
+          }
+          continue;
+        }
+
         try {
           const result = await syncVisitEvent(supabase, visit, 'sync-all-visits');
           if (result.ok) synced += 1;
@@ -649,7 +659,13 @@ Deno.serve(async (req) => {
       if (!visit) {
         return new Response(JSON.stringify({ error: 'Visit not found' }), { status: 404, headers: corsHeaders });
       }
-      if (visit.status === 'Cancelada') {
+      if (isCancelledVisitStatus(visit.status)) {
+        if (visit.google_event_id && settings?.is_connected) {
+          await deleteVisitEventFromGoogle(supabase, visit, settings);
+        } else if (visit.google_event_id) {
+          await supabase.from('visits').update({ google_event_id: null }).eq('id', visit.id);
+        }
+
         return new Response(JSON.stringify({ skipped: true, reason: 'Visit is cancelled' }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -669,7 +685,7 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ error: 'visit_id required' }), { status: 400, headers: corsHeaders });
       }
 
-      const { data: visit } = await supabase.from('visits').select('google_event_id').eq('id', visit_id).eq('user_id', user.id).single();
+      const { data: visit } = await supabase.from('visits').select('*').eq('id', visit_id).eq('user_id', user.id).single();
       const gEventId = visit?.google_event_id;
 
       if (!gEventId) {
@@ -685,26 +701,9 @@ Deno.serve(async (req) => {
         });
       }
 
-      const token = await getValidToken(supabase, user.id, settings);
-      const calendarId = settings.calendar_id || 'primary';
+      const deleteResult = await deleteVisitEventFromGoogle(supabase, visit, settings);
 
-      const deleteRes = await fetch(
-        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId as string)}/events/${gEventId}`,
-        { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      const isOk = deleteRes.status === 204 || deleteRes.status === 404;
-      await supabase.from('visits').update({ google_event_id: null }).eq('id', visit_id);
-
-      await supabase.from('google_sync_logs').insert({
-        user_id: user.id,
-        action: 'delete-visit-event',
-        status: isOk ? 'success' : 'error',
-        message: isOk ? `Visit event ${gEventId} deleted` : `Failed (status ${deleteRes.status})`,
-        google_event_id: gEventId,
-      });
-
-      return new Response(JSON.stringify({ success: isOk }), {
+      return new Response(JSON.stringify({ success: deleteResult.ok }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
@@ -833,6 +832,20 @@ function normalizeGoogleTime(value: string): string {
   return '09:00:00';
 }
 
+function isCancelledVisitStatus(status?: string | null): boolean {
+  const normalized = String(status ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  return ['cancelada', 'cancelado', 'cancelled', 'canceled'].includes(normalized);
+}
+
+function shouldRecreateGoogleEvent(response: Response): boolean {
+  return response.status === 400 || response.status === 404 || response.status === 410;
+}
+
 function addHoursToLocalDateTime(dateValue: string, timeValue: string, hoursToAdd: number): { date: string; time: string } {
   const [year, month, day] = dateValue.split('-').map(Number);
   const [hour, minute, second] = normalizeGoogleTime(timeValue).split(':').map(Number);
@@ -891,6 +904,35 @@ async function parseResponseBody(response: Response): Promise<any> {
   }
 }
 
+async function deleteVisitEventFromGoogle(
+  supabase: ReturnType<typeof createClient>,
+  visit: Record<string, any>,
+  settings: Record<string, any>,
+) {
+  const googleEventId = visit.google_event_id;
+  if (!googleEventId) return { ok: true, skipped: true };
+
+  const token = await getValidToken(supabase, visit.user_id, settings as Record<string, unknown>);
+  const calendarId = settings.calendar_id || 'primary';
+  const deleteRes = await fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId as string)}/events/${googleEventId}`,
+    { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+  );
+
+  const ok = deleteRes.status === 204 || deleteRes.status === 404 || deleteRes.status === 410;
+  await supabase.from('visits').update({ google_event_id: null }).eq('id', visit.id);
+
+  await supabase.from('google_sync_logs').insert({
+    user_id: visit.user_id,
+    action: 'delete-visit-event',
+    status: ok ? 'success' : 'error',
+    message: ok ? `Visit event ${googleEventId} deleted` : `Failed (status ${deleteRes.status})`,
+    google_event_id: googleEventId,
+  });
+
+  return { ok, status: deleteRes.status };
+}
+
 async function syncVisitEvent(
   supabase: ReturnType<typeof createClient>,
   visit: Record<string, any>,
@@ -929,7 +971,8 @@ async function syncVisitEvent(
       }
     );
     resBody = await parseResponseBody(googleRes);
-    if (!googleRes.ok && googleRes.status === 404) {
+    if (!googleRes.ok && shouldRecreateGoogleEvent(googleRes)) {
+      await supabase.from('visits').update({ google_event_id: null }).eq('id', visit.id);
       googleEventId = null;
     }
   }
