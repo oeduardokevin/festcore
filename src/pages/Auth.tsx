@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage } from "@/lib/errorSanitizer";
-import { Eye, EyeOff, Mail, Lock, Loader2, Sparkles, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, Loader2, ArrowRight, CheckCircle2 } from "lucide-react";
 
 export default function Auth() {
   const [email, setEmail] = useState("");
@@ -246,7 +246,11 @@ navigate(`/${tenantSlug}/dashboard`);
               className="w-20 h-20 rounded-2xl flex items-center justify-center mb-8 shadow-2xl"
               style={{ background: "rgba(255,255,255,0.15)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.2)" }}
             >
-              <Sparkles size={34} className="text-white" strokeWidth={1.5} />
+              <img
+                src="/images/festcore-logo-transparent.png"
+                alt="FestCore"
+                className="h-16 w-16 object-contain drop-shadow-lg"
+              />
             </div>
             <h1 className="text-[42px] font-bold text-white tracking-tight leading-none">
               FestCore
@@ -280,7 +284,11 @@ navigate(`/${tenantSlug}/dashboard`);
                 className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4 shadow-lg"
                 style={{ background: "linear-gradient(135deg, #4F46E5, #9333EA)" }}
               >
-                <Sparkles size={24} className="text-white" strokeWidth={1.5} />
+                <img
+                  src="/images/festcore-logo-transparent.png"
+                  alt="FestCore"
+                  className="h-11 w-11 object-contain drop-shadow-sm"
+                />
               </div>
               <h1 className="text-2xl font-bold tracking-tight" style={{ color: "#111827" }}>
                 FestCore

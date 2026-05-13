@@ -461,9 +461,10 @@ function TransactionModal({
   const labelStyle = { color: '#667085' };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="fixed inset-0 z-[80] flex items-end justify-center px-0 pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+8px)] sm:items-center sm:p-4"
          style={{ background: 'rgba(15,17,23,0.55)', backdropFilter: 'blur(6px)' }}>
-      <div className="w-full max-w-md bg-[#F7F8FA] rounded-3xl overflow-hidden"
+      <div
+        className="flex max-h-[calc(100dvh-var(--safe-top)-var(--mobile-bottom-h)-var(--safe-bottom)-12px)] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[#F7F8FA] sm:max-h-[90vh] sm:rounded-3xl"
            style={{ boxShadow: '0 25px 60px rgba(0,0,0,0.2)' }}>
 
         {/* Header */}
@@ -482,7 +483,7 @@ function TransactionModal({
           </button>
         </div>
 
-        <div className="px-6 pb-6 space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+20px)] sm:px-6 sm:pb-6">
           {/* Toggle Entrada/Saída */}
           <div className="flex gap-2 p-1 rounded-xl" style={{ background: '#EAECF0' }}>
             {(['income', 'expense'] as TransactionType[]).map(t => (
@@ -511,7 +512,7 @@ function TransactionModal({
                      className={inputCls} style={inputStyle} />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className={labelCls} style={labelStyle}>Valor (R$) *</label>
                 <input type="number" min="0" step="0.01"
@@ -528,7 +529,7 @@ function TransactionModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className={labelCls} style={labelStyle}>Categoria</label>
                 <select value={form.category}
@@ -575,14 +576,14 @@ function TransactionModal({
             </div>
           )}
 
-          <div className="flex gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button onClick={onClose}
-                    className="flex-1 py-3 rounded-xl text-sm font-semibold border"
+                    className="py-3 rounded-xl text-sm font-semibold border"
                     style={{ borderColor: '#EAECF0', color: '#667085' }}>
               Cancelar
             </button>
             <button onClick={handleSave} disabled={saving}
-                    className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-50"
+                    className="py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-50"
                     style={{
                       background: isIncome
                         ? 'linear-gradient(135deg, #16A34A, #15803D)'

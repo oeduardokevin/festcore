@@ -161,12 +161,17 @@ export default function Marketing() {
     <FeatureGate feature="tab_marketing">
     <div className="animate-fade-in space-y-6">
       {/* Header */}
-      {!isMobile && (
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Marketing & Origem</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Análise de desempenho por canal de aquisição</p>
-        </div>
-      )}
+      <div>
+        <h1
+          className={`${isMobile ? "text-[26px]" : "text-2xl"} font-extrabold tracking-tight`}
+          style={{ color: 'var(--fc-text-900)' }}
+        >
+          Marketing & Origem
+        </h1>
+        <p className={`${isMobile ? "text-base" : "text-sm"} mt-0.5`} style={{ color: 'var(--fc-text-500)' }}>
+          Análise de desempenho por canal de aquisição
+        </p>
+      </div>
 
       {/* Filters */}
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4 sm:flex sm:flex-wrap sm:items-end">

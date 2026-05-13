@@ -295,16 +295,16 @@ export default function FinancialAI() {
 
   return (
     <FeatureGate feature="tab_financial_ai">
-    <div className="space-y-6">
-      <header className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold flex items-center gap-2" style={{ fontFamily: "var(--font-display)" }}>
+    <div className="min-w-0 max-w-full overflow-x-hidden space-y-6">
+      <header className="min-w-0 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-2xl font-semibold sm:text-3xl" style={{ fontFamily: "var(--font-display)" }}>
             <Brain className="h-7 w-7 text-primary" />
             Financeiro Inteligente
           </h1>
           <p className="text-sm text-muted-foreground mt-1">Consultor financeiro completo: projeções, parcelas e decisões em tempo real.</p>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:grid-cols-2 lg:flex lg:flex-wrap">
           <NewExpenseDialog onSaved={loadAll} />
           <ImportReceiptButton onImported={loadAll} />
           <ImportStatementButton onImported={loadAll} />
@@ -312,11 +312,11 @@ export default function FinancialAI() {
         </div>
       </header>
 
-      <Card>
-        <CardContent className="pt-5 flex items-center gap-3 flex-wrap">
+      <Card className="max-w-full overflow-hidden">
+        <CardContent className="flex min-w-0 flex-col gap-3 pt-5 sm:flex-row sm:flex-wrap sm:items-center">
           <CalendarRange className="h-4 w-4 text-muted-foreground" />
           <span className="text-sm font-medium">Período:</span>
-          <div className="flex gap-1 flex-wrap">
+          <div className="grid w-full grid-cols-2 gap-1 sm:w-auto sm:flex sm:flex-wrap">
             {([
               { k: "day", l: "Hoje" },
               { k: "week", l: "Semana" },
@@ -333,7 +333,7 @@ export default function FinancialAI() {
               <Input type="date" value={customEnd} onChange={e => setCustomEnd(e.target.value)} className="w-auto h-9" />
             </div>
           )}
-          <span className="text-xs text-muted-foreground ml-auto">
+          <span className="text-xs text-muted-foreground sm:ml-auto">
             {new Date(periodStart + "T12:00:00").toLocaleDateString("pt-BR")} – {new Date(periodEnd + "T12:00:00").toLocaleDateString("pt-BR")}
           </span>
         </CardContent>
@@ -409,12 +409,12 @@ export default function FinancialAI() {
             <KpiCard icon={<BarChart3 className="h-4 w-4" />} label="Contratos ativos" value={String(indicadores.contratosAtivos)} />
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-4">
-            <Card>
+          <div className="grid min-w-0 lg:grid-cols-2 gap-4">
+            <Card className="min-w-0 overflow-hidden">
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2"><BarChart3 className="h-4 w-4 text-primary" /> Evolução últimos 6 meses</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="min-w-0 overflow-hidden">
                 <ResponsiveContainer width="100%" height={260}>
                   <LineChart data={indicadores.evolucao}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -433,11 +433,11 @@ export default function FinancialAI() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2"><PieIcon className="h-4 w-4 text-primary" /> Receita por tipo de evento</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="min-w-0 overflow-hidden">
                 {indicadores.receitaPorTipo.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-12">Sem dados de contratos.</p>
                 ) : (
@@ -456,12 +456,14 @@ export default function FinancialAI() {
             </Card>
           </div>
 
-          <Tabs defaultValue="parcelas">
-            <TabsList>
+          <Tabs defaultValue="parcelas" className="min-w-0 max-w-full">
+            <div className="max-w-full overflow-x-auto pb-1">
+            <TabsList className="inline-flex w-max min-w-full justify-start sm:w-auto sm:min-w-0">
               <TabsTrigger value="parcelas"><CreditCard className="h-4 w-4 mr-2" />Próximas parcelas</TabsTrigger>
               <TabsTrigger value="despesas">Despesas cadastradas</TabsTrigger>
               <TabsTrigger value="ia"><Brain className="h-4 w-4 mr-2" />Consultor IA</TabsTrigger>
             </TabsList>
+            </div>
 
             <TabsContent value="parcelas">
               <InstallmentsList parcelas={proximasParcelas} onChanged={loadAll} />
@@ -610,16 +612,16 @@ function NewExpenseDialog({ onSaved }: { onSaved: () => void }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button><Plus className="h-4 w-4" />Nova despesa</Button>
+        <Button className="w-full lg:w-auto"><Plus className="h-4 w-4" />Nova despesa</Button>
       </DialogTrigger>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[calc(100dvh-var(--safe-bottom)-var(--mobile-bottom-h)-16px)] w-[calc(100vw-24px)] max-w-md overflow-y-auto pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+16px)] sm:max-h-[90vh] sm:pb-7">
         <DialogHeader><DialogTitle>Nova despesa</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div>
             <Label>Descrição</Label>
             <Input value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Ex: Reforma cozinha" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Valor total (R$)</Label>
               <Input type="number" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} />
@@ -629,7 +631,7 @@ function NewExpenseDialog({ onSaved }: { onSaved: () => void }) {
               <Input type="date" value={form.due_date} onChange={e => setForm({ ...form, due_date: e.target.value })} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Categoria</Label>
               <Select value={form.category} onValueChange={v => setForm({ ...form, category: v })}>
@@ -671,7 +673,7 @@ function NewExpenseDialog({ onSaved }: { onSaved: () => void }) {
           </div>
           {form.parcelado && (
             <div className="space-y-3 border rounded-lg p-3 bg-muted/30">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label>Total de parcelas</Label>
                   <Input
@@ -701,7 +703,7 @@ function NewExpenseDialog({ onSaved }: { onSaved: () => void }) {
             </div>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
           <Button onClick={save} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}</Button>
         </DialogFooter>
@@ -1093,7 +1095,7 @@ function EditExpenseDialog({
 
   return (
     <Dialog open={!!expense} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[calc(100dvh-var(--safe-bottom)-var(--mobile-bottom-h)-16px)] w-[calc(100vw-24px)] max-w-md overflow-y-auto pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+16px)] sm:max-h-[90vh] sm:pb-7">
         <DialogHeader>
           <DialogTitle>Editar despesa{isInstallment ? ` · parcela ${expense.installment_number}/${expense.total_installments}` : ""}</DialogTitle>
         </DialogHeader>
@@ -1102,7 +1104,7 @@ function EditExpenseDialog({
             <Label>Nome / Descrição</Label>
             <Input value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Valor (R$)</Label>
               <Input type="number" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: parseFloat(e.target.value) || 0 })} />
@@ -1194,7 +1196,7 @@ function EditExpenseDialog({
             </div>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
           <Button onClick={save} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}</Button>
         </DialogFooter>
@@ -1221,7 +1223,7 @@ function SimulatorDialog({ kpis }: { kpis: any }) {
       <DialogTrigger asChild>
         <Button variant="outline"><Calculator className="h-4 w-4" />Simular compra</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-var(--safe-bottom)-var(--mobile-bottom-h)-16px)] w-[calc(100vw-24px)] overflow-y-auto pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+16px)] sm:max-h-[90vh] sm:pb-7">
         <DialogHeader><DialogTitle>Simulador de compra</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div>
@@ -1420,7 +1422,7 @@ function CashBalanceCard({
                 : "Sem ajuste manual ainda — calculando pelo fluxo total. Informe o saldo real para precisão."}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:grid-cols-2">
             <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)} disabled={history.length === 0}>
               Histórico
             </Button>
@@ -1430,7 +1432,7 @@ function CashBalanceCard({
                   <Plus className="h-4 w-4 mr-1" /> Ajustar saldo
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="max-h-[calc(100dvh-var(--safe-bottom)-var(--mobile-bottom-h)-16px)] w-[calc(100vw-24px)] overflow-y-auto pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+16px)] sm:max-h-[90vh] sm:pb-7">
                 <DialogHeader>
                   <DialogTitle>Ajustar saldo da conta</DialogTitle>
                 </DialogHeader>
@@ -1451,7 +1453,7 @@ function CashBalanceCard({
                     A partir desta data, o saldo será recalculado somando entradas e subtraindo despesas pagas posteriores.
                   </p>
                 </div>
-                <DialogFooter>
+                <DialogFooter className="gap-2">
                   <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
                   <Button onClick={save} disabled={saving}>
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}
@@ -1463,7 +1465,7 @@ function CashBalanceCard({
         </div>
 
         <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-h-[calc(100dvh-var(--safe-bottom)-var(--mobile-bottom-h)-16px)] w-[calc(100vw-24px)] max-w-lg overflow-y-auto pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+16px)] sm:max-h-[90vh] sm:pb-7">
             <DialogHeader>
               <DialogTitle>Histórico de ajustes</DialogTitle>
             </DialogHeader>
