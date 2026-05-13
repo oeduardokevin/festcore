@@ -19,6 +19,7 @@ import { getBudgetItems } from "@/data/budgetStore";
 import { FeatureGate } from "@/components/FeatureGate";
 import { TableSkeleton } from "@/components/TableSkeleton";
 import { useTenant } from "@/contexts/TenantContext";
+import { useSearchParams } from "react-router-dom";
 
 const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const fmtDate = (d: string | null) => d ? new Date(d + "T12:00:00").toLocaleDateString("pt-BR") : "—";
@@ -26,6 +27,7 @@ const fmtDate = (d: string | null) => d ? new Date(d + "T12:00:00").toLocaleDate
 export default function Budgets() {
   const isMobile = useIsMobile();
   const { tenant } = useTenant();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -41,6 +43,16 @@ export default function Budgets() {
   };
 
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      setEditId(null);
+      setFormOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete("new");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const filtered = useMemo(() => {
     let list = budgets;
@@ -78,10 +90,12 @@ export default function Budgets() {
           <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Orçamentos</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Gerencie seus orçamentos e propostas comerciais</p>
         </div>
+        {!isMobile && (
         <button onClick={() => { setEditId(null); setFormOpen(true); }}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#5B50F0] hover:bg-[#4F46E5] shadow-sm transition-colors">
           <Plus size={15} /> Novo orçamento
         </button>
+        )}
       </div>
 
       {/* Filters */}

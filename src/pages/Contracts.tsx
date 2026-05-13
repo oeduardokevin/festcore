@@ -609,16 +609,6 @@ export default function Contracts() {
         </div>
       )}
 
-      {/* Mobile FAB */}
-      {isMobile && (
-        <button
-          onClick={openNew}
-          className="fixed z-40 bottom-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+16px)] right-4 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center active:scale-95 transition-transform"
-        >
-          <Plus size={28} strokeWidth={2.5} />
-        </button>
-      )}
-
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent hideClose={isMobile} className={isMobile ? "max-w-[100vw] w-full h-[100dvh] max-h-[100dvh] rounded-none border-0 flex flex-col p-0" : "max-w-lg max-h-[90vh] overflow-y-auto"}>
           {isMobile && (

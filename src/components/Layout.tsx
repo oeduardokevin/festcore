@@ -176,15 +176,24 @@ const currentLabel =
       <aside
         className={`z-50 flex shrink-0 flex-col bg-white border-r border-[#EAECF0] w-[220px] ${
           isMobile
-            ? `fixed inset-y-0 left-0 transition-transform duration-300 ease-in-out ${
+            ? `fixed inset-y-0 left-0 w-[min(86vw,320px)] rounded-r-[28px] shadow-2xl transition-transform duration-300 ease-in-out ${
                 mobileOpen ? "translate-x-0" : "-translate-x-full"
               }`
             : "md:sticky md:top-0 md:h-screen"
         }`}
       >
         {/* Logo */}
-        <div className="flex items-center px-5 pt-5 pb-4 shrink-0">
+        <div className="flex items-center justify-between px-5 pt-5 pb-4 shrink-0">
           <FestCoreLogo />
+          {isMobile && (
+            <button
+              onClick={() => setMobileOpen(false)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-lg text-[#667085] hover:bg-[#F7F8FA] transition-colors"
+              aria-label="Fechar menu"
+            >
+              ×
+            </button>
+          )}
         </div>
 
         <div className="mx-5 h-px bg-[#EAECF0] mb-4 shrink-0" />
@@ -424,7 +433,7 @@ const currentLabel =
         </header>
 
         {/* Mobile header */}
-        {isMobile && <MobileTopBar />}
+        {isMobile && <MobileTopBar onOpenMenu={() => setMobileOpen(true)} />}
 
         {/* Content */}
         <div
@@ -439,7 +448,7 @@ const currentLabel =
         </div>
       </main>
 
-      {isMobile && <MobileBottomNav />}
+      {isMobile && <MobileBottomNav onOpenMenu={() => setMobileOpen(true)} />}
       {isMobile && <IOSInstallBanner />}
       <QuickActionButton />
       <TrialExpiringModal />

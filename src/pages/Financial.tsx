@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
+import { useSearchParams } from 'react-router-dom';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 type TransactionType = 'income' | 'expense';
 type FinancialTab = 'all' | 'income' | 'expense';
@@ -55,6 +57,8 @@ const PAYMENT_METHODS = [
 
 export default function Financial() {
   const { tenant } = useTenant();
+  const isMobile = useIsMobile();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState<FinancialTab>('all');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -145,6 +149,15 @@ export default function Financial() {
 
   useEffect(() => { loadTransactions(); }, [loadTransactions]);
 
+  useEffect(() => {
+    if (searchParams.get('action') === 'new') {
+      openModal('income');
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
   const income  = transactions.filter(t => t.type === 'income'  && t.status !== 'cancelled').reduce((s, t) => s + t.amount, 0);
   const expense = transactions.filter(t => t.type === 'expense' && t.status !== 'cancelled').reduce((s, t) => s + t.amount, 0);
   const balance = income - expense;
@@ -174,6 +187,7 @@ export default function Financial() {
             Controle suas entradas e saídas
           </p>
         </div>
+        {!isMobile && (
         <div className="flex gap-2">
           <button onClick={() => openModal('expense')}
                   className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all hover:bg-red-50"
@@ -186,6 +200,7 @@ export default function Financial() {
             <ArrowUpRight size={16} /> Nova Entrada
           </button>
         </div>
+        )}
       </div>
 
       {/* KPI Cards */}

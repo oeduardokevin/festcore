@@ -179,10 +179,10 @@ export default function Settings() {
 
       {/* Abas */}
       <div className="mb-6 rounded-2xl overflow-hidden" style={{ background: '#F7F8FA', border: '1px solid #EAECF0' }}>
-        <div className="flex gap-1 p-1 overflow-x-auto overflow-y-hidden">
+        <div className="grid grid-cols-2 gap-1 p-1 sm:flex sm:overflow-x-auto sm:overflow-y-hidden">
         {tabs.map(tab => (
           <button key={tab.id} onClick={() => { setActiveTab(tab.id); setSearchParams({ tab: tab.id }); }}
-                  className="flex-1 min-w-fit flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all whitespace-nowrap"
+                  className="min-h-11 sm:flex-1 sm:min-w-fit flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all whitespace-nowrap"
                   style={{
                     background: activeTab === tab.id ? 'white' : 'transparent',
                     color: activeTab === tab.id ? '#5B50F0' : '#667085',
