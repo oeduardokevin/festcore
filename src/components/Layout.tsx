@@ -433,7 +433,7 @@ const currentLabel =
         </header>
 
         {/* Mobile header */}
-        {isMobile && <MobileTopBar onOpenMenu={() => setMobileMoreOpen(true)} />}
+        {isMobile && <MobileTopBar />}
 
         {/* Content */}
         <div

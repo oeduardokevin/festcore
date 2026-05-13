@@ -1007,8 +1007,8 @@ function GoogleCalendarCard({ tenant, locked, onSave, showToast }: any) {
       connectedLabel="Conectado — eventos sincronizando automaticamente"
     >
       {connected ? (
-        <div className="space-y-3">
-          <div className="rounded-xl border p-3" style={{ borderColor: '#EAECF0', background: '#F9FAFB' }}>
+        <div className="min-w-0 space-y-3">
+          <div className="min-w-0 rounded-xl border p-3" style={{ borderColor: '#EAECF0', background: '#F9FAFB' }}>
             <p className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: '#667085' }}>
               Calendário usado pelo CRM
             </p>
@@ -1016,7 +1016,7 @@ function GoogleCalendarCard({ tenant, locked, onSave, showToast }: any) {
               value={settings?.calendar_id || 'primary'}
               onChange={e => handleCalendarChange(e.target.value)}
               disabled={calendarLoading || calendars.length === 0}
-              className="w-full border rounded-xl px-3 py-2 text-sm bg-white outline-none"
+              className="block h-11 w-full min-w-0 max-w-full appearance-none truncate border rounded-xl bg-white px-3 pr-9 py-2 text-sm leading-6 outline-none"
               style={{ borderColor: '#EAECF0' }}
             >
               {calendars.length === 0 ? (
@@ -1032,7 +1032,7 @@ function GoogleCalendarCard({ tenant, locked, onSave, showToast }: any) {
               )}
             </select>
             {settings?.connected_email && (
-              <p className="text-xs mt-2" style={{ color: '#667085' }}>
+              <p className="mt-2 max-w-full truncate text-xs" style={{ color: '#667085' }}>
                 Conta conectada: <strong>{settings.connected_email}</strong>
               </p>
             )}
@@ -1191,19 +1191,19 @@ function IntegrationCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-white rounded-2xl border p-5 transition-all"
+    <div className="bg-white rounded-2xl border p-4 transition-all sm:p-5"
          style={{
            borderColor: connected ? '#ABEFC6' : '#EAECF0',
            boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
            opacity: locked ? 0.7 : 1,
          }}>
-      <div className="flex items-start gap-4">
+      <div className="flex min-w-0 items-start gap-3 sm:gap-4">
         <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
              style={{ background: iconBg }}>
           {icon}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-0.5">
+          <div className="mb-0.5 flex min-w-0 flex-wrap items-center gap-2">
             <h3 className="font-bold text-sm" style={{ color: '#0F1117' }}>{title}</h3>
             {connected && (
               <span className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"

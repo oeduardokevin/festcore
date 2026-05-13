@@ -5,7 +5,7 @@ import {
   Users,
   LayoutDashboard,
   Lock,
-  MoreHorizontal,
+  Menu,
 } from "lucide-react";
 import { useTenant } from "@/contexts/TenantContext";
 import { usePlanFeatures } from "@/hooks/usePlanFeatures";
@@ -82,7 +82,10 @@ export default function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => voi
           }`}
           style={{ fontFamily: "var(--font-body)" }}
         >
-          <MoreHorizontal size={22} />
+          <span className="relative">
+            <Menu size={22} />
+            <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-amber-300 ring-2 ring-card" />
+          </span>
           <span>Mais</span>
         </button>
       </div>
