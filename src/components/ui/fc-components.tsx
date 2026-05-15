@@ -19,7 +19,7 @@ export function FestCoreLogo({ collapsed = false }: { collapsed?: boolean }) {
           style={{ maxWidth: 36 }}
         />
         {!collapsed && (
-          <span className="font-bold text-[15px] truncate" style={{ color: '#0F1117', letterSpacing: '-0.2px', color: 'var(--fc-text-900)' }}>
+          <span className="font-bold text-[15px] truncate" style={{ color: 'var(--fc-text-900)', letterSpacing: '-0.2px' }}>
             {name}
           </span>
         )}

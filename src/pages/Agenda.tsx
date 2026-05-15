@@ -408,9 +408,13 @@ function EventDetailModal({ event, onClose }: { event: AgendaEvent; onClose: () 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
          style={{ background: 'rgba(15,17,23,0.55)', backdropFilter: 'blur(6px)' }}>
-      <div className="w-full max-w-md rounded-3xl overflow-hidden"
-           style={{ background: 'var(--fc-surface)' }}
-           style={{ boxShadow: '0 25px 60px rgba(0,0,0,0.2)' }}>
+      <div
+        className="w-full max-w-md rounded-3xl overflow-hidden"
+        style={{
+          background: 'var(--fc-surface)',
+          boxShadow: '0 25px 60px rgba(0,0,0,0.2)',
+        }}
+      >
 
         {/* Header colorido */}
         <div className="px-6 pt-6 pb-5"
