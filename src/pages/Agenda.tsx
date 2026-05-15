@@ -152,12 +152,12 @@ export default function Agenda() {
   return (
     <div className="min-w-0 overflow-hidden">
       {/* Header */}
-      <div className="flex flex-col gap-4 mb-5 md:flex-row md:items-center md:justify-between md:mb-6">
+      <div className="flex flex-col gap-4 mb-5 md:flex-row md:items-center md:justify-between md:mb-6 fc-reveal">
         <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold leading-tight" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
+          <h1 className="text-2xl font-extrabold leading-tight" style={{ color: 'var(--fc-text-900)', letterSpacing: '-0.4px' }}>
             Agenda
           </h1>
-          <p className="text-sm mt-0.5 max-w-[220px] md:max-w-none" style={{ color: '#667085' }}>
+          <p className="text-sm mt-0.5 max-w-[220px] md:max-w-none" style={{ color: 'var(--fc-text-500)' }}>
             Visitas agendadas e eventos confirmados
           </p>
         </div>
@@ -165,21 +165,21 @@ export default function Agenda() {
           <div className="flex flex-1 items-center justify-between gap-2 md:flex-none">
             <button onClick={prevMonth}
                     className="w-9 h-9 rounded-xl flex items-center justify-center border transition-all hover:bg-gray-50"
-                    style={{ borderColor: '#EAECF0' }}>
+                    style={{ borderColor: 'var(--fc-border)' }}>
               <ChevronLeft size={18} color="#667085" />
             </button>
-            <span className="font-bold text-sm min-w-0 flex-1 text-center md:min-w-32" style={{ color: '#0F1117' }}>
+            <span className="font-bold text-sm min-w-0 flex-1 text-center md:min-w-32" style={{ color: 'var(--fc-text-900)' }}>
               {MONTH_NAMES[month]} {year}
             </span>
             <button onClick={nextMonth}
                     className="w-9 h-9 rounded-xl flex items-center justify-center border transition-all hover:bg-gray-50"
-                    style={{ borderColor: '#EAECF0' }}>
+                    style={{ borderColor: 'var(--fc-border)' }}>
               <ChevronRight size={18} color="#667085" />
             </button>
           </div>
           <button onClick={() => setCurrentDate(new Date())}
                   className="shrink-0 px-3 py-2 md:px-4 rounded-xl text-sm font-semibold border transition-all hover:bg-gray-50"
-                  style={{ borderColor: '#EAECF0', color: '#5B50F0' }}>
+                  style={{ borderColor: 'var(--fc-border)', color: '#5B50F0' }}>
             Hoje
           </button>
         </div>
@@ -187,14 +187,14 @@ export default function Agenda() {
 
       <div className="flex min-w-0 flex-col gap-4 md:flex-row md:gap-5">
         {/* Calendário */}
-        <div className="w-full min-w-0 bg-white rounded-2xl border overflow-hidden md:flex-1"
-             style={{ borderColor: '#EAECF0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+        <div className="w-full min-w-0 rounded-2xl border overflow-hidden md:flex-1"
+             style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
 
           {/* Header dos dias */}
           <div className="grid grid-cols-7 border-b" style={{ borderColor: '#F3F4F6' }}>
             {DAY_NAMES.map(d => (
               <div key={d} className="py-2.5 text-center text-[10px] font-bold uppercase tracking-wide md:py-3 md:text-xs"
-                   style={{ color: '#98A2B3' }}>
+                   style={{ color: 'var(--fc-text-300)' }}>
                 {d}
               </div>
             ))}
@@ -256,7 +256,7 @@ export default function Agenda() {
                       ))}
                       {dayEvts.length > 2 && (
                         <div className="text-[9px] md:text-xs font-medium px-1"
-                             style={{ color: '#98A2B3' }}>
+                             style={{ color: 'var(--fc-text-300)' }}>
                           +{dayEvts.length - 2} mais
                         </div>
                       )}
@@ -271,29 +271,29 @@ export default function Agenda() {
         {/* Painel lateral */}
         <div className="w-full flex-shrink-0 md:w-72">
           {/* Legenda */}
-          <div className="bg-white rounded-2xl border p-4 mb-4"
-               style={{ borderColor: '#EAECF0' }}>
+          <div className="rounded-2xl border p-4 mb-4"
+               style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
             <p className="text-xs font-bold uppercase tracking-widest mb-3"
-               style={{ color: '#98A2B3' }}>Legenda</p>
+               style={{ color: 'var(--fc-text-300)' }}>Legenda</p>
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 rounded-full" style={{ background: '#2E90FA' }} />
-                <span className="text-xs font-medium" style={{ color: '#667085' }}>Visita agendada</span>
+                <span className="text-xs font-medium" style={{ color: 'var(--fc-text-500)' }}>Visita agendada</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 rounded-full" style={{ background: '#5B50F0' }} />
-                <span className="text-xs font-medium" style={{ color: '#667085' }}>Evento / Contrato</span>
+                <span className="text-xs font-medium" style={{ color: 'var(--fc-text-500)' }}>Evento / Contrato</span>
               </div>
             </div>
           </div>
 
           {/* Eventos do dia */}
           {selectedDay ? (
-            <div className="bg-white rounded-2xl border overflow-hidden"
-                 style={{ borderColor: '#EAECF0' }}>
+            <div className="rounded-2xl border overflow-hidden"
+                 style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
               <div className="px-4 py-3 border-b flex items-center justify-between"
                    style={{ borderColor: '#F3F4F6' }}>
-                <p className="font-bold text-sm" style={{ color: '#0F1117' }}>
+                <p className="font-bold text-sm" style={{ color: 'var(--fc-text-900)' }}>
                   {selectedDay} de {MONTH_NAMES[month]}
                 </p>
                 <button onClick={() => setSelectedDay(null)}>
@@ -304,7 +304,7 @@ export default function Agenda() {
               {dayEvents.length === 0 ? (
                 <div className="py-8 text-center px-4">
                   <Calendar size={24} color="#E5E7EB" className="mx-auto mb-2" />
-                  <p className="text-xs" style={{ color: '#98A2B3' }}>
+                  <p className="text-xs" style={{ color: 'var(--fc-text-300)' }}>
                     Nenhum evento neste dia
                   </p>
                 </div>
@@ -327,12 +327,12 @@ export default function Agenda() {
                             }
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-bold truncate" style={{ color: '#0F1117' }}>
+                            <p className="text-sm font-bold truncate" style={{ color: 'var(--fc-text-900)' }}>
                               {evt.title}
                             </p>
                             {evt.time && (
                               <p className="text-xs flex items-center gap-1 mt-0.5"
-                                 style={{ color: '#98A2B3' }}>
+                                 style={{ color: 'var(--fc-text-300)' }}>
                                 <Clock size={11} /> {evt.time.substring(0,5)}
                               </p>
                             )}
@@ -349,39 +349,39 @@ export default function Agenda() {
               )}
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border p-6 text-center"
-                 style={{ borderColor: '#EAECF0' }}>
+            <div className="rounded-2xl border p-6 text-center"
+                 style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
               <CalendarClock size={28} color="#E5E7EB" className="mx-auto mb-3" />
-              <p className="text-sm font-semibold mb-1" style={{ color: '#344054' }}>
+              <p className="text-sm font-semibold mb-1" style={{ color: 'var(--fc-text-700)' }}>
                 Selecione um dia
               </p>
-              <p className="text-xs" style={{ color: '#98A2B3' }}>
+              <p className="text-xs" style={{ color: 'var(--fc-text-300)' }}>
                 Clique em qualquer data para ver os eventos
               </p>
             </div>
           )}
 
           {/* Resumo do mês */}
-          <div className="bg-white rounded-2xl border p-4 mt-4"
-               style={{ borderColor: '#EAECF0' }}>
+          <div className="rounded-2xl border p-4 mt-4"
+               style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
             <p className="text-xs font-bold uppercase tracking-widest mb-3"
-               style={{ color: '#98A2B3' }}>Resumo do mês</p>
+               style={{ color: 'var(--fc-text-300)' }}>Resumo do mês</p>
             <div className="space-y-2">
               <div className="flex justify-between items-center">
-                <span className="text-xs" style={{ color: '#667085' }}>Visitas agendadas</span>
+                <span className="text-xs" style={{ color: 'var(--fc-text-500)' }}>Visitas agendadas</span>
                 <span className="text-sm font-bold" style={{ color: '#2E90FA' }}>
                   {formatCompactNumber(events.filter(e => e.type === 'visit').length)}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-xs" style={{ color: '#667085' }}>Eventos / Contratos</span>
+                <span className="text-xs" style={{ color: 'var(--fc-text-500)' }}>Eventos / Contratos</span>
                 <span className="text-sm font-bold" style={{ color: '#5B50F0' }}>
                   {formatCompactNumber(events.filter(e => e.type === 'contract').length)}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-xs" style={{ color: '#667085' }}>Total de dias com eventos</span>
-                <span className="text-sm font-bold" style={{ color: '#0F1117' }}>
+                <span className="text-xs" style={{ color: 'var(--fc-text-500)' }}>Total de dias com eventos</span>
+                <span className="text-sm font-bold" style={{ color: 'var(--fc-text-900)' }}>
                   {formatCompactNumber(new Set(events.map(e => new Date(e.date + 'T12:00:00').getDate())).size)}
                 </span>
               </div>
@@ -408,7 +408,8 @@ function EventDetailModal({ event, onClose }: { event: AgendaEvent; onClose: () 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
          style={{ background: 'rgba(15,17,23,0.55)', backdropFilter: 'blur(6px)' }}>
-      <div className="w-full max-w-md bg-white rounded-3xl overflow-hidden"
+      <div className="w-full max-w-md rounded-3xl overflow-hidden"
+           style={{ background: 'var(--fc-surface)' }}
            style={{ boxShadow: '0 25px 60px rgba(0,0,0,0.2)' }}>
 
         {/* Header colorido */}
@@ -428,7 +429,7 @@ function EventDetailModal({ event, onClose }: { event: AgendaEvent; onClose: () 
                    style={{ color: isVisit ? '#2E90FA' : '#5B50F0' }}>
                   {isVisit ? 'Visita Agendada' : 'Evento Contratado'}
                 </p>
-                <h3 className="text-lg font-extrabold" style={{ color: '#0F1117' }}>
+                <h3 className="text-lg font-extrabold" style={{ color: 'var(--fc-text-900)' }}>
                   {event.title}
                 </h3>
               </div>
@@ -512,7 +513,7 @@ function EventDetailModal({ event, onClose }: { event: AgendaEvent; onClose: () 
           )}
           <button onClick={onClose}
                   className="flex-1 py-3 rounded-xl text-sm font-semibold border"
-                  style={{ borderColor: '#EAECF0', color: '#667085' }}>
+                  style={{ borderColor: 'var(--fc-border)', color: 'var(--fc-text-500)' }}>
             Fechar
           </button>
         </div>
@@ -536,8 +537,8 @@ function DetailItem({
       </div>
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide mb-0.5"
-           style={{ color: '#98A2B3' }}>{label}</p>
-        <div className="text-sm font-medium" style={{ color: '#344054' }}>{value}</div>
+           style={{ color: 'var(--fc-text-300)' }}>{label}</p>
+        <div className="text-sm font-medium" style={{ color: 'var(--fc-text-700)' }}>{value}</div>
       </div>
     </div>
   );

@@ -948,7 +948,7 @@ export default function Visits() {
     <div className="animate-fade-in space-y-6">
       {/* Header */}
       {!isMobile && (
-      <div className="flex items-start justify-between">
+      <div className="fc-reveal flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Visitas</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Gerencie visitas presenciais ao espaço</p>
@@ -956,15 +956,15 @@ export default function Visits() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => { copyText(bookingUrl); toast.success("Link copiado!"); }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#EAECF0] bg-white hover:bg-[#F7F8FA] transition-colors"
-            style={{ color: 'var(--fc-text-700)' }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border transition-colors"
+            style={{ color: 'var(--fc-text-700)', background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}
           >
             <Link2 size={15} /> Copiar link
           </button>
           <button
             onClick={() => window.open(bookingUrl, "_blank")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#EAECF0] bg-white hover:bg-[#F7F8FA] transition-colors"
-            style={{ color: 'var(--fc-text-700)' }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border transition-colors"
+            style={{ color: 'var(--fc-text-700)', background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}
           >
             <ExternalLink size={15} /> Abrir página
           </button>
@@ -978,7 +978,7 @@ export default function Visits() {
       </div>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="fc-stagger grid grid-cols-2 md:grid-cols-5 gap-3">
         {[
           { key: "today", label: "Visitas Hoje", value: stats.visitsToday, icon: CalendarDays, iconBg: 'var(--fc-blue-bg)', iconColor: 'var(--fc-blue)' },
           { key: "scheduled_today", label: `Agendadas ${stats.spDayMonth}`, value: stats.scheduledToday, icon: Plus, iconBg: 'var(--fc-purple-bg)', iconColor: 'var(--fc-purple)' },

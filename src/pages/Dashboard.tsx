@@ -470,7 +470,7 @@ const goAgenda = useCallback(
     <div className="animate-fade-in space-y-6">
 
       {/* ─── Header ─── */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 fc-reveal">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>
             Olá, {firstName}!
@@ -606,7 +606,7 @@ const goAgenda = useCallback(
         </div>
       )}
 
-     <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+     <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 fc-stagger">
   {statCards.map((card) => (
     <div
       key={card.label}
@@ -627,10 +627,10 @@ const goAgenda = useCallback(
 </div>
 
       {/* ─── Financial cards ─── */}
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-5 fc-stagger">
         {finCards.map((card) => (
-          <div key={card.label} className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex items-center gap-3"
-               style={{ boxShadow: 'var(--fc-shadow-sm)' }}>
+          <div key={card.label} className="rounded-2xl border p-5 flex items-center gap-3"
+               style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: 'var(--fc-shadow-sm)' }}>
             <div className={`rounded-full ${card.iconBg} p-2.5 shrink-0`}>
               <card.icon size={18} className={card.iconColor} strokeWidth={2} />
             </div>
@@ -642,8 +642,8 @@ const goAgenda = useCallback(
           </div>
         ))}
         {/* Employee card */}
-        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 col-span-2 lg:col-span-1"
-             style={{ boxShadow: 'var(--fc-shadow-sm)' }}>
+        <div className="rounded-2xl border p-5 col-span-2 lg:col-span-1"
+             style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: 'var(--fc-shadow-sm)' }}>
           <div className="flex items-center gap-3 mb-2">
             <div className="rounded-full bg-violet-500/10 p-2.5 shrink-0">
               <UserRound size={18} className="text-violet-500" strokeWidth={2} />
@@ -656,57 +656,57 @@ const goAgenda = useCallback(
                  style={{ letterSpacing: '-0.3px' }}>{fmt(empTotalDue)}</p>
             </div>
           </div>
-          <p className="text-[10px] mb-2" style={{ color: '#667085' }}>
+          <p className="text-[10px] mb-2" style={{ color: 'var(--fc-text-500)' }}>
             Pago: {fmt(empTotalPaid)} · Falta: {fmt(funcFaltaDash)}
           </p>
           <div className="flex items-center gap-1.5">
             <input type="date" value={funcDateFrom} onChange={(e) => setFuncDateFrom(e.target.value)}
-                   className="text-[10px] bg-[#F7F8FA] border border-[#EAECF0] rounded-lg px-1.5 py-1 text-[#667085] w-[118px]" />
-            <span className="text-[10px]" style={{ color: '#98A2B3' }}>até</span>
+                   className="text-[10px] rounded-lg px-1.5 py-1 w-[118px]" style={{ background: 'var(--fc-bg)', border: '1px solid var(--fc-border)', color: 'var(--fc-text-500)' }} />
+            <span className="text-[10px]" style={{ color: 'var(--fc-text-300)' }}>até</span>
             <input type="date" value={funcDateTo} onChange={(e) => setFuncDateTo(e.target.value)}
-                   className="text-[10px] bg-[#F7F8FA] border border-[#EAECF0] rounded-lg px-1.5 py-1 text-[#667085] w-[118px]" />
+                   className="text-[10px] rounded-lg px-1.5 py-1 w-[118px]" style={{ background: 'var(--fc-bg)', border: '1px solid var(--fc-border)', color: 'var(--fc-text-500)' }} />
           </div>
         </div>
       </div>
 
       {/* ─── Conversion metrics ─── */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5" style={{ boxShadow: 'var(--fc-shadow-sm)' }}>
+        <div className="rounded-2xl border p-5" style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: 'var(--fc-shadow-sm)' }}>
           <div className="flex items-center gap-3 mb-4">
             <div className="rounded-xl p-2" style={{ background: 'var(--fc-blue-bg)' }}>
               <Users size={16} style={{ color: 'var(--fc-blue)' }} />
             </div>
             <div>
-              <h2 className="text-base font-bold" style={{ color: '#0F1117' }}>Visita → Contrato</h2>
-              <p className="text-[11px]" style={{ color: '#667085' }}>Taxa de conversão</p>
+              <h2 className="text-base font-bold" style={{ color: 'var(--fc-text-900)' }}>Visita → Contrato</h2>
+              <p className="text-[11px]" style={{ color: 'var(--fc-text-500)' }}>Taxa de conversão</p>
             </div>
           </div>
           <div className="flex items-end gap-4">
             <div>
-              <p className="text-3xl font-extrabold tracking-tight" style={{ color: '#5B50F0', letterSpacing: '-0.5px' }}>
+              <p className="text-3xl font-extrabold tracking-tight" style={{ color: 'var(--fc-primary)', letterSpacing: '-0.5px' }}>
                 {visitToContractRate !== null ? `${visitToContractRate}%` : "—"}
               </p>
-              <p className="text-[11px] mt-1" style={{ color: '#667085' }}>
+              <p className="text-[11px] mt-1" style={{ color: 'var(--fc-text-500)' }}>
                 {visitToContractDetail.converted} de {visitToContractDetail.visits} visitas
               </p>
             </div>
             {visitToContractRate !== null && (
-              <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: '#EEF0FD' }}>
+              <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: 'var(--fc-primary-lt)' }}>
                 <div className="h-full rounded-full transition-all duration-500"
-                     style={{ width: `${Math.min(visitToContractRate, 100)}%`, background: '#5B50F0' }} />
+                     style={{ width: `${Math.min(visitToContractRate, 100)}%`, background: 'var(--fc-primary)' }} />
               </div>
             )}
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5" style={{ boxShadow: 'var(--fc-shadow-sm)' }}>
+        <div className="rounded-2xl border p-5" style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: 'var(--fc-shadow-sm)' }}>
           <div className="flex items-center gap-3 mb-4">
             <div className="rounded-xl p-2" style={{ background: 'var(--fc-green-bg)' }}>
               <MessageCircle size={16} style={{ color: 'var(--fc-green)' }} />
             </div>
             <div>
-              <h2 className="text-base font-bold" style={{ color: '#0F1117' }}>WhatsApp → Visita</h2>
-              <p className="text-[11px]" style={{ color: '#667085' }}>Contatos vs agendamentos</p>
+              <h2 className="text-base font-bold" style={{ color: 'var(--fc-text-900)' }}>WhatsApp → Visita</h2>
+              <p className="text-[11px]" style={{ color: 'var(--fc-text-500)' }}>Contatos vs agendamentos</p>
             </div>
           </div>
 
@@ -715,7 +715,7 @@ const goAgenda = useCallback(
               <p className="text-3xl font-extrabold tracking-tight" style={{ color: '#12B76A', letterSpacing: '-0.5px' }}>
                 {whatsappToVisitRate !== null ? `${whatsappToVisitRate}%` : "—"}
               </p>
-              <p className="text-[11px] mt-1" style={{ color: '#667085' }}>
+              <p className="text-[11px] mt-1" style={{ color: 'var(--fc-text-500)' }}>
                 {whatsappToVisitDetail.visits} de {whatsappToVisitDetail.whatsapp} contatos
               </p>
             </div>
@@ -727,15 +727,15 @@ const goAgenda = useCallback(
             )}
           </div>
 
-          <div className="border-t border-[#EAECF0] pt-3">
-            <p className="text-[10px] font-semibold mb-2 uppercase tracking-wider" style={{ color: '#98A2B3' }}>
+          <div className="border-t border-border pt-3">
+            <p className="text-[10px] font-semibold mb-2 uppercase tracking-wider" style={{ color: 'var(--fc-text-300)' }}>
               Registrar contatos
             </p>
             <div className="flex gap-2">
               <Input type="date" value={waDate} onChange={(e) => handleWaDateChange(e.target.value)}
-                     className="w-36 h-8 text-xs rounded-xl border-[#EAECF0]" />
+                     className="w-36 h-8 text-xs rounded-xl border-border" />
               <Input type="number" min="0" placeholder="Qtd" value={waCount}
-                     onChange={(e) => setWaCount(e.target.value)} className="w-24 h-8 text-xs rounded-xl border-[#EAECF0]" />
+                     onChange={(e) => setWaCount(e.target.value)} className="w-24 h-8 text-xs rounded-xl border-border" />
               <Button size="sm" onClick={handleSaveWhatsAppCount} disabled={waSaving}
                       className="h-8 gap-1 text-xs px-3 rounded-xl bg-[#5B50F0] hover:bg-[#4F46E5] text-white border-0">
                 <Save size={12} /> Salvar
@@ -753,35 +753,35 @@ const goAgenda = useCallback(
       {/* ─── Bottom lists ─── */}
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Upcoming events */}
-        <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden" style={{ boxShadow: 'var(--fc-shadow-sm)' }}>
+        <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: 'var(--fc-shadow-sm)' }}>
           <div className="flex items-center justify-between px-5 py-4">
             <div>
-              <h2 className="text-base font-bold" style={{ color: '#0F1117' }}>Próximos eventos</h2>
-              <p className="text-[11px] mt-0.5" style={{ color: '#667085' }}>Agenda dos próximos dias</p>
+              <h2 className="text-base font-bold" style={{ color: 'var(--fc-text-900)' }}>Próximos eventos</h2>
+              <p className="text-[11px] mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Agenda dos próximos dias</p>
             </div>
             <button onClick={() => navigate(tenantPath("/agenda"))}
                     className="text-[11px] font-medium flex items-center gap-1 rounded-lg px-3 py-1.5 transition-colors"
-                    style={{ color: '#5B50F0', background: '#EEF0FD' }}>
+                    style={{ color: 'var(--fc-primary)', background: 'var(--fc-primary-lt)' }}>
               Ver agenda <ArrowRight size={10} />
             </button>
           </div>
-          <div className="border-t border-[#EAECF0]">
+          <div className="border-t border-border">
             {upcoming.length === 0 ? (
-              <p className="px-5 py-10 text-center text-xs" style={{ color: '#667085' }}>Nenhum evento agendado</p>
+              <p className="px-5 py-10 text-center text-xs" style={{ color: 'var(--fc-text-500)' }}>Nenhum evento agendado</p>
             ) : (
-              <div className="divide-y divide-[#F7F8FA]">
+              <div className="divide-y divide-border">
                 {upcoming.map((ev) => (
-                  <div key={ev.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#F7F8FA] transition-colors cursor-pointer" onClick={() => navigate(tenantPath("/agenda"))}>
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: '#EEF0FD' }}>
-                      <CalendarDays size={14} style={{ color: '#5B50F0' }} />
+                  <div key={ev.id} className="flex items-center gap-3 px-5 py-3.5 cursor-pointer fc-table-row-hover" onClick={() => navigate(tenantPath("/agenda"))}>
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: 'var(--fc-primary-lt)' }}>
+                      <CalendarDays size={14} style={{ color: 'var(--fc-primary)' }} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate" style={{ color: '#0F1117' }}>{ev.clientName}</p>
-                      <p className="text-[11px]" style={{ color: '#667085' }}>{ev.eventType}</p>
+                      <p className="text-sm font-semibold truncate" style={{ color: 'var(--fc-text-900)' }}>{ev.clientName}</p>
+                      <p className="text-[11px]" style={{ color: 'var(--fc-text-500)' }}>{ev.eventType}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-xs font-semibold tabular-nums" style={{ color: '#344054' }}>{formatDateBR(ev.eventDate)}</p>
-                      <p className="text-[11px]" style={{ color: '#667085' }}>{ev.eventTime}</p>
+                      <p className="text-xs font-semibold tabular-nums" style={{ color: 'var(--fc-text-700)' }}>{formatDateBR(ev.eventDate)}</p>
+                      <p className="text-[11px]" style={{ color: 'var(--fc-text-500)' }}>{ev.eventTime}</p>
                     </div>
                   </div>
                 ))}
@@ -791,28 +791,28 @@ const goAgenda = useCallback(
         </div>
 
         {/* Pending payments */}
-        <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden" style={{ boxShadow: 'var(--fc-shadow-sm)' }}>
+        <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: 'var(--fc-shadow-sm)' }}>
           <div className="flex items-center justify-between px-5 py-4">
             <div>
-              <h2 className="text-base font-bold" style={{ color: '#0F1117' }}>Pagamentos pendentes</h2>
-              <p className="text-[11px] mt-0.5" style={{ color: '#667085' }}>Aguardando confirmação</p>
+              <h2 className="text-base font-bold" style={{ color: 'var(--fc-text-900)' }}>Pagamentos pendentes</h2>
+              <p className="text-[11px] mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Aguardando confirmação</p>
             </div>
             <button onClick={() => navigate(tenantPath("/financial"))}
                     className="text-[11px] font-medium flex items-center gap-1 rounded-lg px-3 py-1.5 transition-colors"
-                    style={{ color: '#5B50F0', background: '#EEF0FD' }}>
+                    style={{ color: 'var(--fc-primary)', background: 'var(--fc-primary-lt)' }}>
               Financeiro <ArrowRight size={10} />
             </button>
           </div>
-          <div className="border-t border-[#EAECF0]">
+          <div className="border-t border-border">
             {pendingPayments.length === 0 ? (
-              <p className="px-5 py-10 text-center text-xs" style={{ color: '#667085' }}>Pagamentos em dia</p>
+              <p className="px-5 py-10 text-center text-xs" style={{ color: 'var(--fc-text-500)' }}>Pagamentos em dia</p>
             ) : (
-              <div className="divide-y divide-[#F7F8FA]">
+              <div className="divide-y divide-border">
                 {pendingPayments.map((c) => (
-                  <div key={c.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#F7F8FA] transition-colors cursor-pointer" onClick={() => navigate(tenantPath("/financial"))}>
+                  <div key={c.id} className="flex items-center gap-3 px-5 py-3.5 cursor-pointer fc-table-row-hover" onClick={() => navigate(tenantPath("/financial"))}>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate" style={{ color: '#0F1117' }}>{c.clientName}</p>
-                      <p className="text-[11px]" style={{ color: '#667085' }}>{c.eventType}</p>
+                      <p className="text-sm font-semibold truncate" style={{ color: 'var(--fc-text-900)' }}>{c.clientName}</p>
+                      <p className="text-[11px]" style={{ color: 'var(--fc-text-500)' }}>{c.eventType}</p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-sm font-bold tabular-nums" style={{ color: '#EF6820' }}>{fmt(c.remainingValue)}</p>

@@ -88,12 +88,14 @@ function SidebarNavLink({
   onClick,
   locked,
   href,
+  badge,
 }: {
   item: NavItem;
   active: boolean;
   onClick?: () => void;
   locked?: boolean;
   href: string;
+  badge?: number;
 }) {
   const Icon = item.icon;
 
@@ -115,15 +117,19 @@ function SidebarNavLink({
     <Link
       to={href}
       onClick={onClick}
-      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] transition-colors w-full ${
+      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] w-full ${
         active
-          ? "font-semibold"
-          : "text-[#667085] hover:bg-[#F7F8FA] font-medium"
+          ? "font-semibold fc-sidebar-active"
+          : "fc-sidebar-inactive font-medium"
       }`}
-      style={active ? { background: "#EEF0FD", color: "#5B50F0" } : undefined}
     >
       <Icon size={16} strokeWidth={active ? 2.2 : 1.8} />
-      {item.label}
+      <span className="flex-1">{item.label}</span>
+      {badge != null && badge > 0 && (
+        <span className="min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center px-1 shrink-0">
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
     </Link>
   );
 }
@@ -176,11 +182,12 @@ const currentLabel =
 
       {/* ─── Sidebar ─── */}
       <aside
-        className={`z-50 flex shrink-0 flex-col bg-white border-r border-[#EAECF0] w-[220px] ${
+        className={`z-50 flex shrink-0 flex-col w-[220px] ${
           isMobile
             ? "hidden"
             : "md:sticky md:top-0 md:h-screen"
         }`}
+        style={{ background: 'var(--fc-surface)', borderRight: '1px solid var(--fc-border)' }}
       >
         {/* Logo */}
         <div className="flex items-center justify-between px-5 pt-5 pb-4 shrink-0">
@@ -196,7 +203,7 @@ const currentLabel =
           )}
         </div>
 
-        <div className="mx-5 h-px bg-[#EAECF0] mb-4 shrink-0" />
+        <div className="mx-5 h-px mb-4 shrink-0" style={{ background: 'var(--fc-border)' }} />
 
         {/* Mini profile */}
         <div className="px-3 mb-4 shrink-0">
@@ -208,17 +215,17 @@ const currentLabel =
               {initials}
             </div>
             <div className="min-w-0">
-              <p className="text-[13px] font-bold truncate" style={{ color: "#0F1117" }}>
+              <p className="text-[13px] font-bold truncate" style={{ color: "var(--fc-text-900)" }}>
                 {displayName}
               </p>
-              <p className="text-[11px] truncate" style={{ color: "#667085" }}>
+              <p className="text-[11px] truncate" style={{ color: "var(--fc-text-500)" }}>
                 {tenant?.name || companyName}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="mx-5 h-px bg-[#EAECF0] mb-3 shrink-0" />
+        <div className="mx-5 h-px mb-3 shrink-0" style={{ background: 'var(--fc-border)' }} />
 
         {/* Nav */}
         <nav className="flex-1 px-3 overflow-y-auto space-y-4 min-h-0">
@@ -239,6 +246,7 @@ const currentLabel =
       active={currentPath === item.to}
       locked={locked}
       href={tenantPath(item.to)}
+      badge={undefined}
       onClick={() => {
 
         if (locked) {
@@ -261,7 +269,7 @@ const currentLabel =
           <div>
             <p
               className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: "#98A2B3" }}
+              style={{ color: "var(--fc-text-300)" }}
             >
               Financeiro
             </p>
@@ -304,7 +312,7 @@ const currentLabel =
           <div>
             <p
               className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: "#98A2B3" }}
+              style={{ color: "var(--fc-text-300)" }}
             >
               Crescimento
             </p>
@@ -346,7 +354,7 @@ const currentLabel =
 
         {/* Footer */}
         <div className="shrink-0 px-3 pb-5 pt-3">
-          <div className="mx-2 h-px bg-[#EAECF0] mb-3" />
+          <div className="mx-2 h-px mb-3" style={{ background: 'var(--fc-border)' }} />
 
           {isTrialing && (
             <button
@@ -372,7 +380,7 @@ const currentLabel =
           />
           <button
             onClick={signOut}
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] font-medium text-[#667085] hover:bg-[#F7F8FA] transition-colors w-full mt-0.5"
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] font-medium fc-sidebar-inactive transition-colors w-full mt-0.5"
           >
             <LogOut size={16} strokeWidth={1.8} />
             Sair
@@ -387,11 +395,11 @@ const currentLabel =
 
         {/* Desktop topbar */}
         <header
-          className="hidden md:flex items-center justify-between px-6 h-16 bg-white border-b border-[#EAECF0] sticky top-0 z-30"
-          style={{ boxShadow: "var(--fc-shadow-xs)" }}
+          className="hidden md:flex items-center justify-between px-6 h-16 sticky top-0 z-30 transition-colors"
+          style={{ background: 'var(--fc-surface)', borderBottom: '1px solid var(--fc-border)', boxShadow: "var(--fc-shadow-xs)" }}
         >
           <div className="flex items-center gap-3">
-            <h2 className="text-[15px] font-bold" style={{ color: "#0F1117" }}>
+            <h2 className="text-[15px] font-bold" style={{ color: "var(--fc-text-900)" }}>
               {currentLabel}
             </h2>
           </div>

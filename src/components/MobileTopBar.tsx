@@ -61,6 +61,7 @@ export default function MobileTopBar() {
         {/* Notification center */}
         <NotificationCenter />
 
+
         <button
           type="button"
           onClick={() => setProfileOpen(true)}
@@ -80,10 +81,14 @@ export default function MobileTopBar() {
           aria-label="Fechar perfil"
         />
         <div
-          className="absolute right-3 left-3 rounded-3xl border border-border bg-white p-4 shadow-2xl"
-          style={{ top: "calc(var(--safe-top) + var(--mobile-header-h) + 10px)" }}
+          className="fc-panel-enter absolute right-3 left-3 rounded-3xl border p-4 shadow-2xl"
+          style={{
+            top: "calc(var(--safe-top) + var(--mobile-header-h) + 10px)",
+            background: 'var(--fc-surface)',
+            borderColor: 'var(--fc-border)',
+          }}
         >
-          <div className="flex items-center gap-3 pb-4 border-b border-border">
+          <div className="flex items-center gap-3 pb-4" style={{ borderBottom: '1px solid var(--fc-border)' }}>
             <div
               className="flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold text-white"
               style={{ background: "linear-gradient(135deg, #5B50F0, #7A5AF8)" }}
@@ -91,7 +96,7 @@ export default function MobileTopBar() {
               {initials}
             </div>
             <div className="min-w-0">
-              <p className="font-bold text-[#0F1117] truncate">{displayName}</p>
+              <p className="font-bold truncate" style={{ color: 'var(--fc-text-900)' }}>{displayName}</p>
               <p className="text-xs text-muted-foreground truncate">{tenant?.name || companyName}</p>
             </div>
           </div>
@@ -103,7 +108,8 @@ export default function MobileTopBar() {
                 setProfileOpen(false);
                 if (tenantSlug) navigate(`/${tenantSlug}/settings`);
               }}
-              className="flex h-12 items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-[#344054] hover:bg-muted"
+              className="flex h-12 items-center gap-3 rounded-2xl px-3 text-sm font-semibold hover:bg-muted transition-colors"
+              style={{ color: 'var(--fc-text-700)' }}
             >
               <Settings size={18} /> Configurações
             </button>
@@ -114,7 +120,7 @@ export default function MobileTopBar() {
                 await signOut();
                 navigate("/auth", { replace: true });
               }}
-              className="flex h-12 items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-destructive hover:bg-destructive/10"
+              className="flex h-12 items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-destructive hover:bg-destructive/10 transition-colors"
             >
               <LogOut size={18} /> Sair da conta
             </button>

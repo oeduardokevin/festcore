@@ -85,7 +85,7 @@ export default function Budgets() {
     <FeatureGate feature="tab_budgets">
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="fc-reveal flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Orçamentos</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Gerencie seus orçamentos e propostas comerciais</p>
@@ -176,7 +176,7 @@ export default function Budgets() {
             <tbody>
               {filtered.map(b => (
                 <FcTr key={b.id}>
-                  <FcTd><span className="font-semibold" style={{ color: '#0F1117' }}>{b.clientName}</span></FcTd>
+                  <FcTd><span className="font-semibold" style={{ color: 'var(--fc-text-900)' }}>{b.clientName}</span></FcTd>
                   <FcTd>{b.eventType || "—"}</FcTd>
                   <FcTd>{fmtDate(b.eventDate)}</FcTd>
                   <FcTd className="text-right font-bold" style={{ color: '#5B50F0' }}>{fmt(b.finalTotal)}</FcTd>
@@ -192,8 +192,8 @@ export default function Budgets() {
                         { title: "PDF", icon: FileDown, onClick: () => handlePdf(b) },
                       ].map(({ title, icon: Icon, onClick }) => (
                         <button key={title} onClick={onClick} title={title}
-                                className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-[#F7F8FA] transition-colors"
-                                style={{ color: '#667085' }}>
+                                className="h-8 w-8 rounded-lg flex items-center justify-center transition-colors"
+                                style={{ color: 'var(--fc-text-500)' }}>
                           <Icon size={15} />
                         </button>
                       ))}

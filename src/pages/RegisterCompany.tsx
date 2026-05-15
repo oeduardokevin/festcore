@@ -1,12 +1,9 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage } from "@/lib/errorSanitizer";
-import { Sparkles, Loader2, ArrowLeft, ArrowRight, Check, AlertTriangle, CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { Loader2, ArrowLeft, ArrowRight, Check, AlertTriangle, CheckCircle2, Eye, EyeOff } from "lucide-react";
 
 // ─── Masks ───────────────────────────────────────────────────────────────────
 
@@ -98,24 +95,34 @@ async function generateUniqueSlug(baseName: string): Promise<string> {
 function StepIndicator({ current, total }: { current: number; total: number }) {
   const LABELS = ["Conta", "Empresa", "Endereço"];
   return (
-    <div className="flex items-center gap-0 mb-8">
+    <div className="flex items-center mb-8">
       {Array.from({ length: total }, (_, i) => (
-        <div key={i} className="flex items-center flex-1 last:flex-none">
-          <div
-            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-all duration-300"
-            style={{
-              background: i < current ? "#4F46E5" : i === current ? "linear-gradient(135deg, #4F46E5, #7C3AED)" : "#E5E7EB",
-              color: i <= current ? "#fff" : "#9CA3AF",
-            }}
-          >
-            {i < current ? <Check size={14} /> : i + 1}
+        <div key={i} className="flex items-center" style={{ flex: i < total - 1 ? "1" : "none" }}>
+          <div className="flex flex-col items-center shrink-0">
+            <div
+              className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300"
+              style={{
+                background: i < current
+                  ? "#4F46E5"
+                  : i === current
+                    ? "linear-gradient(135deg, #5B50F0, #7A5AF8)"
+                    : "#F3F4F6",
+                color: i <= current ? "#fff" : "#9CA3AF",
+                boxShadow: i === current ? "0 0 0 4px rgba(91,80,240,0.14)" : "none",
+              }}
+            >
+              {i < current ? <Check size={14} /> : i + 1}
+            </div>
+            <span
+              className="text-[10px] font-bold mt-1.5 uppercase tracking-wider transition-colors"
+              style={{ color: i <= current ? "#5B50F0" : "#9CA3AF" }}
+            >
+              {LABELS[i]}
+            </span>
           </div>
-          <span className={`ml-2 text-xs font-medium ${i <= current ? "text-indigo-700" : "text-gray-400"}`}>
-            {LABELS[i]}
-          </span>
           {i < total - 1 && (
             <div
-              className="flex-1 h-0.5 mx-3 rounded-full transition-all duration-300"
+              className="flex-1 h-0.5 mx-2 mb-5 rounded-full transition-all duration-500"
               style={{ background: i < current ? "#4F46E5" : "#E5E7EB" }}
             />
           )}
@@ -439,25 +446,35 @@ navigate(`/${slug}/dashboard`);
 }
   };
 
-  return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12"
-      style={{ background: "linear-gradient(135deg, #F0F0FF 0%, #FAF5FF 50%, #FFF0F5 100%)" }}>
-      <div className="w-full max-w-[500px]">
+  const FIELD = "w-full h-11 px-3.5 text-sm rounded-xl border border-gray-200 bg-gray-50 text-gray-900 outline-none transition-all focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 placeholder:text-gray-400";
+  const LABEL = "block text-[10px] font-bold uppercase tracking-[0.08em] text-gray-400 mb-1.5";
+  const BTN   = "linear-gradient(135deg, #4F46E5, #7C3AED)";
 
-        {/* Logo */}
-        {/* Header with Logout */}
-        <div className="flex items-center justify-between mb-8 w-full">
-          <div className="flex flex-col items-start">
-            <div
-              className="w-14 h-14 rounded-2xl flex items-center justify-center mb-2 shadow-lg"
-              style={{ background: "linear-gradient(135deg, #4F46E5, #9333EA)" }}
-            >
-              <Sparkles size={24} className="text-white" strokeWidth={1.5} />
+  return (
+    <>
+      <style>{`
+        @keyframes reg-enter {
+          from { opacity: 0; transform: translateY(14px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        .reg-enter { animation: reg-enter 0.36s cubic-bezier(0.16, 1, 0.3, 1) both; }
+      `}</style>
+
+    <div className="min-h-screen flex items-center justify-center px-4 py-10"
+         style={{ background: "linear-gradient(145deg, #EEF2FF 0%, #F5F0FF 55%, #FFF0F9 100%)" }}>
+      <div className="w-full max-w-[520px]">
+
+        {/* Top bar */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-md"
+                 style={{ background: "linear-gradient(135deg, #4F46E5, #7C3AED)" }}>
+              <img src="/images/festcore-logo-transparent.png" alt="FestCore" className="h-7 w-7 object-contain" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight" style={{ color: "#111827" }}>
-              FestCore
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">Cadastre sua empresa e comece o trial gratuito</p>
+            <div>
+              <p className="text-sm font-extrabold tracking-tight" style={{ color: "#111827" }}>FestCore</p>
+              <p className="text-[11px] text-gray-400">Trial gratuito · 7 dias sem cobrança</p>
+            </div>
           </div>
           <button
             onClick={async () => {
@@ -465,206 +482,212 @@ navigate(`/${slug}/dashboard`);
               localStorage.removeItem("tenant_slug");
               navigate('/auth');
             }}
-            className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-gray-900 transition-colors"
+            className="text-sm font-semibold text-gray-400 hover:text-gray-700 px-3 py-2 rounded-xl hover:bg-white/70 transition-all"
           >
             Sair
           </button>
         </div>
 
-        {/* Success screen */}
+        {/* Success */}
         {success && (
-          <div className="bg-white rounded-3xl shadow-xl border border-white/60 p-8 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-green-50 flex items-center justify-center mx-auto mb-4">
-              <CheckCircle2 size={32} color="#16A34A" />
+          <div className="bg-white rounded-3xl shadow-xl border border-white/80 p-10 text-center">
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5"
+                 style={{ background: "#F0FDF4", border: "1.5px solid #BBF7D0" }}>
+              <CheckCircle2 size={32} className="text-green-600" />
             </div>
-            <h2 className="text-xl font-extrabold mb-2" style={{ color: '#0F1117' }}>
-              Empresa cadastrada!
-            </h2>
-            <p className="text-sm mb-5" style={{ color: '#667085' }}>
+            <h2 className="text-xl font-extrabold mb-2" style={{ color: "#111827" }}>Empresa cadastrada!</h2>
+            <p className="text-sm text-gray-400 mb-7 leading-relaxed max-w-[280px] mx-auto">
               Verifique seu e-mail para confirmar o cadastro e acessar a plataforma.
             </p>
-            <a
-              href="/auth"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-white"
-              style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}
-            >
+            <a href="/auth"
+               className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold text-white"
+               style={{ background: BTN, boxShadow: "0 4px 16px rgba(91,80,240,0.28)" }}>
               Ir para o login →
             </a>
           </div>
         )}
 
-        {/* Card */}
+        {/* Main card */}
         {!success && (
-        <div className="bg-white rounded-3xl shadow-xl border border-white/60 p-8">
-          <StepIndicator current={step} total={3} />
+          <div className="bg-white rounded-3xl shadow-xl border border-white/80 overflow-hidden">
+            <div className="px-8 pt-8 pb-2">
+              <StepIndicator current={step} total={3} />
+            </div>
 
-          {/* Step 0 — Account */}
-          {step === 0 && (
-            <form onSubmit={handleNext} className="space-y-4">
-              <h2 className="text-lg font-bold text-gray-900 mb-4">Crie sua conta</h2>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Nome completo</Label>
-                <Input value={name} onChange={e => setName(e.target.value)} placeholder="Seu nome" required className="h-11 rounded-xl" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">E-mail</Label>
-                <Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="seu@email.com" required className="h-11 rounded-xl" />
-              </div>
-              <div className="grid grid-cols-2 gap-3 relative">
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Senha</Label>
-                  <div className="relative">
-                    <Input type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} className="h-11 rounded-xl pr-10" />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Confirmar</Label>
-                  <div className="relative">
-                    <Input type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="••••••••" required className="h-11 rounded-xl pr-10" />
-                    {/* BUG-018: eye toggle for confirm password */}
-                    <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
-                      {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-                {password && confirmPassword && password !== confirmPassword && (
-                  <div className="col-span-2 text-xs font-semibold mt-1 flex items-center gap-1.5" style={{ color: '#C01048' }}>
-                    <AlertTriangle size={14} /> As senhas digitadas não são iguais
-                  </div>
-                )}
-              </div>
-              <Button type="submit" className="w-full h-11 rounded-xl gap-2 text-white border-0" style={{ background: "linear-gradient(135deg, #4F46E5, #7C3AED)" }}>
-                Próximo <ArrowRight size={15} />
-              </Button>
-            </form>
-          )}
+            <div className="px-8 pb-8">
 
-          {/* Step 1 — Company */}
-          {step === 1 && (
-            <form onSubmit={handleNext} className="space-y-4">
-              <h2 className="text-lg font-bold text-gray-900 mb-4">Dados da empresa</h2>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Nome da empresa</Label>
-                <Input value={companyName} onChange={e => setCompanyName(e.target.value)} placeholder="Espaço Festas Exemplo" required className="h-11 rounded-xl" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">CNPJ</Label>
-                <Input value={cnpj} onChange={e => setCnpj(cnpjMask(e.target.value))} placeholder="00.000.000/0000-00" className="h-11 rounded-xl" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Telefone</Label>
-                  <Input value={phone} onChange={e => setPhone(phoneMask(e.target.value))} placeholder="(00) 00000-0000" className="h-11 rounded-xl" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">E-mail comercial</Label>
-                  <Input type="email" value={companyEmail} onChange={e => setCompanyEmail(e.target.value)} placeholder="contato@empresa.com" className="h-11 rounded-xl" />
-                </div>
-              </div>
-              <div className="flex gap-3">
-                <Button type="button" variant="outline" onClick={handleBack} className="flex-1 h-11 rounded-xl gap-2">
-                  <ArrowLeft size={15} /> Voltar
-                </Button>
-                <Button type="submit" className="flex-1 h-11 rounded-xl gap-2 text-white border-0" style={{ background: "linear-gradient(135deg, #4F46E5, #7C3AED)" }}>
-                  Próximo <ArrowRight size={15} />
-                </Button>
-              </div>
-            </form>
-          )}
+              {/* ── Step 0: Conta ── */}
+              {step === 0 && (
+                <form key="s0" onSubmit={handleNext} className="reg-enter space-y-4">
+                  <div className="mb-5">
+                    <h2 className="text-xl font-extrabold" style={{ color: "#111827" }}>Crie sua conta</h2>
+                    <p className="text-sm text-gray-400 mt-0.5">Acesso pessoal ao sistema</p>
+                  </div>
 
-          {/* Step 2 — Address */}
-          {step === 2 && (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <h2 className="text-lg font-bold text-gray-900 mb-4">Endereço do espaço</h2>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">CEP</Label>
-                <div className="relative">
-                  <Input
-                    value={cep}
-                    onChange={e => handleCepChange(e.target.value)}
-                    placeholder="00000-000"
-                    required
-                    className="h-11 rounded-xl pr-10"
-                  />
-                  {cepLoading && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-gray-400" />}
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Rua</Label>
-                <Input value={street} onChange={e => setStreet(e.target.value)} placeholder="Rua / Avenida" className="h-11 rounded-xl" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Número</Label>
-                  <Input value={number} onChange={e => setNumber(e.target.value)} placeholder="123" className="h-11 rounded-xl" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Complemento</Label>
-                  <Input value={complement} onChange={e => setComplement(e.target.value)} placeholder="Sala, andar…" className="h-11 rounded-xl" />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Bairro</Label>
-                <Input value={neighborhood} onChange={e => setNeighborhood(e.target.value)} placeholder="Bairro" className="h-11 rounded-xl" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Cidade</Label>
-                  <Input value={city} onChange={e => setCity(e.target.value)} placeholder="Cidade" required className="h-11 rounded-xl" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Estado</Label>
-                  <Input value={state} onChange={e => setState(e.target.value)} placeholder="UF" maxLength={2} className="h-11 rounded-xl uppercase" />
-                </div>
-              </div>
-              {error && (
-                <div className="flex items-center gap-2 p-3 rounded-xl text-sm font-medium"
-                     style={{ background: '#FFF1F3', color: '#C01048', border: '1px solid #FECDD6' }}>
-                  <AlertTriangle size={15} />
-                  {error}
-                </div>
+                  <div>
+                    <label className={LABEL}>Nome completo</label>
+                    <input className={FIELD} value={name} onChange={e => setName(e.target.value)} placeholder="Seu nome" required />
+                  </div>
+                  <div>
+                    <label className={LABEL}>E-mail</label>
+                    <input type="email" className={FIELD} value={email} onChange={e => setEmail(e.target.value)} placeholder="seu@email.com" required autoComplete="email" />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={LABEL}>Senha</label>
+                      <div className="relative">
+                        <input type={showPassword ? "text" : "password"} className={`${FIELD} pr-10`} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} autoComplete="new-password" />
+                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className={LABEL}>Confirmar</label>
+                      <div className="relative">
+                        <input type={showConfirmPassword ? "text" : "password"} className={`${FIELD} pr-10`} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="••••••••" required autoComplete="new-password" />
+                        <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                          {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  {password && confirmPassword && password !== confirmPassword && (
+                    <div className="flex items-center gap-1.5 text-xs font-semibold -mt-1" style={{ color: "#C01048" }}>
+                      <AlertTriangle size={13} /> As senhas digitadas não são iguais
+                    </div>
+                  )}
+
+                  <button type="submit" className="w-full h-12 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 mt-1 transition-opacity active:scale-[0.98]"
+                          style={{ background: BTN, boxShadow: "0 4px 14px rgba(91,80,240,0.28)" }}>
+                    Próximo <ArrowRight size={15} />
+                  </button>
+                </form>
               )}
-              <div className="flex gap-3">
-                <Button type="button" variant="outline" onClick={handleBack} className="flex-1 h-11 rounded-xl gap-2" disabled={loading}>
-                  <ArrowLeft size={15} /> Voltar
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 h-11 rounded-xl gap-2 text-white border-0"
-                  style={{ background: loading ? "#6366F1" : "linear-gradient(135deg, #4F46E5, #7C3AED)" }}
-                >
-                  {loading ? (
-                    <span className="flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      {
-  loadingStep === 'auth' && 'Criando conta...'
-}
 
-{
-  loadingStep === 'tenant' && 'Criando empresa...'
-}
+              {/* ── Step 1: Empresa ── */}
+              {step === 1 && (
+                <form key="s1" onSubmit={handleNext} className="reg-enter space-y-4">
+                  <div className="mb-5">
+                    <h2 className="text-xl font-extrabold" style={{ color: "#111827" }}>Dados da empresa</h2>
+                    <p className="text-sm text-gray-400 mt-0.5">Informações do seu espaço</p>
+                  </div>
 
-{
-  loadingStep === 'membership' && 'Vinculando usuário...'
-}
+                  <div>
+                    <label className={LABEL}>Nome da empresa</label>
+                    <input className={FIELD} value={companyName} onChange={e => setCompanyName(e.target.value)} placeholder="Espaço Festas Exemplo" required />
+                  </div>
+                  <div>
+                    <label className={LABEL}>CNPJ <span className="normal-case font-normal text-gray-300">(opcional)</span></label>
+                    <input className={FIELD} value={cnpj} onChange={e => setCnpj(cnpjMask(e.target.value))} placeholder="00.000.000/0000-00" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={LABEL}>Telefone</label>
+                      <input className={FIELD} value={phone} onChange={e => setPhone(phoneMask(e.target.value))} placeholder="(00) 00000-0000" />
+                    </div>
+                    <div>
+                      <label className={LABEL}>E-mail comercial</label>
+                      <input type="email" className={FIELD} value={companyEmail} onChange={e => setCompanyEmail(e.target.value)} placeholder="contato@empresa.com" />
+                    </div>
+                  </div>
 
-{
-  loadingStep === 'onboarding' && 'Preparando painel...'
-}
-                    </span>
-                  ) : <><Check size={15} /> Finalizar cadastro</>}
-                </Button>
-              </div>
-            </form>
-          )}
-        </div>
+                  <div className="flex gap-3 pt-1">
+                    <button type="button" onClick={handleBack}
+                            className="flex-1 h-12 rounded-2xl text-sm font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
+                      <ArrowLeft size={14} /> Voltar
+                    </button>
+                    <button type="submit"
+                            className="flex-1 h-12 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-opacity active:scale-[0.98]"
+                            style={{ background: BTN, boxShadow: "0 4px 14px rgba(91,80,240,0.28)" }}>
+                      Próximo <ArrowRight size={15} />
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* ── Step 2: Endereço ── */}
+              {step === 2 && (
+                <form key="s2" onSubmit={handleSubmit} className="reg-enter space-y-4">
+                  <div className="mb-5">
+                    <h2 className="text-xl font-extrabold" style={{ color: "#111827" }}>Endereço do espaço</h2>
+                    <p className="text-sm text-gray-400 mt-0.5">Para o mapa de visitas e agendamentos</p>
+                  </div>
+
+                  <div>
+                    <label className={LABEL}>CEP</label>
+                    <div className="relative">
+                      <input className={`${FIELD} pr-10`} value={cep} onChange={e => handleCepChange(e.target.value)} placeholder="00000-000" required />
+                      {cepLoading && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-gray-400" />}
+                    </div>
+                  </div>
+                  <div>
+                    <label className={LABEL}>Rua</label>
+                    <input className={FIELD} value={street} onChange={e => setStreet(e.target.value)} placeholder="Rua / Avenida" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={LABEL}>Número</label>
+                      <input className={FIELD} value={number} onChange={e => setNumber(e.target.value)} placeholder="123" />
+                    </div>
+                    <div>
+                      <label className={LABEL}>Complemento</label>
+                      <input className={FIELD} value={complement} onChange={e => setComplement(e.target.value)} placeholder="Sala, andar…" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={LABEL}>Bairro</label>
+                    <input className={FIELD} value={neighborhood} onChange={e => setNeighborhood(e.target.value)} placeholder="Bairro" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={LABEL}>Cidade</label>
+                      <input className={FIELD} value={city} onChange={e => setCity(e.target.value)} placeholder="Cidade" required />
+                    </div>
+                    <div>
+                      <label className={LABEL}>Estado</label>
+                      <input className={`${FIELD} uppercase`} value={state} onChange={e => setState(e.target.value)} placeholder="UF" maxLength={2} />
+                    </div>
+                  </div>
+
+                  {error && (
+                    <div className="flex items-start gap-2.5 p-3.5 rounded-xl text-sm font-medium"
+                         style={{ background: "#FFF1F3", color: "#C01048", border: "1px solid #FECDD6" }}>
+                      <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                      {error}
+                    </div>
+                  )}
+
+                  <div className="flex gap-3 pt-1">
+                    <button type="button" onClick={handleBack} disabled={loading}
+                            className="flex-1 h-12 rounded-2xl text-sm font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
+                      <ArrowLeft size={14} /> Voltar
+                    </button>
+                    <button type="submit" disabled={loading}
+                            className="flex-1 h-12 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-opacity disabled:opacity-70 active:scale-[0.98]"
+                            style={{ background: BTN, boxShadow: "0 4px 14px rgba(91,80,240,0.28)" }}>
+                      {loading ? (
+                        <>
+                          <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          {loadingStep === "auth" && "Criando conta..."}
+                          {loadingStep === "tenant" && "Criando empresa..."}
+                          {loadingStep === "membership" && "Vinculando..."}
+                          {loadingStep === "onboarding" && "Preparando painel..."}
+                        </>
+                      ) : (
+                        <><Check size={15} /> Finalizar cadastro</>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+            </div>
+          </div>
         )}
 
-        <p className="text-center text-xs text-gray-400 mt-6">
+        <p className="text-center text-xs text-gray-400 mt-5">
           Já tem uma conta?{" "}
           <Link to="/auth" className="font-semibold hover:underline" style={{ color: "#4F46E5" }}>
             Fazer login
@@ -672,5 +695,6 @@ navigate(`/${slug}/dashboard`);
         </p>
       </div>
     </div>
+    </>
   );
 }

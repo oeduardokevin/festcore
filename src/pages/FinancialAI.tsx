@@ -12,8 +12,9 @@ import { toast } from "sonner";
 import {
   Brain, TrendingUp, TrendingDown, Wallet, Target, AlertTriangle,
   CheckCircle2, Plus, Sparkles, Calculator, CreditCard, Send, Loader2, Trash2,
-  CalendarRange, BarChart3, PieChart as PieIcon, Percent, Trophy, Upload, Pencil, X, Search, Receipt
+  CalendarRange, BarChart3, PieChart as PieIcon, Percent, Trophy, Upload, Pencil, X, Search, Receipt, FileDown
 } from "lucide-react";
+import { exportFinancialPDF } from "@/lib/financialPdf";
 import { FeatureGate } from "@/components/FeatureGate";
 import ImportStatementModal from "@/components/ImportStatementModal";
 import ImportReceiptModal from "@/components/ImportReceiptModal";
@@ -309,6 +310,30 @@ export default function FinancialAI() {
           <ImportReceiptButton onImported={loadAll} />
           <ImportStatementButton onImported={loadAll} />
           <SimulatorDialog kpis={kpis} />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              exportFinancialPDF({
+                periodLabel,
+                periodStart,
+                periodEnd,
+                recebidoMes: kpis.recebidoMes,
+                despesasMes: kpis.despesasMes,
+                lucroAtual: kpis.lucroAtual,
+                lucroProjetado: kpis.lucroProjetado,
+                receitaProjetada: kpis.receitaProjetada,
+                aReceberMes: kpis.aReceberMes,
+                aReceberTotal: kpis.aReceberTotal,
+                compromissos90d: kpis.compromissos90d,
+                margem: kpis.margem,
+                caixaAtual: kpis.caixaAtual,
+              })
+            }
+          >
+            <FileDown className="h-4 w-4 mr-1" />
+            Exportar PDF
+          </Button>
         </div>
       </header>
 

@@ -361,15 +361,15 @@ export default function Contracts() {
   return (
     <div className="animate-fade-in space-y-6">
       {!isMobile && (
-        <div className="flex items-start justify-between">
+        <div className="fc-reveal flex items-start justify-between">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Contratos</h1>
             <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Gestão de contratos e eventos</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setImportOpen(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#EAECF0] bg-white hover:bg-[#F7F8FA] transition-colors"
-                    style={{ color: '#344054' }}>
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border transition-colors"
+                    style={{ color: 'var(--fc-text-700)', background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
               <Upload size={15} /> Importar PDF
             </button>
             <button onClick={openNew}
@@ -381,7 +381,7 @@ export default function Contracts() {
       )}
 
       {/* Stats cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="fc-stagger grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { key: "created_today", value: contractsToday, label: "Hoje", iconBg: 'var(--fc-blue-bg)', iconColor: 'var(--fc-blue)', Icon: CalendarCheck },
           { key: "created_month", value: contractsThisMonth, label: "Este mês", iconBg: 'var(--fc-green-bg)', iconColor: 'var(--fc-green)', Icon: FileText },
@@ -579,7 +579,7 @@ export default function Contracts() {
                     <FcTr key={c.id} className={isCancelled ? "opacity-50" : ""}>
                       <FcTd>
                         <div>
-                          <p className="font-semibold" style={{ color: '#0F1117' }}>{clientMap[c.clientId]?.name || "—"}</p>
+                          <p className="font-semibold" style={{ color: 'var(--fc-text-900)' }}>{clientMap[c.clientId]?.name || "—"}</p>
                           <div className="flex items-center gap-1.5">
                             <p className="text-xs" style={{ color: 'var(--fc-text-500)' }}>{c.eventType}</p>
                             <AttributionBadge origin={c.source} compact />
@@ -601,11 +601,11 @@ export default function Contracts() {
                       </FcTd>
                       <FcTd>
                         <div className="flex items-center justify-center gap-1">
-                          <button className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-[#F7F8FA] transition-colors" style={{ color: '#667085' }} onClick={() => setDetailId(c.id)} title="Ver">
+                          <button className="h-8 w-8 rounded-lg flex items-center justify-center transition-colors" style={{ color: 'var(--fc-text-500)' }} onClick={() => setDetailId(c.id)} title="Ver">
                             <Eye size={15} />
                           </button>
                           {!isCancelled && (
-                            <button className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-[#F7F8FA] transition-colors" style={{ color: '#667085' }} onClick={() => openEdit(c)} title="Editar">
+                            <button className="h-8 w-8 rounded-lg flex items-center justify-center transition-colors" style={{ color: 'var(--fc-text-500)' }} onClick={() => openEdit(c)} title="Editar">
                               <Pencil size={15} />
                             </button>
                           )}

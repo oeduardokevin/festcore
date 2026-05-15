@@ -267,7 +267,7 @@ export default function Clients() {
   return (
     <div className="animate-fade-in space-y-6">
       {!isMobile && (
-        <div className="flex items-start justify-between">
+        <div className="fc-reveal flex items-start justify-between">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Clientes</h1>
             <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>
@@ -281,7 +281,7 @@ export default function Clients() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="fc-stagger grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
             key: "total",
@@ -325,7 +325,7 @@ export default function Clients() {
 
       <div className={isMobile ? "flex items-center gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-[minmax(260px,1fr)_180px_180px]"}>
         <div className={isMobile ? "relative min-w-0 flex-1" : "relative"}>
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#98A2B3' }} />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--fc-text-300)' }} />
           <Input placeholder="Buscar por nome, CPF ou telefone"
                  className={isMobile ? "pl-9 h-9 text-sm rounded-lg border-[#EAECF0] bg-white focus:border-[#5B50F0]" : "pl-9 h-10 text-sm rounded-xl border-[#EAECF0] bg-white focus:border-[#5B50F0]"}
                  value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -428,7 +428,7 @@ export default function Clients() {
               ) : (
                 filtered.map((c) => (
                   <FcTr key={c.id}>
-                    <FcTd><span className="font-semibold" style={{ color: '#0F1117' }}>{c.name}</span></FcTd>
+                    <FcTd><span className="font-semibold" style={{ color: 'var(--fc-text-900)' }}>{c.name}</span></FcTd>
                     <FcTd className="hidden sm:table-cell tabular-nums">{c.cpf ? cpfMask(c.cpf) : "—"}</FcTd>
                     <FcTd className="hidden md:table-cell">{c.phone ? phoneMask(c.phone) : "—"}</FcTd>
                     <FcTd className="hidden lg:table-cell">
@@ -440,15 +440,15 @@ export default function Clients() {
                           {c.utmSource}
                         </span>
                       ) : (
-                        <span className="text-xs" style={{ color: '#98A2B3' }}>Não definido</span>
+                        <span className="text-xs" style={{ color: 'var(--fc-text-300)' }}>Não definido</span>
                       )}
                     </FcTd>
                     <FcTd className="hidden xl:table-cell max-w-[250px] truncate">{getDisplayAddress(c)}</FcTd>
                     <FcTd className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button onClick={() => openEdit(c)}
-                                className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-[#F7F8FA] transition-colors"
-                                style={{ color: '#667085' }}>
+                                className="h-8 w-8 rounded-lg flex items-center justify-center transition-colors"
+                                style={{ color: 'var(--fc-text-500)' }}>
                           <Pencil size={14} />
                         </button>
                         <button onClick={() => handleDeleteRequest(c)}

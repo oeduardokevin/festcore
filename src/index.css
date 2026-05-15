@@ -114,6 +114,18 @@ input[type="datetime-local"] {
     --fc-r-lg:  14px;
     --fc-r-xl:  18px;
     --fc-r-2xl: 24px;
+
+    /* Sidebar nav active state */
+    --fc-sidebar-active-bg:   #EEF0FD;
+    --fc-sidebar-active-text: #5B50F0;
+
+    /* Status badge colors */
+    --status-green-bg:    #ECFDF3; --status-green-text:    #027A48; --status-green-border:    #ABEFC6;
+    --status-amber-bg:    #FFFAEB; --status-amber-text:    #B54708; --status-amber-border:    #FEDF89;
+    --status-purple-bg:   #F4F3FF; --status-purple-text:   #5925DC; --status-purple-border:   #D9D6FE;
+    --status-red-bg:      #FFF1F3; --status-red-text:      #C01048; --status-red-border:      #FECDD6;
+    --status-blue-bg:     #EFF8FF; --status-blue-text:     #1849A9; --status-blue-border:     #B2DDFF;
+    --status-default-bg:  #F7F8FA; --status-default-text:  #667085; --status-default-border:  #EAECF0;
   }
 
   .dark {
@@ -123,30 +135,73 @@ input[type="datetime-local"] {
     --card-foreground: 0 0% 96%;
     --popover: 220 14% 10%;
     --popover-foreground: 0 0% 96%;
-    --primary: 158 50% 38%;
+    --primary: 245 85% 70%;
     --primary-foreground: 0 0% 100%;
     --secondary: 220 10% 14%;
     --secondary-foreground: 0 0% 96%;
     --muted: 220 10% 14%;
     --muted-foreground: 220 9% 60%;
-    --accent: 158 12% 16%;
+    --accent: 245 20% 18%;
     --accent-foreground: 0 0% 96%;
-    --destructive: 0 55% 45%;
+    --destructive: 0 55% 55%;
     --destructive-foreground: 0 0% 100%;
     --border: 220 10% 18%;
     --input: 220 10% 18%;
-    --ring: 158 50% 38%;
-    --sidebar-background: 158 50% 8%;
+    --ring: 245 85% 70%;
+    --sidebar-background: 220 14% 8%;
     --sidebar-foreground: 0 0% 96%;
-    --sidebar-primary: 158 50% 22%;
+    --sidebar-primary: 245 85% 70%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 158 30% 14%;
+    --sidebar-accent: 245 20% 14%;
     --sidebar-accent-foreground: 0 0% 96%;
-    --sidebar-border: 158 25% 18%;
-    --sidebar-ring: 158 50% 30%;
+    --sidebar-border: 220 10% 18%;
+    --sidebar-ring: 245 85% 65%;
+    --success: 142 60% 50%;
+    --warning: 38 80% 55%;
+    --danger: 0 72% 60%;
     --gold: 36 38% 60%;
     --gold-light: 36 45% 78%;
     --gold-dark: 36 42% 40%;
+
+    /* FC Design System — Dark Mode */
+    --fc-primary:    #7B72F8;
+    --fc-primary-lt: #1C1A38;
+    --fc-primary-md: #33308A;
+
+    --fc-bg:       #0E1015;
+    --fc-surface:  #161921;
+    --fc-border:   #252A36;
+    --fc-border-md:#343B4A;
+
+    --fc-text-900: #F0F2F7;
+    --fc-text-700: #C2C8D6;
+    --fc-text-500: #828A9A;
+    --fc-text-300: #525B6B;
+
+    --fc-green-bg:  #052E17; --fc-green:  #4ADE80; --fc-green-dk:  #86EFAC;
+    --fc-blue-bg:   #051528; --fc-blue:   #60A5FA; --fc-blue-dk:   #93C5FD;
+    --fc-pink-bg:   #200A10; --fc-pink:   #FB7185; --fc-pink-dk:   #FDA4AF;
+    --fc-orange-bg: #1F0D04; --fc-orange: #FB923C; --fc-orange-dk: #FCA974;
+    --fc-yellow-bg: #1A1102; --fc-yellow: #FBBF24; --fc-yellow-dk: #FDE68A;
+    --fc-purple-bg: #150F28; --fc-purple: #A78BFA; --fc-purple-dk: #C4B5FD;
+
+    --fc-shadow-xs: 0 1px 2px rgba(0,0,0,0.45);
+    --fc-shadow-sm: 0 1px 3px rgba(0,0,0,0.5), 0 1px 2px rgba(0,0,0,0.35);
+    --fc-shadow-md: 0 4px 8px -2px rgba(0,0,0,0.5), 0 2px 4px -2px rgba(0,0,0,0.35);
+    --fc-shadow-lg: 0 12px 16px -4px rgba(0,0,0,0.5), 0 4px 6px -2px rgba(0,0,0,0.3);
+    --fc-shadow-xl: 0 20px 24px -4px rgba(0,0,0,0.55), 0 8px 8px -4px rgba(0,0,0,0.3);
+
+    /* Sidebar nav active state */
+    --fc-sidebar-active-bg:   #1C1A38;
+    --fc-sidebar-active-text: #A599FF;
+
+    /* Status badge colors — dark */
+    --status-green-bg:    #052E17; --status-green-text:    #4ADE80; --status-green-border:    #065F30;
+    --status-amber-bg:    #1C1000; --status-amber-text:    #FBBF24; --status-amber-border:    #3D2700;
+    --status-purple-bg:   #150F28; --status-purple-text:   #A78BFA; --status-purple-border:   #2D1F4A;
+    --status-red-bg:      #1A0208; --status-red-text:      #FB7185; --status-red-border:      #3B040D;
+    --status-blue-bg:     #030D1A; --status-blue-text:     #60A5FA; --status-blue-border:     #0A1F36;
+    --status-default-bg:  #1A1D27; --status-default-text:  #828A9A; --status-default-border:  #252A36;
   }
 }
 
@@ -170,6 +225,7 @@ input[type="datetime-local"] {
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.25s ease, color 0.2s ease;
   }
 
   h1, h2, h3, h4 {
@@ -261,6 +317,109 @@ input[type="datetime-local"] {
     transition: box-shadow 0.25s ease, transform 0.25s ease;
   }
 
+  /* ─── FC Motion System ──────────────────────────────────── */
+
+  /* Sidebar nav states — CSS-var-driven for dark mode */
+  .fc-sidebar-active {
+    background: var(--fc-sidebar-active-bg) !important;
+    color: var(--fc-sidebar-active-text) !important;
+  }
+  .fc-sidebar-inactive {
+    color: var(--fc-text-500);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  @media (hover: hover) {
+    .fc-sidebar-inactive:hover { background: var(--fc-bg); }
+  }
+
+  /* Reveal: fade + slight lift */
+  .fc-reveal {
+    animation: fc-reveal-anim 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Stagger grid */
+  .fc-stagger > * {
+    opacity: 0;
+    animation: fc-reveal-anim 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .fc-stagger > *:nth-child(1) { animation-delay: 0ms; }
+  .fc-stagger > *:nth-child(2) { animation-delay: 55ms; }
+  .fc-stagger > *:nth-child(3) { animation-delay: 110ms; }
+  .fc-stagger > *:nth-child(4) { animation-delay: 165ms; }
+  .fc-stagger > *:nth-child(5) { animation-delay: 220ms; }
+  .fc-stagger > *:nth-child(6) { animation-delay: 275ms; }
+  .fc-stagger > *:nth-child(7) { animation-delay: 330ms; }
+  .fc-stagger > *:nth-child(8) { animation-delay: 385ms; }
+
+  /* Card hover elevation */
+  .fc-card-hover {
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s ease;
+  }
+  @media (hover: hover) {
+    .fc-card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.09), 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .dark .fc-card-hover:hover {
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35), 0 2px 8px rgba(0,0,0,0.25);
+    }
+  }
+
+  /* Clickable card */
+  .fc-card-clickable {
+    cursor: pointer;
+    transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  @media (hover: hover) {
+    .fc-card-clickable:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+    }
+    .dark .fc-card-clickable:hover {
+      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    }
+  }
+  .fc-card-clickable:active { transform: scale(0.99); }
+
+  /* Icon microinteraction */
+  .fc-icon-motion {
+    transition: transform 0.15s ease;
+  }
+  @media (hover: hover) {
+    .fc-card-hover:hover .fc-icon-motion,
+    .fc-card-clickable:hover .fc-icon-motion {
+      transform: scale(1.1);
+    }
+  }
+
+  /* Table row hover */
+  .fc-table-row-hover {
+    transition: background-color 0.12s ease;
+  }
+  .fc-table-row-hover:hover {
+    background-color: var(--fc-bg);
+  }
+
+  /* Panel/modal enter */
+  .fc-panel-enter {
+    animation: fc-scale-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Soft glow for important cards */
+  .fc-soft-glow {
+    box-shadow: 0 0 0 3px rgba(91, 80, 240, 0.08), 0 4px 16px rgba(91, 80, 240, 0.06);
+  }
+  .dark .fc-soft-glow {
+    box-shadow: 0 0 0 1px rgba(123, 114, 248, 0.18), 0 4px 16px rgba(0,0,0,0.35);
+  }
+
+  /* Focus ring */
+  .fc-focus-ring:focus-visible {
+    outline: 2px solid var(--fc-primary);
+    outline-offset: 2px;
+    border-radius: var(--fc-r-sm);
+  }
+
   .stagger-fade-in > * {
     opacity: 0;
     animation: fade-in 0.4s ease-out forwards;
@@ -305,4 +464,23 @@ input[type="datetime-local"] {
   0% { transform: scale(1); opacity: 0.4; }
   50% { transform: scale(1.6); opacity: 0; }
   100% { transform: scale(1); opacity: 0; }
+}
+
+@keyframes fc-reveal-anim {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fc-scale-in {
+  from { opacity: 0; transform: scale(0.97) translateY(4px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Theme transition — only on sidebar, topbar, cards so body doesn't bleed into everything */
+.dark,
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
 }

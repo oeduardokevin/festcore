@@ -178,12 +178,12 @@ export default function Financial() {
   return (
     <div className="min-w-0 overflow-hidden">
       {/* Header */}
-      <div className="flex items-start justify-between mb-6">
+      <div className="flex items-start justify-between mb-6 fc-reveal">
         <div>
-          <h1 className="text-2xl font-extrabold" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
+          <h1 className="text-2xl font-extrabold" style={{ color: 'var(--fc-text-900)', letterSpacing: '-0.4px' }}>
             Financeiro
           </h1>
-          <p className="text-sm mt-0.5" style={{ color: '#667085' }}>
+          <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>
             Controle suas entradas e saídas
           </p>
         </div>
@@ -204,7 +204,7 @@ export default function Financial() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 mb-6 md:grid-cols-4 md:gap-4">
+      <div className="grid grid-cols-2 gap-3 mb-6 md:grid-cols-4 md:gap-4 fc-stagger">
         {[
           {
             label: 'Receita do mês',
@@ -240,27 +240,27 @@ export default function Financial() {
           },
         ].map(card => (
           <div key={card.label}
-               className="bg-white rounded-2xl border p-3 md:p-5 flex items-center gap-3 md:gap-4 min-w-0"
-               style={{ borderColor: '#EAECF0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+               className="rounded-2xl border p-3 md:p-5 flex items-center gap-3 md:gap-4 min-w-0"
+               style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
             <div className="w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center flex-shrink-0"
                  style={{ background: card.iconBg }}>
               <card.icon size={22} color={card.iconColor} />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium truncate" style={{ color: '#667085' }}>{card.label}</p>
+              <p className="text-xs font-medium truncate" style={{ color: 'var(--fc-text-500)' }}>{card.label}</p>
               <p className="text-base md:text-xl font-extrabold leading-tight truncate"
-                 style={{ color: '#0F1117', letterSpacing: '-0.3px' }}>
+                 style={{ color: 'var(--fc-text-900)', letterSpacing: '-0.3px' }}>
                 {card.value}
               </p>
-              <p className="text-xs mt-0.5" style={{ color: '#98A2B3' }}>{card.sub}</p>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--fc-text-300)' }}>{card.sub}</p>
             </div>
           </div>
         ))}
       </div>
 
       {/* Filtro de mês + abas */}
-      <div className="bg-white rounded-2xl border overflow-hidden"
-           style={{ borderColor: '#EAECF0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <div className="rounded-2xl border overflow-hidden"
+           style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
 
         <div className="flex flex-col gap-3 px-4 py-4 border-b md:flex-row md:items-center md:justify-between md:px-5"
              style={{ borderColor: '#F3F4F6' }}>
@@ -289,7 +289,7 @@ export default function Financial() {
             <input type="month" value={filterMonth}
                    onChange={e => setFilterMonth(e.target.value)}
                    className="w-full border rounded-xl px-3 py-1.5 text-sm outline-none"
-                   style={{ borderColor: '#EAECF0', color: '#344054' }} />
+                   style={{ borderColor: 'var(--fc-border)', color: 'var(--fc-text-700)' }} />
           </div>
         </div>
 
@@ -302,10 +302,10 @@ export default function Financial() {
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center">
             <DollarSign size={32} color="#E5E7EB" className="mx-auto mb-3" />
-            <p className="font-semibold text-sm" style={{ color: '#344054' }}>
+            <p className="font-semibold text-sm" style={{ color: 'var(--fc-text-700)' }}>
               Nenhuma transação encontrada
             </p>
-            <p className="text-xs mt-1" style={{ color: '#98A2B3' }}>
+            <p className="text-xs mt-1" style={{ color: 'var(--fc-text-300)' }}>
               Registre entradas e saídas usando os botões acima
             </p>
           </div>
@@ -316,7 +316,7 @@ export default function Financial() {
               <tr style={{ background: '#F7F8FA', borderBottom: '1px solid #F3F4F6' }}>
                 {['Data', 'Descrição', 'Categoria', 'Forma de pag.', 'Status', 'Valor'].map(h => (
                   <th key={h} className="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide"
-                      style={{ color: '#667085' }}>{h}</th>
+                      style={{ color: 'var(--fc-text-500)' }}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -324,7 +324,7 @@ export default function Financial() {
               {filtered.map(t => (
                 <tr key={t.id} className="border-b hover:bg-gray-50 transition-colors"
                     style={{ borderColor: '#F3F4F6' }}>
-                  <td className="px-5 py-3.5 text-sm" style={{ color: '#667085' }}>
+                  <td className="px-5 py-3.5 text-sm" style={{ color: 'var(--fc-text-500)' }}>
                     {new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR')}
                   </td>
                   <td className="px-5 py-3.5">
@@ -339,19 +339,19 @@ export default function Financial() {
                         }
                       </div>
                       <div>
-                        <p className="text-sm font-semibold" style={{ color: '#0F1117' }}>
+                        <p className="text-sm font-semibold" style={{ color: 'var(--fc-text-900)' }}>
                           {t.description}
                         </p>
                         {t.client_name && (
-                          <p className="text-xs" style={{ color: '#98A2B3' }}>{t.client_name}</p>
+                          <p className="text-xs" style={{ color: 'var(--fc-text-300)' }}>{t.client_name}</p>
                         )}
                       </div>
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 text-sm" style={{ color: '#667085' }}>
+                  <td className="px-5 py-3.5 text-sm" style={{ color: 'var(--fc-text-500)' }}>
                     {t.category || '—'}
                   </td>
-                  <td className="px-5 py-3.5 text-sm" style={{ color: '#667085' }}>
+                  <td className="px-5 py-3.5 text-sm" style={{ color: 'var(--fc-text-500)' }}>
                     {t.payment_method || '—'}
                   </td>
                   <td className="px-5 py-3.5">
@@ -456,9 +456,9 @@ function TransactionModal({
   };
 
   const inputCls = "w-full border rounded-xl px-4 py-2.5 text-sm font-medium outline-none transition-all";
-  const inputStyle = { borderColor: '#EAECF0', color: '#0F1117' };
+  const inputStyle = { borderColor: 'var(--fc-border)', color: 'var(--fc-text-900)' };
   const labelCls = "block text-xs font-bold uppercase tracking-wide mb-1.5";
-  const labelStyle = { color: '#667085' };
+  const labelStyle = { color: 'var(--fc-text-500)' };
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center px-0 pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+8px)] sm:items-center sm:p-4"
@@ -470,10 +470,10 @@ function TransactionModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4">
           <div>
-            <h2 className="text-lg font-extrabold" style={{ color: '#0F1117' }}>
+            <h2 className="text-lg font-extrabold" style={{ color: 'var(--fc-text-900)' }}>
               {isIncome ? '+ Nova Entrada' : '- Nova Saída'}
             </h2>
-            <p className="text-sm mt-0.5" style={{ color: '#667085' }}>
+            <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>
               {isIncome ? 'Registrar recebimento' : 'Registrar despesa'}
             </p>
           </div>
@@ -502,8 +502,8 @@ function TransactionModal({
           </div>
 
           {/* Seção principal */}
-          <div className="bg-white rounded-2xl border p-4 space-y-3"
-               style={{ borderColor: '#EAECF0' }}>
+          <div className="rounded-2xl border p-4 space-y-3"
+               style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
             <div>
               <label className={labelCls} style={labelStyle}>Descrição *</label>
               <input value={form.description}
@@ -579,7 +579,7 @@ function TransactionModal({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button onClick={onClose}
                     className="py-3 rounded-xl text-sm font-semibold border"
-                    style={{ borderColor: '#EAECF0', color: '#667085' }}>
+                    style={{ borderColor: 'var(--fc-border)', color: 'var(--fc-text-500)' }}>
               Cancelar
             </button>
             <button onClick={handleSave} disabled={saving}
