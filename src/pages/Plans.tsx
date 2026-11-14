@@ -234,14 +234,14 @@ const isDowngrade =
   currentPlanPrice;
 
         const isPopular =
-          plan.name === 'pro';
+          (plan as any).is_recommended === true || plan.name === 'impulso';
 
         const isFree =
           Number(plan.price_monthly) === 0;
         const planLabel = isFree ? 'Teste de 7 dias' : plan.display_name;
 
         const isEnterprise =
-          plan.name === 'enterprise';
+          plan.name === 'elite';
 
         const features =
           (plan.features as string[]) ?? [];

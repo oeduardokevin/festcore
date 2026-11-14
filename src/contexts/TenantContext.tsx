@@ -19,6 +19,7 @@ interface Tenant {
   logo_url?: string;
   plan_id?: string;
   plan_status: string;
+  plan_expires_at?: string | null;
   trial_ends_at?: string;
   city?: string;
   state?: string;
@@ -365,20 +366,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     if (isAccessBlocked) return false;
     if (!tenant) return false;
 
-    if (isTrialing && trialDaysLeft > 0) {
-      return [
-        "tab_clients",
-        "tab_contracts",
-        "tab_financial",
-        "tab_visits",
-        "tab_agenda",
-        "tab_budgets",
-      ].includes(feature);
-    }
+    // Teste grátis de 7 dias: tudo liberado para conhecer a plataforma
+    if (isTrialing && trialDaysLeft > 0) return true;
 
-    if (!plan) {
-      return ["tab_clients", "tab_contracts", "tab_financial", "tab_visits"].includes(feature);
-    }
+    // Depois do teste é obrigatório ter um plano pago ativo
+    if (!plan || tenant.plan_status !== "active") return false;
+    if (tenant.plan_expires_at && new Date(tenant.plan_expires_at) < new Date()) return false;
 
     const featureIds: string[] = (plan as any).feature_ids ?? [];
     if (featureIds.length > 0) return featureIds.includes(feature);

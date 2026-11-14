@@ -20,6 +20,7 @@ import { captureUtmParams } from "@/lib/utmTracker";
 import { TenantProvider, useTenant } from "@/contexts/TenantContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { supabase } from "@/integrations/supabase/client";
+import { FirstAccessPassword } from "@/components/onboarding/FirstAccessPassword";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Clients = lazy(() => import("@/pages/Clients"));
@@ -148,6 +149,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const { tenant, loading: tenantLoading, isPlatformAdmin, tenantError } = useTenant();
 
+  const [passwordChanged, setPasswordChanged] = useState(false);
+
   useContractNotifications();
 
   if (authLoading || tenantLoading) {
@@ -156,6 +159,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (!user) {
     return <Navigate to="/auth" replace />;
+  }
+
+  // Primeiro acesso com senha provisória: obriga a criar a própria senha
+  if (user.user_metadata?.must_change_password && !passwordChanged) {
+    return <FirstAccessPassword email={user.email} onDone={() => setPasswordChanged(true)} />;
   }
 
   if (tenantError) {

@@ -1,4 +1,4 @@
-project_id = "xznmawsbuifpgppybevs"
+project_id = "rpaqfkwyzhekumpqmtfd"
 
 [functions.parse-contract-pdf]
 verify_jwt = false
