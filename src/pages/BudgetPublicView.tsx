@@ -251,7 +251,7 @@ export default function BudgetPublicView() {
         )}
       </div>
 
-      {publicTenant && <PublicPageFooter tenant={publicTenant} showPoweredBy />}
+      {publicTenant && <PublicPageFooter tenant={publicTenant} showPoweredBy={!publicTenant.settings?.hide_branding} />}
     </div>
   );
 }

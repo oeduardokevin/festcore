@@ -6,7 +6,10 @@ import { ChatWindow } from './ChatWindow';
 import { slaInfo, timeLabel, type SupportTicket } from '@/lib/support';
 
 const db = supabase as any;
-const SELECT = '*, tenants(name, slug, logo_url, plan_status, plans(display_name))';
+const SELECT = '*, tenants(name, slug, logo_url, plan_status, plans(display_name, feature_ids))';
+
+/** Plano com suporte prioritário (Elite) e pago em dia: vai para o topo da fila. */
+const isPriority = (t: any) => ['active', 'past_due'].includes(t.tenants?.plan_status) && (t.tenants?.plans?.feature_ids ?? []).includes('priority_support');
 
 function initials(name?: string) {
   return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
@@ -84,9 +87,10 @@ export function AdminSupportInbox({ data, onOpen }: { data: ReturnType<typeof us
   const [filter, setFilter] = useState<'open' | 'closed'>('open');
   const list = useMemo(() => {
     const l = data.tickets.filter((t) => t.status === filter);
-    // Abertos: quem espera há mais tempo primeiro
+    // Abertos: suporte prioritário (Elite) primeiro; depois quem espera há mais tempo
+    const wait = (t: SupportTicket) => (t.waiting_since ? new Date(t.waiting_since).getTime() : Infinity);
     return filter === 'open'
-      ? [...l].sort((a, b) => (a.waiting_since ? new Date(a.waiting_since).getTime() : Infinity) - (b.waiting_since ? new Date(b.waiting_since).getTime() : Infinity))
+      ? [...l].sort((a, b) => (Number(isPriority(b)) - Number(isPriority(a))) || (wait(a) - wait(b)))
       : l;
   }, [data.tickets, filter]);
   const openCount = data.tickets.filter((t) => t.status === 'open').length;
@@ -148,6 +152,9 @@ export function AdminSupportInbox({ data, onOpen }: { data: ReturnType<typeof us
                       <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#F2F4F7', color: '#475467' }}>
                         {t.tenants?.plan_status === 'trial' ? 'Teste grátis' : t.tenants?.plans?.display_name || 'Sem plano'}
                       </span>
+                      {isPriority(t) && (
+                        <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#FFFAEB', color: '#B54708' }}>Prioritário</span>
+                      )}
                     </span>
                     <span className="mt-0.5 block truncate text-[13px]" style={{ color: t.unread_admin ? '#101828' : '#667085', fontWeight: t.unread_admin ? 600 : 400 }}>
                       {t.last_sender === 'admin' ? 'Você: ' : ''}{t.last_preview || t.subject || '—'}

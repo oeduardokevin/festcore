@@ -125,7 +125,7 @@ export default function TenantPrivacy() {
         </div>
 
         <p className="mt-8 text-center text-xs" style={{ color: '#98A2B3' }}>
-          Site de reservas criado com FestCore ·{' '}
+          {tenant.settings?.hide_branding ? 'Plataforma do site: FestCore' : 'Site de reservas criado com FestCore'} ·{' '}
           <Link to="/privacidade" className="hover:underline">Política de privacidade da plataforma</Link>
         </p>
       </main>

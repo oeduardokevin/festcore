@@ -51,6 +51,7 @@ const VisitConfirmation = lazy(() => import("@/pages/VisitConfirmation"));
 const Auth = lazy(() => import("@/pages/Auth"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const RegisterCompany = lazy(() => import("@/pages/RegisterCompany"));
+const AcceptInvite = lazy(() => import("@/pages/AcceptInvite"));
 const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
 const PublicVisitBooking = lazy(() => import("@/pages/public/PublicVisitBooking"));
 const Plans = lazy(() => import("@/pages/Plans"));
@@ -326,6 +327,7 @@ function AppRoutes() {
         <Route path="/" element={<SlugRedirect />} />
         <Route path="/auth" element={<AuthRoute />} />
         <Route path="/cadastro" element={<RegisterCompany />} />
+        <Route path="/convite/:token" element={<AcceptInvite />} />
         <Route path="/redefinir-senha" element={<ResetPassword />} />
         <Route path="/termos" element={<LegalPage kind="termos" />} />
         <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />

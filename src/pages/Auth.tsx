@@ -62,7 +62,12 @@ export default function Auth() {
         .limit(1)
         .maybeSingle();
 
-      const tenantSlug = (membership as any)?.tenants?.slug;
+      let tenantSlug = (membership as any)?.tenants?.slug;
+      if (!tenantSlug) {
+        // Convite aceito por e-mail ou cadastro com confirmação: conclui agora
+        const { data: createdSlug } = await (supabase as any).rpc("complete_signup", { p_company: null });
+        tenantSlug = createdSlug || null;
+      }
       if (!tenantSlug) { navigate("/cadastro"); return; }
       localStorage.setItem("tenant_slug", tenantSlug);
       navigate(`/${tenantSlug}/dashboard`);

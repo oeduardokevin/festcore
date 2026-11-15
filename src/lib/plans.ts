@@ -13,7 +13,7 @@ export interface PlanInfo {
   users: number;
   highlights: string[];
   /** Por que custa mais que o plano anterior: recurso → ganho prático */
-  whyMore?: { title: string; gain: string }[];
+  whyMore?: { title: string; gain: string; soon?: boolean }[];
   recommended?: boolean;
 }
 
@@ -29,8 +29,9 @@ export const PLANS: PlanInfo[] = [
       'Site de reservas com a sua marca',
       'Reserva online com Pix do sinal',
       'Contrato digital assinado no celular',
-      'Agenda, visitas, clientes e orçamentos',
+      'Agenda, visitas e clientes',
       'Financeiro: entradas, despesas e saldo',
+      'Leitura de comprovantes por IA: tire foto do Pix e o lançamento sai pronto',
       'Avisos no celular de visitas e pagamentos',
       'Até 2 usuários',
     ],
@@ -45,13 +46,14 @@ export const PLANS: PlanInfo[] = [
     recommended: true,
     highlights: ['Tudo do Essencial, e mais:'],
     whyMore: [
-      { title: 'Cartão de crédito no sinal', gain: 'o cliente parcela pelo Mercado Pago e você fecha mais reservas' },
+      { title: 'Orçamentos', gain: 'envie propostas com link para o cliente aprovar' },
       { title: 'De onde vem cada cliente', gain: 'veja qual anúncio ou rede social trouxe cada reserva' },
-      { title: 'Funil de interessados', gain: 'nenhum contato esquecido no WhatsApp' },
-      { title: 'Pixel e API de Conversões da Meta', gain: 'anúncios otimizados para quem realmente reserva' },
       { title: 'Relatórios em PDF', gain: 'o resultado do mês pronto em 1 clique' },
-      { title: 'Google Agenda e equipe', gain: 'eventos no seu calendário e até 5 usuários com funcionários' },
+      { title: 'Até 5 usuários', gain: 'sua equipe trabalhando junto no sistema' },
       { title: 'Site sem a marca FestCore', gain: 'só a marca do seu espaço para o cliente' },
+      { title: 'Cartão de crédito no sinal', gain: 'o cliente parcela pelo Mercado Pago', soon: true },
+      { title: 'Funil de interessados', gain: 'nenhum contato esquecido no WhatsApp', soon: true },
+      { title: 'Pixel da Meta e Google Agenda', gain: 'anúncios mais certeiros e eventos no seu calendário', soon: true },
     ],
   },
   {
@@ -63,11 +65,11 @@ export const PLANS: PlanInfo[] = [
     users: 15,
     highlights: ['Tudo do Impulso, e mais:'],
     whyMore: [
-      { title: 'Consultor financeiro com IA', gain: 'dicas automáticas para lucrar mais com o seu caixa' },
-      { title: 'Leitura de comprovantes por IA', gain: 'Pix e extratos lançados sozinhos, sem digitar' },
-      { title: 'Domínio próprio', gain: 'seu site em www.seuespaco.com.br' },
       { title: 'Suporte prioritário', gain: 'sua mensagem é atendida primeiro' },
       { title: 'Até 15 usuários', gain: 'a equipe toda no sistema' },
+      { title: 'Consultor financeiro com IA', gain: 'converse com a IA sobre o seu caixa e receba dicas', soon: true },
+      { title: 'Extratos e contratos em PDF por IA', gain: 'o extrato do banco vira lançamentos sozinho', soon: true },
+      { title: 'Domínio próprio', gain: 'seu site em www.seuespaco.com.br', soon: true },
     ],
   },
 ];
@@ -89,9 +91,9 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
       { label: 'Datas livres e reserva online', values: [true, true, true] },
       { label: 'Pix do sinal na reserva', values: [true, true, true] },
       { label: 'Agendamento de visitas', values: [true, true, true] },
-      { label: 'Cartão de crédito no sinal (Mercado Pago)', values: [false, true, true] },
+      { label: 'Cartão de crédito no sinal (Mercado Pago)', hint: 'Em breve', values: [false, true, true] },
       { label: 'Site sem a marca FestCore', values: [false, true, true] },
-      { label: 'Domínio próprio (www.seuespaco.com.br)', values: [false, false, true] },
+      { label: 'Domínio próprio (www.seuespaco.com.br)', hint: 'Em breve', values: [false, false, true] },
     ],
   },
   {
@@ -100,7 +102,7 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
       { label: 'Contrato digital assinado no celular', values: [true, true, true] },
       { label: 'Modelo de contrato personalizado', values: [true, true, true] },
       { label: 'Clientes com histórico completo', values: [true, true, true] },
-      { label: 'Orçamentos', values: [true, true, true] },
+      { label: 'Orçamentos', values: [false, true, true] },
     ],
   },
   {
@@ -108,8 +110,8 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
     rows: [
       { label: 'Agenda de eventos e visitas', values: [true, true, true] },
       { label: 'Usuários', values: ['2', '5', '15'] },
-      { label: 'Funcionários e escalas', values: [false, true, true] },
-      { label: 'Sincronizar com o Google Agenda', values: [false, true, true] },
+      { label: 'Funcionários e pagamentos', hint: 'Em breve', values: [false, true, true] },
+      { label: 'Sincronizar com o Google Agenda', hint: 'Em breve', values: [false, true, true] },
     ],
   },
   {
@@ -117,23 +119,24 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
     rows: [
       { label: 'Entradas, despesas e saldo', values: [true, true, true] },
       { label: 'Relatórios em PDF', values: [false, true, true] },
-      { label: 'Consultor financeiro com IA', values: [false, false, true] },
-      { label: 'Leitura de comprovantes e extratos por IA', values: [false, false, true] },
+      { label: 'Leitura de comprovantes por IA', values: [true, true, true] },
+      { label: 'Consultor financeiro com IA', hint: 'Em breve', values: [false, false, true] },
+      { label: 'Extratos e contratos em PDF por IA', hint: 'Em breve', values: [false, false, true] },
     ],
   },
   {
     group: 'Marketing',
     rows: [
       { label: 'De onde vem cada cliente (UTM)', values: [false, true, true] },
-      { label: 'Funil de interessados', values: [false, true, true] },
-      { label: 'Pixel e API de Conversões da Meta', values: [false, true, true] },
+      { label: 'Funil de interessados', hint: 'Em breve', values: [false, true, true] },
+      { label: 'Pixel e API de Conversões da Meta', hint: 'Em breve', values: [false, true, true] },
     ],
   },
   {
     group: 'Avisos e suporte',
     rows: [
       { label: 'App no celular com notificações', values: [true, true, true] },
-      { label: 'Avisos por e-mail', values: [true, true, true] },
+      { label: 'Avisos por e-mail', hint: 'Em breve', values: [true, true, true] },
       { label: 'Suporte pelo chat (resposta em até 24h)', values: [true, true, true] },
       { label: 'Suporte prioritário', values: [false, false, true] },
     ],

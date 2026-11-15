@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   ArrowRight, Sparkles, MessageCircleQuestion, FileWarning, Wallet, CalendarX2, CalendarDays, FileSignature,
-  QrCode, Users, Bell, BarChart3, Globe, Check, ShieldCheck, Smartphone, Menu, X, ChevronDown,
+  QrCode, Users, Bell, BarChart3, Globe, Check, ShieldCheck, Smartphone, Menu, X, ChevronDown, ScanLine,
 } from 'lucide-react';
 import PhoneMock from './PhoneMock';
 import { type Cycle, type PlanInfo } from '@/lib/plans';
@@ -36,7 +36,8 @@ const FEATURES = [
   { icon: Users, title: 'Clientes e visitas', text: 'Histórico de cada cliente e lembrete das visitas.', tone: '#F79009' },
   { icon: Bell, title: 'Avisos no celular', text: 'Nova visita, contrato assinado, sinal pago: você fica sabendo na hora.', span: 'md:col-span-2', tone: '#EC4899' },
   { icon: BarChart3, title: 'De onde vêm as reservas', text: 'Saiba qual anúncio trouxe cada cliente.', tone: '#5B50F0' },
-  { icon: Globe, title: 'Site com a sua marca', text: 'Logo, cores, fotos e valores do seu espaço. Você manda o link e o cliente reserva sem precisar baixar nada.', span: 'md:col-span-4', tone: '#0BA5EC' },
+  { icon: Globe, title: 'Site com a sua marca', text: 'Logo, cores, fotos e valores do seu espaço. Você manda o link e o cliente reserva sem precisar baixar nada.', span: 'md:col-span-2', tone: '#0BA5EC' },
+  { icon: ScanLine, title: 'Comprovante lido por IA', text: 'Tire foto do Pix e a IA preenche valor, data e quem pagou. O lançamento sai pronto, em todos os planos.', span: 'md:col-span-2', tone: '#7A5AF8' },
 ];
 
 const FAQ = [

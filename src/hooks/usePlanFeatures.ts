@@ -2,7 +2,7 @@ import { useTenant } from '@/contexts/TenantContext';
 
 // Plano mínimo de cada função (Essencial < Impulso < Elite)
 const IMPULSO_FEATURES = [
-  'tab_reports', 'tab_marketing', 'tab_leads', 'tab_employees',
+  'tab_budgets', 'tab_reports', 'tab_marketing', 'tab_leads', 'tab_employees',
   'integration_google_calendar', 'integration_mercadopago', 'integration_meta_pixel',
   'notifications_pwa', 'whitelabel', 'multi_user',
 ];

@@ -48,6 +48,36 @@ serve(async (req) => {
     const body = await req.json();
     const { image_base64, mime_type } = body;
 
+    // Empresa do usuário: precisa estar ativa (teste grátis ou plano pago com o recurso) e dentro do limite diário
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: memberships } = await admin.from("tenant_members")
+      .select("tenant_id, tenants(id, access_blocked, plan_status, trial_ends_at, plan_expires_at, plans(feature_ids))")
+      .eq("user_id", user.id).eq("is_active", true);
+    const wanted = typeof body.tenant_id === "string" ? body.tenant_id : null;
+    const list = (memberships ?? []).filter((m: any) => !wanted || m.tenant_id === wanted);
+    const now = Date.now();
+    const allowed = list.find((m: any) => {
+      const t = m.tenants;
+      if (!t || t.access_blocked) return false;
+      const trial = t.plan_status === "trial" && t.trial_ends_at && new Date(t.trial_ends_at).getTime() > now;
+      const paid = ["active", "past_due"].includes(t.plan_status) && !(t.plan_expires_at && new Date(t.plan_expires_at).getTime() < now)
+        && (t.plans?.feature_ids ?? []).includes("ai_receipts");
+      return trial || paid;
+    });
+    // Administrador da plataforma pode testar (sem contar no limite das empresas)
+    const { data: isAdmin } = await admin.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (!allowed && !isAdmin) return json({ error: "Seu plano não inclui a leitura de comprovantes por IA." }, 403);
+
+    const DAILY_LIMIT = Number(Deno.env.get("AI_RECEIPTS_DAILY_LIMIT") || 100);
+    const since = new Date(now - 24 * 3600 * 1000).toISOString();
+    const { count } = allowed
+      ? await admin.from("ai_usage").select("id", { count: "exact", head: true })
+          .eq("tenant_id", allowed.tenant_id).eq("kind", "receipt").gte("created_at", since)
+      : { count: 0 };
+    if ((count ?? 0) >= DAILY_LIMIT) {
+      return json({ error: `Limite de ${DAILY_LIMIT} leituras por dia atingido. Tente de novo amanhã ou lance à mão.` }, 429);
+    }
+
     if (!image_base64) {
       return json({ error: "Imagem obrigatória" }, 400);
     }
@@ -145,6 +175,8 @@ Se a imagem não for um comprovante de pagamento, retorne: {"error": "not_receip
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    if (allowed) await admin.from("ai_usage").insert({ tenant_id: allowed.tenant_id, user_id: user.id, kind: "receipt" });
 
     return new Response(JSON.stringify({ receipt: parsed }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

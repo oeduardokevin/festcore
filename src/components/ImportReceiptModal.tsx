@@ -10,6 +10,27 @@ import { toast } from "sonner";
 import { Upload, Loader2, CheckCircle, AlertTriangle, Camera } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useTenant } from "@/contexts/TenantContext";
+
+/** Reduz a foto (celular tira 4–12 MB) para no máximo 1600 px em JPEG: leitura mais rápida e mais barata. */
+async function shrinkImage(file: File): Promise<{ base64: string; type: string }> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    return { base64: canvas.toDataURL("image/jpeg", 0.85).split(",")[1], type: "image/jpeg" };
+  } catch {
+    const base64 = await new Promise<string>((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve((r.result as string).split(",")[1]);
+      r.readAsDataURL(file);
+    });
+    return { base64, type: file.type };
+  }
+}
 
 const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -48,6 +69,7 @@ export default function ImportReceiptModal({
   const [paymentMethod, setPaymentMethod] = useState("Pix");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
+  const { tenant } = useTenant();
 
   const remaining = contractTotal - totalPaid;
   const depositRemaining = Math.max(0, contractDeposit - totalPaid);
@@ -74,12 +96,7 @@ export default function ImportReceiptModal({
     reader.readAsDataURL(file);
 
     try {
-      // Read file as base64
-      const base64 = await new Promise<string>((resolve) => {
-        const r = new FileReader();
-        r.onload = () => resolve((r.result as string).split(",")[1]);
-        r.readAsDataURL(file);
-      });
+      const { base64, type } = await shrinkImage(file);
 
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { toast.error("Não autenticado"); setReading(false); return; }
@@ -91,13 +108,15 @@ export default function ImportReceiptModal({
           apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ image_base64: base64, mime_type: file.type }),
+        body: JSON.stringify({ image_base64: base64, mime_type: type, tenant_id: tenant?.id }),
       });
 
       const result = await res.json();
 
       if (result.error) {
-        toast.error(result.error);
+        toast.error(res.status === 500 && /API key/i.test(result.error)
+          ? "A leitura por IA está indisponível agora. Lance o valor à mão, já já ela volta."
+          : result.error);
         setReading(false);
         return;
       }

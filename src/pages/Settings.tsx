@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
+import TeamTab from '@/components/settings/TeamTab';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
@@ -272,7 +273,7 @@ export default function Settings() {
       {activeTab === 'contract'     && <ContractTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Contrato atualizado!'); }} showToast={showToast} />}
       {activeTab === 'catalog'      && <CatalogSettingsTab />}
       {activeTab === 'integrations' && <IntegrationsTab tenant={tenant} canAccess={canAccess} onSave={() => { refreshTenant(); showToast('Integração atualizada!'); }} showToast={showToast} />}
-      {activeTab === 'team'         && <TeamTab tenant={tenant} plan={plan} showToast={showToast} />}
+      {activeTab === 'team'         && <TeamTab tenant={tenant} showToast={showToast} />}
       {activeTab === 'notifications' && <NotificationSettings showToast={showToast} />}
       {activeTab === 'plan'         && <PlanTab plan={plan} isTrialing={isTrialing} trialDaysLeft={trialDaysLeft} />}
     </>
@@ -1364,159 +1365,6 @@ function IntegrationCard({
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-// ══════════════════════════════════════════════════════════
-// ABA: EQUIPE
-// ══════════════════════════════════════════════════════════
-function TeamTab({ tenant, plan, showToast }: { tenant: any; plan: any; showToast: any }) {
-  const [members, setMembers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviting, setInviting] = useState(false);
-
-  const maxUsers = (plan as any)?.max_users_count ?? 1;
-  const canInvite = members.length < maxUsers;
-
-  const loadMembers = async () => {
-    if (!tenant) return;
-    setLoading(true);
-    const { data } = await (supabase as any)
-      .from('tenant_members')
-      .select('*, user:user_id(email, raw_user_meta_data)')
-      .eq('tenant_id', tenant.id)
-      .eq('is_active', true);
-    if (data) setMembers(data);
-    setLoading(false);
-  };
-
-  const handleRemove = async (memberId: string) => {
-    if (!confirm('Remover este membro da equipe?')) return;
-    await (supabase as any).from('tenant_members').update({ is_active: false }).eq('id', memberId);
-    loadMembers();
-    showToast('Membro removido');
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* Limite de usuários */}
-      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#98A2B3' }}>
-              Membros da Equipe
-            </p>
-            <p className="text-sm" style={{ color: '#667085' }}>
-              {members.length} de {maxUsers === 999 ? 'ilimitados' : maxUsers} usuários
-            </p>
-          </div>
-          {!canInvite && (
-            <span className="text-xs font-semibold px-3 py-1.5 rounded-full"
-                  style={{ background: '#FFFAEB', color: '#B54708' }}>
-              Limite atingido
-            </span>
-          )}
-        </div>
-
-        {/* Barra de uso */}
-        {maxUsers !== 999 && (
-          <div className="h-2 rounded-full mb-5" style={{ background: '#F3F4F6' }}>
-            <div className="h-2 rounded-full transition-all"
-                 style={{
-                   width: `${Math.min((members.length / maxUsers) * 100, 100)}%`,
-                   background: members.length >= maxUsers ? '#F63D68' : '#5B50F0',
-                 }} />
-          </div>
-        )}
-
-        {/* Lista de membros */}
-        {loading ? (
-          <div className="py-8 text-center text-sm" style={{ color: '#98A2B3' }}>Carregando...</div>
-        ) : (
-          <div className="space-y-2">
-            {members.map(member => {
-              const email = member.user?.email ?? '—';
-              const name = member.user?.raw_user_meta_data?.name ?? email.split('@')[0];
-              const initials = name.substring(0, 2).toUpperCase();
-              return (
-                <div key={member.id} className="flex items-center gap-3 p-3 rounded-xl"
-                     style={{ background: '#F7F8FA' }}>
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
-                       style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
-                    {initials}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold truncate" style={{ color: '#0F1117' }}>{name}</p>
-                    <p className="text-xs truncate" style={{ color: '#98A2B3' }}>{email}</p>
-                  </div>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                        style={{
-                          background: member.role === 'owner' ? '#EEF0FD' : '#F7F8FA',
-                          color: member.role === 'owner' ? '#5B50F0' : '#667085',
-                        }}>
-                    {member.role === 'owner' ? 'Proprietário' : member.role === 'admin' ? 'Admin' : 'Membro'}
-                  </span>
-                  {member.role !== 'owner' && (
-                    <button onClick={() => handleRemove(member.id)}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-red-50 transition-colors ml-1">
-                      <Unlink size={13} color="#F63D68" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Convidar membro */}
-      {canInvite ? (
-        <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
-          <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#98A2B3' }}>
-            Convidar Membro
-          </p>
-          <div className="flex gap-3">
-            <input
-              type="email"
-              value={inviteEmail}
-              onChange={e => setInviteEmail(e.target.value)}
-              placeholder="email@funcionario.com"
-              className="flex-1 border rounded-xl px-4 py-2.5 text-sm outline-none"
-              style={{ borderColor: '#EAECF0' }}
-            />
-            <button
-              disabled={inviting || !inviteEmail}
-              onClick={async () => {
-                setInviting(true);
-                await new Promise(r => setTimeout(r, 800));
-                setInviteEmail('');
-                setInviting(false);
-                showToast('Convite enviado! (implemente o envio via Edge Function)');
-              }}
-              className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-40"
-              style={{ background: '#5B50F0' }}>
-              {inviting ? 'Enviando...' : 'Convidar'}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border p-5 text-center" style={{ borderColor: '#EAECF0' }}>
-          <Lock size={24} color="#D0D5DD" className="mx-auto mb-2" />
-          <p className="text-sm font-semibold mb-1" style={{ color: '#344054' }}>
-            Limite de usuários atingido
-          </p>
-          <p className="text-xs mb-3" style={{ color: '#98A2B3' }}>
-            Faça upgrade para adicionar mais membros à equipe
-          </p>
-          <a href={`/${localStorage.getItem("tenant_slug") || ""}/settings?tab=plan`}
-             className="inline-flex items-center gap-1.5 text-sm font-semibold transition-colors"
-             style={{ color: '#5B50F0' }}>
-            Ver planos <ArrowRight size={14} />
-          </a>
-        </div>
-      )}
     </div>
   );
 }

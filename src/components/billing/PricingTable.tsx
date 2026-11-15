@@ -154,11 +154,21 @@ function PlanCard({ plan, cycle, action, index }: { plan: PlanInfo; cycle: Cycle
         {plan.whyMore?.map((w) => (
           <li key={w.title} className="flex items-start gap-2.5 text-[14px]" style={{ color: featured ? '#FFFFFF' : 'var(--fc-text-700)' }}>
             <Check size={17} className="mt-0.5 shrink-0" style={{ color: featured ? '#A5B4FC' : '#12B76A' }} />
-            <span><b>{w.title}</b> <span style={{ color: featured ? 'rgba(255,255,255,0.68)' : 'var(--fc-text-500)' }}>— {w.gain}</span></span>
+            <span><b>{w.title}</b>{w.soon && <SoonBadge dark={featured} />} <span style={{ color: featured ? 'rgba(255,255,255,0.68)' : 'var(--fc-text-500)' }}>— {w.gain}</span></span>
           </li>
         ))}
       </ul>
     </motion.div>
+  );
+}
+
+/** Selo para recursos anunciados que ainda estão sendo finalizados. */
+export function SoonBadge({ dark }: { dark?: boolean }) {
+  return (
+    <span className="ml-1.5 inline-flex translate-y-[-1px] items-center rounded-full px-1.5 py-[1px] align-middle text-[10.5px] font-bold uppercase tracking-wide"
+          style={dark ? { background: 'rgba(255,255,255,0.14)', color: '#FDE68A' } : { background: '#FFFAEB', color: '#B54708' }}>
+      Em breve
+    </span>
   );
 }
 
@@ -210,7 +220,10 @@ export function ComparisonTable({ current }: { current?: PlanKey | null }) {
                       <tr><td colSpan={4} className="px-3 pb-1.5 pt-5 text-[12px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--fc-primary)' }}>{g.group}</td></tr>
                       {g.rows.map((r) => (
                         <tr key={r.label} className="text-[14px]" style={{ color: 'var(--fc-text-700)' }}>
-                          <td className="border-t px-3 py-3" style={{ borderColor: 'var(--fc-border)' }}>{r.label}</td>
+                          <td className="border-t px-3 py-3" style={{ borderColor: 'var(--fc-border)' }}>
+                            {r.label}
+                            {r.hint && <SoonBadge />}
+                          </td>
                           {r.values.map((v, i) => <Cell key={i} v={v} featured={!!PLANS[i].recommended} />)}
                         </tr>
                       ))}

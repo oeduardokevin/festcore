@@ -182,7 +182,7 @@ export default function PublicVisitBooking() {
         )}
       </div>
 
-      <PublicPageFooter tenant={tenant} showPoweredBy />
+      <PublicPageFooter tenant={tenant} showPoweredBy={!tenant.settings?.hide_branding} />
     </div>
   );
 }

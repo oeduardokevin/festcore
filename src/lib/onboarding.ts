@@ -26,20 +26,19 @@ export const PLAN_UNLOCKS: Record<PlanKey, { title: string; text: string; to: st
     { title: 'Contrato digital', text: 'Gerado sozinho e assinado pelo celular.', to: '/contracts' },
     { title: 'Agenda e visitas', text: 'Eventos e visitas num só calendário.', to: '/agenda' },
     { title: 'Financeiro', text: 'Entradas, despesas e saldo do mês.', to: '/financial' },
+    { title: 'Leitura de comprovantes por IA', text: 'Tire foto do Pix e o lançamento sai pronto.', to: '/financial' },
     { title: 'Avisos no celular', text: 'Visitas, contratos e pagamentos na hora.', to: '/settings?tab=notifications' },
   ],
   impulso: [
+    { title: 'Orçamentos', text: 'Propostas com link para o cliente aprovar.', to: '/budgets' },
     { title: 'De onde vem cada cliente', text: 'Veja qual anúncio ou rede trouxe cada reserva.', to: '/marketing' },
     { title: 'Relatórios em PDF', text: 'O resultado do mês pronto em 1 clique.', to: '/reports' },
     { title: 'Equipe com até 5 usuários', text: 'Coloque seus funcionários no sistema.', to: '/settings?tab=team' },
-    { title: 'Google Agenda e Pixel da Meta', text: 'Eventos no seu calendário e anúncios mais certeiros.', to: '/settings?tab=integrations' },
     { title: 'Site sem a marca FestCore', text: 'Só a marca do seu espaço para o cliente.', to: '/settings?tab=branding' },
   ],
   elite: [
-    { title: 'Consultor financeiro com IA', text: 'Dicas automáticas para lucrar mais com o seu caixa.', to: '/financial-ai' },
-    { title: 'Leitura de comprovantes por IA', text: 'Pix e extratos lançados sozinhos.', to: '/financial' },
-    { title: 'Domínio próprio', text: 'Seu site em www.seuespaco.com.br.', to: '/settings?tab=booking' },
-    { title: 'Até 15 usuários e suporte prioritário', text: 'A equipe toda no sistema e atendimento primeiro.', to: '/settings?tab=team' },
+    { title: 'Suporte prioritário', text: 'Sua mensagem é atendida primeiro.', to: '/dashboard' },
+    { title: 'Até 15 usuários', text: 'A equipe toda no sistema.', to: '/settings?tab=team' },
   ],
 };
 
