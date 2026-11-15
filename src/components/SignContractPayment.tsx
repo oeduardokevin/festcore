@@ -1,11 +1,13 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { normalizePixKey, pixPayload as buildPix, useQrDataUrl } from "@/lib/pix";
 import { publicPath } from "@/lib/hosts";
 import { tenantWhatsapp } from "@/lib/publicSite";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  CheckCircle, CreditCard, Clock, QrCode, Copy, Upload,
+  CheckCircle, CreditCard, Clock, QrCode, Copy, Upload, Banknote,
   Loader2, CalendarIcon, ExternalLink, Smartphone
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -33,59 +35,7 @@ interface Props {
 }
 
 type PaymentMethod = null | "pix" | "card" | "later";
-
-function normalizePixText(value: string, maxLength: number): string {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\x20-\x7E]/g, "")
-    .trim()
-    .toUpperCase()
-    .slice(0, maxLength);
-}
-
-function generatePixPayload(amount: number, pixKey: string, merchantName: string, merchantCity: string): string {
-  const formatField = (id: string, value: string) => {
-    return `${id}${value.length.toString().padStart(2, "0")}${value}`;
-  };
-  const key = pixKey.trim();
-  const merchantAccount = formatField("00", "br.gov.bcb.pix") + formatField("01", key);
-  const merchantAccountField = formatField("26", merchantAccount);
-  const amountStr = amount.toFixed(2);
-  const safeName = normalizePixText(merchantName || "FESTCORE CRM", 25) || "FESTCORE CRM";
-  const safeCity = normalizePixText(merchantCity || "BRASIL", 15) || "BRASIL";
-
-  let payload = "";
-  payload += formatField("00", "01"); // Payload Format
-  payload += merchantAccountField;
-  payload += formatField("52", "0000"); // MCC
-  payload += formatField("53", "986"); // Currency BRL
-  payload += formatField("54", amountStr); // Amount
-  payload += formatField("58", "BR"); // Country
-  payload += formatField("59", safeName); // Merchant Name
-  payload += formatField("60", safeCity); // City
-  payload += formatField("62", formatField("05", "***")); // Additional Data
-
-  // CRC16 placeholder
-  payload += "6304";
-  // Calculate CRC16-CCITT
-  const crc = crc16ccitt(payload);
-  payload += crc;
-  return payload;
-}
-
-function crc16ccitt(str: string): string {
-  let crc = 0xFFFF;
-  for (let i = 0; i < str.length; i++) {
-    crc ^= str.charCodeAt(i) << 8;
-    for (let j = 0; j < 8; j++) {
-      if (crc & 0x8000) crc = (crc << 1) ^ 0x1021;
-      else crc <<= 1;
-      crc &= 0xFFFF;
-    }
-  }
-  return crc.toString(16).toUpperCase().padStart(4, "0");
-}
+type Options = { pix: { enabled: boolean; key: string | null; bank: string | null; beneficiary: string | null; city: string | null }; card: { enabled: boolean }; cash: { enabled: boolean; note: string | null }; whatsapp: string | null; company: string | null };
 
 function generateSlug(name: string): string {
   return name
@@ -130,6 +80,13 @@ export default function SignContractPayment({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const depositValue = (totalValue * depositPercent) / 100;
+  // Formas de pagamento que o espaço ligou em Recebimentos
+  const [options, setOptions] = useState<Options | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    (supabase as any).rpc("get_payment_options", { p_token: token })
+      .then(({ data }: { data: Options | null }) => { if (data) setOptions(data); }, () => undefined);
+  }, [token]);
 
   const savePaymentChoice = async (choice: string, methodSel: string, dueDate?: string) => {
     try {
@@ -144,14 +101,16 @@ export default function SignContractPayment({
       });
     } catch {}
   };
-  const cleanPixKey = pixKey.trim();
-  const hasPixKey = cleanPixKey.length > 0;
+  const cleanPixKey = normalizePixKey((options?.pix.key || pixKey || "").trim());
+  const hasPixKey = cleanPixKey.length > 0 && (options ? options.pix.enabled : true);
   const pixPayload = hasPixKey
-    ? generatePixPayload(depositValue, cleanPixKey, pixBeneficiaryName || companyName, companyCity)
+    ? buildPix({ key: cleanPixKey, name: options?.pix.beneficiary || pixBeneficiaryName || companyName, city: options?.pix.city || companyCity, amount: depositValue })
     : "";
-  const qrUrl = pixPayload
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(pixPayload)}`
-    : "";
+  // QR Code gerado no próprio aparelho (sem site externo)
+  const qrUrl = useQrDataUrl(pixPayload || null, 250) || "";
+  const cardEnabled = !!options?.card.enabled;
+  const cashEnabled = !!options?.cash.enabled;
+  const effectiveWhats = options?.whatsapp || whatsappNumber;
 
   const FUNC_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sign-contract`;
 
@@ -240,7 +199,7 @@ export default function SignContractPayment({
   };
 
   const openWhatsApp = (message: string, paymentData?: { payment_choice: string; payment_method_selected: string; payment_due_date?: string }) => {
-    const phone = tenantWhatsapp({ phone: whatsappNumber });
+    const phone = tenantWhatsapp({ phone: effectiveWhats });
     if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, "_blank");
     onComplete(paymentData);
   };
@@ -265,13 +224,7 @@ export default function SignContractPayment({
       const data = await res.json();
 
       if (!res.ok) {
-        // Fallback to static link if MP not configured
-        if (data.error?.includes("não configurado")) {
-          onComplete({ payment_choice: "pagar_agora", payment_method_selected: "cartao" });
-          window.open("https://mpago.la/18R9LwG", "_blank");
-          return;
-        }
-        throw new Error(data.error || "Erro ao criar checkout");
+        throw new Error(data.error || "Não foi possível abrir o pagamento com cartão. Escolha outra forma ou fale com o espaço.");
       }
 
       // Redirect to Mercado Pago checkout
@@ -288,6 +241,13 @@ export default function SignContractPayment({
     } finally {
       setCardLoading(false);
     }
+  };
+
+  const handleCashPayment = () => {
+    const note = options?.cash.note ? `\n\n${options.cash.note}` : "";
+    const msg = `Olá! Assinei o contrato e quero pagar o sinal em dinheiro.\n\nNome: ${clientName}\nValor do sinal: ${fmt(depositValue)}\n\nComo combinamos a entrega?${note}`;
+    savePaymentChoice("pagar_depois", "dinheiro");
+    openWhatsApp(msg, { payment_choice: "pagar_depois", payment_method_selected: "dinheiro" });
   };
 
   const handleLaterPayment = () => {
@@ -347,7 +307,7 @@ export default function SignContractPayment({
                 </div>
               </div>
             </button>
-            <button
+            {cardEnabled && <button
               onClick={() => setMethod("card")}
               className="bg-card rounded-xl border border-border p-4 text-left hover:border-primary/40 hover:shadow-md transition-all group"
             >
@@ -357,10 +317,26 @@ export default function SignContractPayment({
                 </div>
                 <div>
                   <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">Cartão de crédito</p>
-                  <p className="text-xs text-muted-foreground">Pagamento em até 12x</p>
+                  <p className="text-xs text-muted-foreground">Crédito ou débito pelo Mercado Pago</p>
                 </div>
               </div>
-            </button>
+            </button>}
+            {cashEnabled && (
+              <button
+                onClick={handleCashPayment}
+                className="bg-card rounded-xl border border-border p-4 text-left hover:border-primary/40 hover:shadow-md transition-all group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-11 w-11 rounded-xl bg-violet-500/10 flex items-center justify-center shrink-0">
+                    <Banknote size={22} className="text-violet-600" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">Dinheiro</p>
+                    <p className="text-xs text-muted-foreground">Combine a entrega pelo WhatsApp do espaço</p>
+                  </div>
+                </div>
+              </button>
+            )}
             <button
               onClick={() => setMethod("later")}
               className="bg-card rounded-xl border border-border p-4 text-left hover:border-primary/40 hover:shadow-md transition-all group"

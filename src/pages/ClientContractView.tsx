@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { normalizePixKey, pixPayload as buildPix, useQrDataUrl } from "@/lib/pix";
 import { publicPath } from "@/lib/hosts";
 import { tenantWhatsapp } from "@/lib/publicSite";
 import { useSearchParams, useParams } from "react-router-dom";
@@ -34,36 +36,6 @@ function normalizePixText(value: string, maxLength: number): string {
     .slice(0, maxLength);
 }
 
-function generatePixPayload(amount: number, pixKey: string, merchantName: string, merchantCity: string): string {
-  const formatField = (id: string, value: string) => `${id}${value.length.toString().padStart(2, "0")}${value}`;
-  const merchantAccount = formatField("00", "br.gov.bcb.pix") + formatField("01", pixKey.trim());
-  const merchantAccountField = formatField("26", merchantAccount);
-  const amountStr = amount.toFixed(2);
-  const safeName = normalizePixText(merchantName || "FESTCORE CRM", 25) || "FESTCORE CRM";
-  const safeCity = normalizePixText(merchantCity || "BRASIL", 15) || "BRASIL";
-  let payload = "";
-  payload += formatField("00", "01");
-  payload += merchantAccountField;
-  payload += formatField("52", "0000");
-  payload += formatField("53", "986");
-  payload += formatField("54", amountStr);
-  payload += formatField("58", "BR");
-  payload += formatField("59", safeName);
-  payload += formatField("60", safeCity);
-  payload += formatField("62", formatField("05", "***"));
-  payload += "6304";
-  let crc = 0xFFFF;
-  for (let i = 0; i < payload.length; i++) {
-    crc ^= payload.charCodeAt(i) << 8;
-    for (let j = 0; j < 8; j++) {
-      if (crc & 0x8000) crc = (crc << 1) ^ 0x1021;
-      else crc <<= 1;
-      crc &= 0xFFFF;
-    }
-  }
-  payload += crc.toString(16).toUpperCase().padStart(4, "0");
-  return payload;
-}
 
 interface ContractData {
   signature: {
@@ -118,6 +90,7 @@ export default function ClientContractView() {
   // Payment state
   const [showPayment, setShowPayment] = useState(false);
   const [payMethod, setPayMethod] = useState<"pix" | "card" | null>(null);
+  const [payOpts, setPayOpts] = useState<{ pix: { enabled: boolean; key: string | null; beneficiary: string | null; city: string | null }; card: { enabled: boolean } } | null>(null);
   const [copied, setCopied] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [receiptSent, setReceiptSent] = useState(false);
@@ -161,6 +134,13 @@ export default function ClientContractView() {
     load();
   }, [tokenParam, urlSlug, tenantSlug]);
 
+  // Formas de pagamento ligadas pelo espaço (Recebimentos)
+  useEffect(() => {
+    const tk = (data as any)?.token;
+    if (!tk) return;
+    (supabase as any).rpc("get_payment_options", { p_token: tk }).then(({ data: o }: { data: any }) => { if (o) setPayOpts(o); }, () => undefined);
+  }, [(data as any)?.token]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -197,12 +177,12 @@ export default function ClientContractView() {
     : { icon: Clock, label: "Sinal pendente", color: "bg-amber-500/15 text-amber-700 border-amber-500/30" };
 
   // PIX functions
-  const pixKey = data.pix?.key?.trim() || "";
-  const hasPixKey = pixKey.length > 0;
+  const pixKey = normalizePixKey(payOpts?.pix.key || data.pix?.key?.trim() || "");
+  const hasPixKey = pixKey.length > 0 && (payOpts ? payOpts.pix.enabled : true);
   const pixPayload = hasRemaining && hasPixKey
-    ? generatePixPayload(remainingValue, pixKey, data.pix?.beneficiary_name || company.name, data.tenant?.city || "")
+    ? buildPix({ key: pixKey, name: payOpts?.pix.beneficiary || data.pix?.beneficiary_name || company.name, city: payOpts?.pix.city || data.tenant?.city || "", amount: remainingValue })
     : "";
-  const qrUrl = pixPayload ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(pixPayload)}` : "";
+  const cardEnabled = !!payOpts?.card.enabled;
 
   const copyPix = async () => {
     try {
@@ -481,7 +461,7 @@ export default function ClientContractView() {
                           </div>
                         </div>
                       </button>
-                      <button
+                      {cardEnabled && <button
                         onClick={() => setPayMethod("card")}
                         className="bg-secondary rounded-xl border border-border p-4 text-left hover:border-primary/40 hover:shadow-md transition-all group"
                       >
@@ -491,10 +471,10 @@ export default function ClientContractView() {
                           </div>
                           <div>
                             <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">Cartão de crédito</p>
-                            <p className="text-xs text-muted-foreground">Pagamento em até 12x</p>
+                            <p className="text-xs text-muted-foreground">Crédito ou débito pelo Mercado Pago</p>
                           </div>
                         </div>
-                      </button>
+                      </button>}
                     </div>
                   )}
 
@@ -513,7 +493,7 @@ export default function ClientContractView() {
                         {/* QR Code */}
                         <div className="flex justify-center">
                           <div className="bg-white rounded-xl p-3 shadow-sm border">
-                            <img src={qrUrl} alt="QR Code PIX" className="w-[200px] h-[200px]" />
+                            <PixQr payload={pixPayload} />
                           </div>
                         </div>
 
@@ -682,4 +662,9 @@ export default function ClientContractView() {
       </main>
     </div>
   );
+}
+
+function PixQr({ payload }: { payload: string }) {
+  const url = useQrDataUrl(payload || null, 250);
+  return url ? <img src={url} alt="QR Code PIX" className="w-[200px] h-[200px]" /> : <div className="w-[200px] h-[200px] animate-pulse rounded-lg bg-muted" />;
 }

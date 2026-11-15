@@ -147,6 +147,7 @@ serve(async (req) => {
     }
 
     let paymentData: any = null;
+    let matchedSettings: any = null;
 
     for (const settings of allSettings) {
       try {
@@ -156,6 +157,7 @@ serve(async (req) => {
 
         if (paymentRes.ok) {
           paymentData = await paymentRes.json();
+          matchedSettings = settings;
           break;
         }
 
@@ -197,6 +199,16 @@ serve(async (req) => {
     if (!contract) {
       console.error("Contract not found for external_reference:", externalReference);
       return jsonResponse({ status: "received", note: "contract_not_found" });
+    }
+
+    // O pagamento só vale para o contrato se veio da conta Mercado Pago do mesmo espaço
+    const sameAccount = matchedSettings && (
+      (matchedSettings.tenant_id && matchedSettings.tenant_id === contract.tenant_id) ||
+      (!matchedSettings.tenant_id && matchedSettings.user_id === contract.user_id)
+    );
+    if (!sameAccount) {
+      console.error("MP payment account does not belong to the contract's venue", { contract: contract.id });
+      return jsonResponse({ status: "received", note: "account_mismatch" });
     }
 
     const { data: existingLog, error: existingLogError } = await supabase
@@ -267,6 +279,7 @@ serve(async (req) => {
 
         const { error: insertPaymentError } = await supabase.from("payments").insert({
           user_id: contract.user_id,
+          tenant_id: contract.tenant_id,
           contract_id: contract.id,
           amount: paidAmount,
           date: today,

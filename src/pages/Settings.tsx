@@ -24,9 +24,9 @@ import { DEFAULT_CONTRACT_RULES, DEFAULT_CONTRACT_TEMPLATE, type ContractRule } 
 import CatalogSettingsTab from '@/components/CatalogSettingsTab';
 import NotificationSettings from '@/components/settings/NotificationSettings';
 import BillingPanel from '@/components/billing/BillingPanel';
-import MercadoPagoSettingsTab from '@/components/MercadoPagoSettingsTab';
+import PaymentsTab from '@/components/settings/PaymentsTab';
 
-type SettingsTab = 'company' | 'branding' | 'booking' | 'contract' | 'catalog' | 'integrations' | 'team' | 'notifications' | 'plan';
+type SettingsTab = 'company' | 'branding' | 'booking' | 'contract' | 'catalog' | 'integrations' | 'team' | 'notifications' | 'plan' | 'payments';
 type BookingSettings = {
   allowed_days: number[];
   available_hours: string[];
@@ -118,14 +118,15 @@ function useSimpleToast() {
 // ── Assuntos das Configurações (Etapa H) ───────────────────
 type Section = { id: SettingsTab; group: string; title: string; text: string; icon: any; tone: string; keywords: string };
 const SECTIONS: Section[] = [
-  { id: 'company', group: 'Seu espaço', title: 'Dados do espaço', text: 'Nome, WhatsApp, endereço, CNPJ e chave Pix', icon: Building2, tone: '#5B50F0', keywords: 'empresa nome telefone whatsapp email endereco endereço cep cnpj pix chave banco dados' },
+  { id: 'company', group: 'Seu espaço', title: 'Dados do espaço', text: 'Nome, WhatsApp, endereço e CNPJ', icon: Building2, tone: '#5B50F0', keywords: 'empresa nome telefone whatsapp email endereco endereço cep cnpj dados' },
+  { id: 'payments', group: 'Seu espaço', title: 'Recebimentos', text: 'Pix, cartão pelo Mercado Pago e dinheiro', icon: Wallet, tone: '#12B76A', keywords: 'pix chave qr code banco cartao cartão credito crédito debito débito mercado pago conectar dinheiro especie espécie receber recebimento pagamento sinal' },
   { id: 'branding', group: 'Seu espaço', title: 'Logo, cores e redes', text: 'Marca que aparece no site e nos contratos', icon: Palette, tone: '#EC4899', keywords: 'logo marca cor cores branding instagram facebook redes sociais slogan descricao' },
   { id: 'contract', group: 'Contratos', title: 'Modelo de contrato', text: 'Texto do contrato e regras do espaço', icon: FileText, tone: '#7A5AF8', keywords: 'contrato modelo regras clausula cláusula texto assinatura termo chaves' },
   { id: 'catalog', group: 'Contratos', title: 'Catálogo de itens', text: 'Adicionais e itens usados nos orçamentos', icon: Package, tone: '#F79009', keywords: 'catalogo catálogo itens adicionais orçamento orcamento produtos servicos serviços' },
   { id: 'team', group: 'Equipe e avisos', title: 'Equipe', text: 'Quem usa o sistema e o que cada um acessa', icon: Users, tone: '#12B76A', keywords: 'equipe funcionarios funcionários usuarios usuários convite acesso permissao permissão' },
   { id: 'notifications', group: 'Equipe e avisos', title: 'Notificações', text: 'Avisos no celular e horário de silêncio', icon: Bell, tone: '#EF6820', keywords: 'notificacao notificação avisos push celular silencio silêncio alerta' },
   { id: 'plan', group: 'Conta', title: 'Plano e cobrança', text: 'Seu plano, faturas, troca de plano e reembolso', icon: CreditCard, tone: '#0F1117', keywords: 'plano assinatura cobranca cobrança pagamento cartao cartão fatura reembolso cancelar anual mensal stripe' },
-  { id: 'integrations', group: 'Conta', title: 'Integrações', text: 'Mercado Pago, Google Agenda e outros', icon: Link2, tone: '#0BA5EC', keywords: 'integracao integração mercado pago google agenda calendario calendário pixel meta whatsapp conectar' },
+  { id: 'integrations', group: 'Conta', title: 'Integrações', text: 'Google Agenda e outros', icon: Link2, tone: '#0BA5EC', keywords: 'integracao integração mercado pago google agenda calendario calendário pixel meta whatsapp conectar' },
 ];
 const GROUPS = ['Seu espaço', 'Contratos', 'Equipe e avisos', 'Conta'];
 const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -144,7 +145,8 @@ function useSectionStatus() {
   const ok = (label: string) => ({ label, ok: true });
   const todo = (label: string) => ({ label, ok: false });
   return {
-    company: pix === null ? null : pix ? ok('Pix configurado') : todo('Falta a chave Pix'),
+    company: null,
+    payments: settings.payments?.pix_info?.key || pix ? ok([settings.payments?.pix !== false && 'Pix', settings.payments?.card && 'Cartão', settings.payments?.cash && 'Dinheiro'].filter(Boolean).join(' · ') || 'Configurado') : todo('Falta a chave Pix'),
     branding: t?.logo_url ? ok('Logo enviada') : todo('Falta a logo'),
     contract: null,
     catalog: null,
@@ -178,6 +180,7 @@ export default function Settings() {
     plano: 'plan', plan: 'plan', empresa: 'company', company: 'company', branding: 'branding', marca: 'branding',
     contrato: 'contract', contratos: 'contract', contract: 'contract',
     catalogo: 'catalog', 'catálogo': 'catalog', catalog: 'catalog', integracoes: 'integrations', integrations: 'integrations',
+    recebimentos: 'payments', payments: 'payments', pagamentos: 'payments', pix: 'payments', 'mercado-pago': 'payments',
     equipe: 'team', team: 'team', notificacoes: 'notifications', notifications: 'notifications',
   };
   const navigate = useNavigate();
@@ -269,6 +272,7 @@ export default function Settings() {
       {activeTab === 'branding'     && <BrandingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Marca atualizada!'); }} />}
       {activeTab === 'contract'     && <ContractTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Contrato atualizado!'); }} showToast={showToast} />}
       {activeTab === 'catalog'      && <CatalogSettingsTab />}
+      {activeTab === 'payments'     && <PaymentsTab />}
       {activeTab === 'integrations' && <IntegrationsTab tenant={tenant} canAccess={canAccess} onSave={() => { refreshTenant(); showToast('Integração atualizada!'); }} showToast={showToast} />}
       {activeTab === 'team'         && <TeamTab tenant={tenant} showToast={showToast} />}
       {activeTab === 'notifications' && <NotificationSettings showToast={showToast} />}
@@ -521,10 +525,8 @@ setLogoPreview(previewUrl);
           default_pix_key: pixKey.trim(),
           default_bank: pixBank.trim(),
         };
-        const { error: pixError } = await supabase
-          .from('pix_settings' as any)
-          .upsert(pixPayload, { onConflict: 'user_id' });
-        if (pixError) throw new Error(`Erro ao salvar Pix: ${pixError.message}`);
+        // A chave Pix agora é salva em Recebimentos (não sobrescreve daqui)
+        void pixPayload;
 
         await supabase
           .from('company_settings' as any)
@@ -617,22 +619,16 @@ setLogoPreview(previewUrl);
         </div>
       </div>
 
-      {/* Pix */}
-      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
-        <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#98A2B3' }}>
-          Pagamento por Pix
-        </p>
-        <div className="space-y-4">
-          {field('Chave Pix da empresa', 'pixKey', 'text', 'CPF, CNPJ, e-mail, telefone ou chave aleatória')}
-          <div className="grid grid-cols-2 gap-4">
-            {field('Banco / instituição', 'pixBank', 'text', 'Ex: Nubank, Inter, Itaú')}
-            {field('Favorecido', 'pixBeneficiary', 'text', 'Nome que receberá o Pix')}
-          </div>
-          <p className="text-xs text-gray-400">
-            Essa chave aparecerá para o cliente após a assinatura do contrato, com QR Code Pix e botão para copiar.
-          </p>
-        </div>
-      </div>
+      {/* Pix: agora em Recebimentos */}
+      <a href={`/${tenant?.slug || localStorage.getItem('tenant_slug') || ''}/settings?tab=recebimentos`}
+         className="flex items-center gap-3 rounded-2xl border p-4 transition hover:bg-black/[0.02]" style={{ borderColor: 'var(--fc-line)' }}>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: 'color-mix(in oklab, var(--fc-income) 13%, transparent)', color: 'var(--fc-income)' }}><Wallet size={20} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-bold" style={{ color: 'var(--fc-text-900)' }}>Chave Pix, cartão e dinheiro</span>
+          <span className="block text-[13px]" style={{ color: 'var(--fc-text-500)' }}>Agora ficam em Recebimentos, com QR Code de teste e o botão Conectar Mercado Pago.</span>
+        </span>
+        <ChevronRight size={18} style={{ color: 'var(--fc-text-300)' }} />
+      </a>
 
       {/* Endereço */}
       <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
@@ -996,22 +992,15 @@ function IntegrationsTab({
         onSave={onSave}
         showToast={showToast}
       />
-      {!canAccess('integration_mercadopago') ? (
-        <IntegrationCard
-          icon={<Wallet size={22} color="#EF6820" />}
-          iconBg="#FFF6ED"
-          title="Mercado Pago"
-          description="Receba pagamentos online diretamente nos contratos enviados aos clientes"
-          connected={false}
-          locked
-          planRequired="Pro"
-          connectedLabel="Conectado — pagamentos online habilitados"
-        >
-          <span />
-        </IntegrationCard>
-      ) : (
-        <MercadoPagoSettingsTab />
-      )}
+      <a href={`/${tenant?.slug || localStorage.getItem('tenant_slug') || ''}/settings?tab=recebimentos`}
+         className="flex items-center gap-3 rounded-2xl border bg-white p-4 transition hover:bg-black/[0.02] dark:bg-white/5" style={{ borderColor: 'var(--fc-line)' }}>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: '#E6F7FD', color: '#00B1EA' }}><Wallet size={20} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-bold" style={{ color: 'var(--fc-text-900)' }}>Mercado Pago</span>
+          <span className="block text-[13px]" style={{ color: 'var(--fc-text-500)' }}>Conecte em Recebimentos para aceitar cartão no sinal.</span>
+        </span>
+        <ChevronRight size={18} style={{ color: 'var(--fc-text-300)' }} />
+      </a>
     </div>
   );
 }

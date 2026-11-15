@@ -29,7 +29,7 @@ export function methodOf(raw?: string | null, description?: string | null): stri
 }
 const kindOf = (description?: string | null) => (/sinal|entrada|reserva/i.test(description || '') ? 'Sinal' : /restante|saldo|quita/i.test(description || '') ? 'Restante' : 'Pagamento');
 const isCancelled = (s?: string | null) => ['cancelled', 'canceled', 'cancelado', 'cancelada'].includes(String(s || '').toLowerCase());
-const PAY_LABEL: Record<string, string> = { paid_full: 'Quitado', paid_deposit: 'Sinal pago', partial: 'Parcial', pending: 'Pendente', overdue: 'Atrasado' };
+const PAY_LABEL: Record<string, string> = { paid_full: 'Quitado', deposit_paid: 'Sinal pago', paid_deposit: 'Sinal pago', partial: 'Parcial', pending: 'Pendente', overdue: 'Atrasado' };
 
 export interface TenantForReport { id: string; name: string; cnpj?: string | null; logo_url?: string | null; settings?: any }
 

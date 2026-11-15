@@ -74,16 +74,45 @@ serve(async (req) => {
       });
     }
 
-    // Fetch MP settings
-    const { data: mpSettings } = await supabase
+    // Conta Mercado Pago do espaço (conectada em Configurações → Recebimentos); contas antigas por usuário ainda valem
+    let { data: mpSettings } = await supabase
       .from("mercado_pago_settings")
       .select("*")
-      .eq("user_id", sig.user_id)
+      .eq("tenant_id", contract.tenant_id)
       .eq("is_active", true)
       .maybeSingle();
+    if (!mpSettings) {
+      ({ data: mpSettings } = await supabase
+        .from("mercado_pago_settings")
+        .select("*")
+        .eq("user_id", sig.user_id)
+        .eq("is_active", true)
+        .maybeSingle());
+    }
+
+    // Renova o acesso quando está perto de vencer (contas conectadas pelo botão "Conectar")
+    if (mpSettings?.refresh_token && mpSettings.expires_at && new Date(mpSettings.expires_at).getTime() < Date.now() + 7 * 86400000
+        && Deno.env.get("MP_CLIENT_ID") && Deno.env.get("MP_CLIENT_SECRET")) {
+      try {
+        const r = await fetch("https://api.mercadopago.com/oauth/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ client_id: Deno.env.get("MP_CLIENT_ID"), client_secret: Deno.env.get("MP_CLIENT_SECRET"), grant_type: "refresh_token", refresh_token: mpSettings.refresh_token }),
+        });
+        const tok = await r.json();
+        if (r.ok && tok.access_token) {
+          const upd = {
+            access_token: tok.access_token, refresh_token: tok.refresh_token || mpSettings.refresh_token,
+            expires_at: tok.expires_in ? new Date(Date.now() + Number(tok.expires_in) * 1000).toISOString() : null, updated_at: new Date().toISOString(),
+          };
+          await supabase.from("mercado_pago_settings").update(upd).eq("id", mpSettings.id);
+          mpSettings = { ...mpSettings, ...upd };
+        }
+      } catch (e) { console.error("refresh MP token", e); }
+    }
 
     if (!mpSettings || !mpSettings.access_token) {
-      return new Response(JSON.stringify({ error: "Mercado Pago não configurado. Configure nas configurações." }), {
+      return new Response(JSON.stringify({ error: "O espaço ainda não ligou o pagamento com cartão." }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -98,7 +127,7 @@ serve(async (req) => {
 
     const { data: tenant } = await supabase
       .from("tenants")
-      .select("name")
+      .select("name, slug")
       .eq("id", contract.tenant_id)
       .maybeSingle();
 
@@ -108,7 +137,7 @@ serve(async (req) => {
     const checkoutTitle = custom_description || `Sinal - ${contract.event_type} - ${tenantName}`;
 
     // Build back_urls for payment result pages
-    const siteUrl = Deno.env.get("APP_URL") || "https://festcore.vercel.app";
+    const siteUrl = "https://festcore.com.br";
     const backUrls: Record<string, string> = {
       success: mpSettings.success_url || `${siteUrl}/pagamento/sucesso`,
       failure: mpSettings.failure_url || `${siteUrl}/pagamento/falha`,
@@ -128,7 +157,8 @@ serve(async (req) => {
         },
       ],
       external_reference: externalReference,
-      notification_url: mpSettings.webhook_url || `${Deno.env.get("SUPABASE_URL")}/functions/v1/mp-webhook`,
+      notification_url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/mp-webhook`,
+      statement_descriptor: tenantName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").slice(0, 22) || undefined,
       auto_return: "approved",
       back_urls: backUrls,
     };

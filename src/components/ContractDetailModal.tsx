@@ -61,6 +61,7 @@ export default function ContractDetailModal({ contractId, onClose, onEdit }: Pro
   const [payments, setPayments] = useState<Payment[]>([]);
   const [docs, setDocs] = useState<Document[]>([]);
   const [payForm, setPayForm] = useState({ amount: 0, date: todayLocalStr(), description: "", tag: "none" as "none" | "sinal" | "restante" });
+  const [payMethod, setPayMethod] = useState<string>('Pix');
   const [uploading, setUploading] = useState(false);
   const [docType, setDocType] = useState<string>("outro");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -143,8 +144,9 @@ export default function ContractDetailModal({ contractId, onClose, onEdit }: Pro
       : payForm.tag === "restante"
         ? (payForm.description || "Pagamento do restante")
         : payForm.description;
+    const descWithMethod = [desc || "Pagamento", payMethod].filter(Boolean).join(" · ");
     try {
-      await addPayment({ ...payForm, description: desc, contractId });
+      await addPayment({ ...payForm, description: descWithMethod, contractId });
       toast.success("Pagamento registrado com sucesso");
       setPayForm({ amount: 0, date: todayLocalStr(), description: "", tag: "none" });
       await load();
@@ -611,6 +613,18 @@ export default function ContractDetailModal({ contractId, onClose, onEdit }: Pro
                         <SelectItem value="restante">Restante ({fmt(contract.remainingValue)})</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Como o cliente pagou</Label>
+                    <div className="mt-1 flex flex-wrap gap-2" role="radiogroup" aria-label="Forma de pagamento">
+                      {["Pix", "Dinheiro", "Cartão", "Transferência"].map((m) => (
+                        <button key={m} type="button" role="radio" aria-checked={payMethod === m} onClick={() => setPayMethod(m)}
+                                className="min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition"
+                                style={{ borderColor: payMethod === m ? "var(--fc-primary)" : "var(--fc-line, #E4E7EC)", background: payMethod === m ? "color-mix(in oklab, var(--fc-primary) 10%, transparent)" : "transparent" }}>
+                          {m}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <div className={isMobile ? "space-y-3" : "grid grid-cols-3 gap-3"}>
                     <div>

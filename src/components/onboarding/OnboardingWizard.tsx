@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { guessKeyType, normalizePixKey } from '@/lib/pix';
 import { publicBase } from "@/lib/hosts";
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -322,7 +323,10 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
           const { error: e } = await db.from('pix_settings').upsert({ user_id: user.id, tenant_id: t.id, pix_key: pixKey.trim(), bank: pixBank.trim(), beneficiary_name: pixName.trim() || t.name }, { onConflict: 'user_id' });
           if (e) throw new Error(e.message);
         }
-        await saveTenant({}, { payments: { pix: usePix, card: useCard, cash: useCash } });
+        await saveTenant({}, { payments: {
+          ...(settings.payments || {}), pix: usePix, card: useCard, cash: useCash,
+          ...(usePix && pixKey.trim() ? { pix_info: { ...((settings.payments || {}).pix_info || {}), key_type: guessKeyType(pixKey), key: normalizePixKey(pixKey, guessKeyType(pixKey)), bank: pixBank.trim(), beneficiary: pixName.trim() || t.name, city: (settings.payments?.pix_info?.city) || t?.city || '' } } : {}),
+        } });
       }),
       body: (
         <div>
