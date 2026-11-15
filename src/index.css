@@ -663,3 +663,59 @@ input[type="datetime-local"] {
 .fc-bar-forecast { background: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--fc-primary) 30%, transparent) 0 4px, transparent 4px 8px); border: 1.5px dashed color-mix(in oklab, var(--fc-primary) 55%, transparent); }
 
 /* (fc-hero-glow removido: o fundo aurora da página já cobre a tela inteira, sem cortes) */
+
+/* ============================================================
+   Consultor com IA (Etapa I) — padrões do assistente do Finora
+   ============================================================ */
+@keyframes fc-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.fc-shimmer-text {
+  background: linear-gradient(90deg, var(--fc-text-500) 0%, var(--fc-text-500) 35%, var(--fc-text-900) 50%, var(--fc-text-500) 65%, var(--fc-text-500) 100%);
+  background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: fc-shimmer 2.2s linear infinite;
+}
+.fc-shimmer-text svg { color: var(--fc-primary); }
+.fc-skel { border-radius: .75rem; background: linear-gradient(90deg, rgba(16,24,40,.06) 0%, rgba(16,24,40,.12) 50%, rgba(16,24,40,.06) 100%); background-size: 200% 100%; animation: fc-shimmer 1.6s linear infinite; }
+.dark .fc-skel { background: linear-gradient(90deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.1) 50%, rgba(255,255,255,.05) 100%); background-size: 200% 100%; }
+
+.fc-ask-bar {
+  position: relative; display: flex; min-height: 3.4rem; width: 100%; align-items: center; gap: .75rem;
+  border-radius: 9999px; padding: .375rem; text-align: left; font-size: .95rem; font-weight: 600;
+  color: var(--fc-text-500); background: color-mix(in oklab, var(--fc-surface) 88%, transparent);
+  border: 1px solid var(--fc-line); box-shadow: 0 10px 30px -14px rgba(16,24,40,.25);
+  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  isolation: isolate; transition: transform .2s, color .2s, opacity .12s;
+}
+.fc-ask-bar:active { transform: scale(.98); }
+.fc-ask-bar::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(110deg, color-mix(in oklab, var(--fc-primary) 70%, transparent), rgba(46,144,250,.45) 40%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.fc-ask-bar.is-hidden { opacity: 0; }
+.fc-ask-icon { display: grid; height: 2.6rem; width: 2.6rem; flex-shrink: 0; place-items: center; border-radius: 9999px; color: var(--fc-primary); background: color-mix(in oklab, var(--fc-primary) 14%, transparent); }
+.fc-ask-icon svg { animation: fc-sparkle 3.2s ease-in-out infinite; }
+@keyframes fc-sparkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.14) rotate(12deg); } }
+.fc-ask-send { display: grid; height: 2.6rem; width: 2.6rem; flex-shrink: 0; place-items: center; border-radius: 9999px; background: rgba(16,24,40,.06); color: var(--fc-text-900); transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+.dark .fc-ask-send { background: rgba(255,255,255,.08); }
+@media (hover: hover) { .fc-ask-bar:hover { color: var(--fc-text-900); } .fc-ask-bar:hover .fc-ask-send { transform: translateY(-2px); } }
+
+.fc-ask-panel { position: absolute; inset: 0; overflow: hidden; background: var(--fc-bg); will-change: clip-path; }
+@media (min-width: 1024px) {
+  .fc-ask-panel {
+    inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(56rem, calc(100vw - 4rem)); height: min(50rem, calc(100dvh - 4rem));
+    border-radius: 2rem; border: 1px solid var(--fc-line); background: var(--fc-surface);
+    box-shadow: 0 40px 120px -30px rgba(0,0,0,.55);
+  }
+}
+.fc-ask-content { height: 100%; animation: fc-ask-in .42s cubic-bezier(.2,.8,.2,1) .14s both; }
+[data-closing="true"] .fc-ask-content { animation: fc-fade-out .16s ease both; }
+@keyframes fc-ask-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes fc-fade-out { to { opacity: 0; } }
+.fc-chat-top { padding-top: env(safe-area-inset-top); }
+.fc-chat-bottom { padding-bottom: calc(.9rem + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) { .fc-chat-top { padding-top: .25rem; } .fc-chat-bottom { padding-bottom: 1.1rem; } }
+.fc-chat-composer { transition: border-color .2s ease, box-shadow .2s ease; }
+.fc-chat-composer:focus-within { border-color: color-mix(in oklab, var(--fc-primary) 55%, transparent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--fc-primary) 14%, transparent), 0 10px 30px -12px rgba(0,0,0,.25); }
+.fc-chat-composer textarea:focus-visible { outline: none; }
+@media (prefers-reduced-motion: reduce) { .fc-shimmer-text, .fc-skel, .fc-ask-icon svg, .fc-ask-content { animation: none; } .fc-shimmer-text { color: var(--fc-text-500); background: none; } }

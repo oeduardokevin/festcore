@@ -37,6 +37,7 @@ export const PLAN_UNLOCKS: Record<PlanKey, { title: string; text: string; to: st
     { title: 'Site sem a marca FestCore', text: 'Só a marca do seu espaço para o cliente.', to: '/settings?tab=branding' },
   ],
   elite: [
+    { title: 'Consultor financeiro com IA', text: 'Pergunte sobre o caixa, a agenda e os clientes.', to: '/financial-ai' },
     { title: 'Suporte prioritário', text: 'Sua mensagem é atendida primeiro.', to: '/dashboard' },
     { title: 'Até 15 usuários', text: 'A equipe toda no sistema.', to: '/settings?tab=team' },
   ],

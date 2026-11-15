@@ -36,7 +36,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Dinheiro',
     items: [
       { to: '/financial', label: 'Financeiro', hint: 'Entradas, despesas e saldo do mês', icon: Wallet, feature: 'tab_financial' },
-      { to: '/financial-ai', label: 'Consultor com IA', hint: 'Análises e dicas automáticas sobre o seu caixa', icon: Sparkles, feature: 'tab_financial_ai' },
+      { to: '/financial-ai', label: 'Consultor com IA', hint: 'Pergunte sobre o caixa, a agenda e os clientes', icon: Sparkles },
     ],
   },
   {

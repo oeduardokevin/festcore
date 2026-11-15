@@ -31,7 +31,7 @@ const Landing = lazy(() => import("@/pages/landing/Landing"));
 const Clients = lazy(() => import("@/pages/Clients"));
 const Contracts = lazy(() => import("@/pages/Contracts"));
 const Financial = lazy(() => import("@/pages/Financial"));
-const FinancialAI = lazy(() => import("@/pages/FinancialAI"));
+const Advisor = lazy(() => import("@/pages/Advisor"));
 const Agenda = lazy(() => import("@/pages/Agenda"));
 const Reports = lazy(() => import("@/pages/Reports"));
 const Settings = lazy(() => import("@/pages/Settings"));
@@ -365,7 +365,8 @@ function AppRoutes() {
           <Route path="clients" element={<Clients />} />
           <Route path="contracts" element={<Contracts />} />
           <Route path="financial" element={<Financial />} />
-          <Route path="financial-ai" element={<FinancialAI />} />
+          <Route path="financial-ai" element={<Advisor />} />
+          <Route path="consultor" element={<Advisor />} />
           <Route path="agenda" element={<Agenda />} />
           <Route path="reports" element={<Reports />} />
           <Route path="budgets" element={<Budgets />} />

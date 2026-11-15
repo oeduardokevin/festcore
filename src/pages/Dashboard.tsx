@@ -16,6 +16,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/hooks/useAuth";
 import { GettingStarted } from "@/components/onboarding/GettingStarted";
 import { normalizePublicSite } from "@/lib/publicSite";
+import { AskBar } from "@/components/advisor/AskOverlay";
 import { CumulativeChart, Donut, HideValuesButton, Money, MonthBars, Shortcut, Tile, useValuesHidden, brl } from "@/components/kit/finora";
 
 const iso = (d: Date) => format(d, "yyyy-MM-dd");
@@ -222,6 +223,7 @@ export default function Dashboard() {
           <Shortcut i={3} label="Entrada" icon={DollarSign} tone="var(--fc-income)" onClick={() => go("/financial?action=new")} />
           <Shortcut i={4} label="Agenda" icon={CalendarDays} tone="var(--fc-pending)" onClick={() => go("/agenda")} />
         </nav>
+        <div className="fc-rise relative mt-4 max-w-xl" style={{ ["--i" as string]: 5 }}><AskBar /></div>
       </section>
 
       <GettingStarted />
