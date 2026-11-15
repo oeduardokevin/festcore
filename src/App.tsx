@@ -24,6 +24,7 @@ import { FirstAccessPassword } from "@/components/onboarding/FirstAccessPassword
 import LegalAcceptanceGate from "@/components/legal/LegalAcceptanceGate";
 import { PageSkeleton } from "@/components/kit";
 import AppUpdateNotifier from "@/components/pwa/AppUpdateNotifier";
+import ScrollToTop from "@/components/ScrollToTop";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Landing = lazy(() => import("@/pages/landing/Landing"));
@@ -390,6 +391,7 @@ const App = () => {
           <Sonner />
           <AppUpdateNotifier />
           <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <ScrollToTop />
             <AppRoutes />
           </BrowserRouter>
         </TooltipProvider>

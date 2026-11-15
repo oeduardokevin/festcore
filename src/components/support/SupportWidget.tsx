@@ -53,6 +53,19 @@ export function SupportWidget() {
     return () => { on = false; supabase.removeChannel(ch); window.clearTimeout(endTimer.current); };
   }, [tenantId]);
 
+  // "Falar com o suporte" no menu (Mais / barra lateral) abre a conversa
+  useEffect(() => {
+    const onOpen = () => setView('open');
+    window.addEventListener('fc:open-support', onOpen);
+    return () => window.removeEventListener('fc:open-support', onOpen);
+  }, []);
+
+  // Avisa o menu se há atendimento aberto (para mostrar o selo "aberto")
+  useEffect(() => {
+    (window as any).__fcSupportOpen = !!ticket && ticket.status === 'open';
+    window.dispatchEvent(new Event('fc:support-state'));
+  }, [ticket]);
+
   // Link de notificação: ?suporte=<id> abre a conversa
   useEffect(() => {
     if (params.get('suporte')) {
@@ -94,7 +107,7 @@ export function SupportWidget() {
         )}
       </AnimatePresence>
 
-      {view !== 'open' && (
+      {view !== 'open' && (hasOpen || ended) && (
         <motion.div className="fixed z-[45]" style={pos} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
           <AnimatePresence mode="wait" initial={false}>
             {hasOpen || ended ? (

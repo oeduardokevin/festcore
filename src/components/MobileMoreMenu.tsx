@@ -5,6 +5,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { usePlanFeatures } from "@/hooks/usePlanFeatures";
 import { toast } from "sonner";
 import { NAV_GROUPS, SETTINGS_ITEM, currentSection, findNavItem, type NavItem } from "@/lib/navigation";
+import { SupportMenuItem } from "@/components/support/SupportMenuItem";
 
 // Gaveta "Mais" do celular: todas as telas, cada uma com a frase do que faz.
 export default function MobileMoreMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -63,7 +64,11 @@ export default function MobileMoreMenu({ open, onClose }: { open: boolean; onClo
                 {g.items.map((i) => <Row key={i.to} item={i} />)}
               </div>
             ))}
-            <Row item={SETTINGS_ITEM} />
+            <div className="mb-3">
+              <p className="px-3 pb-1 text-[10.5px] font-bold uppercase tracking-[0.12em]" style={{ color: "var(--fc-text-300)" }}>Conta e ajuda</p>
+              <Row item={SETTINGS_ITEM} />
+              <SupportMenuItem variant="sheet" onClick={onClose} />
+            </div>
           </motion.div>
         </div>
       )}

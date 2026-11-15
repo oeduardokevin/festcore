@@ -13,6 +13,7 @@ import InstallAppPrompt from "@/components/pwa/InstallAppPrompt";
 import GlobalSearch from "@/components/GlobalSearch";
 import { QuickActionButton } from "@/components/QuickActionButton";
 import { SupportWidget } from "@/components/support/SupportWidget";
+import { SupportMenuItem } from "@/components/support/SupportMenuItem";
 import { TrialExpiringModal } from "@/components/TrialExpiringModal";
 import { useTenant } from "@/contexts/TenantContext";
 import { FestCoreLogo } from "@/components/ui/fc-components";
@@ -137,6 +138,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 )}
                 <SidebarLink item={SETTINGS_ITEM} href={tenantPath(SETTINGS_ITEM.to)} active={isActive(SETTINGS_ITEM)}
                              locked={false} onLockedClick={() => {}} />
+                <SupportMenuItem variant="sidebar" />
               </div>
             </div>
           </aside>

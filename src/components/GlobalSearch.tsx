@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { Search, X } from "lucide-react";
 import { getClients, getContracts } from "@/data/store";
 import { getBudgets } from "@/data/budgetStore";
@@ -34,6 +36,12 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
     const slug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
     return slug ? `/${slug}${path}` : path;
   };
+
+  const close = () => { setOpen(false); inputRef.current?.blur(); };
+
+  // Fecha ao trocar de tela
+  const { pathname, search } = useLocation();
+  useEffect(() => { setOpen(false); }, [pathname, search]);
 
   // Close on outside click (only for inline desktop dropdown)
   useEffect(() => {
@@ -206,44 +214,59 @@ export default function GlobalSearch({ variant = "inline" }: GlobalSearchProps) 
             <span className="truncate">Buscar...</span>
           </button>
         )}
-        {open && (
-          <div
-            className="fixed left-3 right-3 z-[100] rounded-3xl border border-border bg-white shadow-2xl overflow-hidden"
-            style={{ top: "calc(var(--safe-top) + var(--mobile-header-h) + 8px)" }}
-          >
-            <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
-              <div className="relative flex-1">
-                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                <input
-                  ref={inputRef}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar clientes, contratos, visitas..."
-                  className="w-full h-10 pl-9 pr-9 rounded-lg bg-muted/50 border border-border text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
-                  style={{ fontFamily: "var(--font-body)" }}
-                />
-                {query && (
-                  <button
-                    onClick={() => { setQuery(""); setResults([]); inputRef.current?.focus(); }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
-                    aria-label="Limpar"
-                  >
-                    <X size={16} />
+        {createPortal(<AnimatePresence>
+          {open && (
+            <>
+              {/* Tocar fora fecha a busca (desenhada no corpo da página, acima de todas as barras) */}
+              <motion.button type="button" aria-label="Fechar busca" onClick={close}
+                className="fixed inset-0 z-[120] bg-black/25 backdrop-blur-[2px]"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} />
+              <motion.div
+                role="dialog" aria-label="Buscar no sistema"
+                className="fixed left-3 right-3 z-[121] rounded-3xl border border-border bg-white shadow-2xl overflow-hidden dark:bg-[#15142B]"
+                style={{ top: "calc(var(--safe-top) + var(--mobile-header-h) + 8px)" }}
+                initial={{ opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+              >
+                <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
+                  <div className="relative flex-1">
+                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                    <input
+                      ref={inputRef}
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Buscar clientes, contratos, visitas..."
+                      enterKeyHint="search"
+                      className="w-full h-11 pl-9 pr-9 rounded-xl bg-muted/50 border border-border text-[16px] placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
+                      style={{ fontFamily: "var(--font-body)" }}
+                    />
+                    {query && (
+                      <button
+                        onClick={() => { setQuery(""); setResults([]); inputRef.current?.focus(); }}
+                        className="absolute right-1 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center text-muted-foreground hover:text-foreground"
+                        aria-label="Limpar texto"
+                      >
+                        <X size={16} />
+                      </button>
+                    )}
+                  </div>
+                  <button type="button" onClick={close} className="h-11 shrink-0 rounded-xl px-3 text-[14px] font-semibold text-primary hover:bg-primary/5" aria-label="Fechar busca">
+                    Fechar
                   </button>
-                )}
-              </div>
-            </div>
-            <div className="max-h-[55dvh] overflow-y-auto">
-              {query.trim().length < 2 ? (
-                <div className="px-4 py-6 text-xs text-muted-foreground/70 text-center">
-                  Digite ao menos 2 caracteres para buscar.
                 </div>
-              ) : (
-                resultsList
-              )}
-            </div>
-          </div>
-        )}
+                <div className="max-h-[55dvh] overflow-y-auto">
+                  {query.trim().length < 2 ? (
+                    <div className="px-4 py-6 text-xs text-muted-foreground/70 text-center">
+                      Digite ao menos 2 letras para buscar.
+                    </div>
+                  ) : (
+                    resultsList
+                  )}
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>, document.body)}
       </div>
     );
   }
