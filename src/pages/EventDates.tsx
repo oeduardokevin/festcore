@@ -215,7 +215,7 @@ export default function EventDates() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F7]">
-      <div className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[#1F4D3A]/5 to-transparent pointer-events-none" />
+      <div className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[#5B50F0]/5 to-transparent pointer-events-none" />
 
       {/* Header */}
       <header className="relative bg-white/90 backdrop-blur-md border-b border-stone-100 sticky top-0 z-20">
@@ -228,7 +228,7 @@ export default function EventDates() {
             />
           )}
           <div>
-            <h1 className="text-base font-bold tracking-tight text-[#1F4D3A]">
+            <h1 className="text-base font-bold tracking-tight text-[#5B50F0]">
               {tenantBranding?.name || "Espaço para Eventos"}
             </h1>
             <p className="text-[11px] text-stone-400 font-medium tracking-wide uppercase">
@@ -242,7 +242,7 @@ export default function EventDates() {
 
         {/* Hero (visible on date step only) */}
         {step === "date" && (
-          <div className="bg-gradient-to-br from-[#1F4D3A] to-[#2a6b50] rounded-3xl p-5 text-white relative overflow-hidden">
+          <div className="bg-gradient-to-br from-[#5B50F0] to-[#2a6b50] rounded-3xl p-5 text-white relative overflow-hidden">
             <div className="absolute -right-6 -top-6 w-28 h-28 bg-white/5 rounded-full" />
             <div className="absolute -right-2 -bottom-8 w-20 h-20 bg-white/5 rounded-full" />
             <div className="relative">
@@ -288,7 +288,7 @@ export default function EventDates() {
                   href={`https://www.instagram.com/${tenantBranding.instagram}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-[11px] font-semibold text-[#1F4D3A] hover:underline shrink-0"
+                  className="flex items-center gap-1 text-[11px] font-semibold text-[#5B50F0] hover:underline shrink-0"
                 >
                   Ver <ExternalLink className="w-3 h-3" />
                 </a>
@@ -312,9 +312,9 @@ export default function EventDates() {
                 className={cn(
                   "w-full py-2 rounded-xl text-[11px] font-semibold transition-all flex items-center justify-center gap-1",
                   step === s
-                    ? "bg-[#1F4D3A] text-white shadow-sm"
+                    ? "bg-[#5B50F0] text-white shadow-sm"
                     : currentStepIdx > i
-                    ? "text-[#1F4D3A] bg-emerald-50 cursor-pointer"
+                    ? "text-[#5B50F0] bg-emerald-50 cursor-pointer"
                     : "text-stone-400 bg-transparent"
                 )}
               >
@@ -334,13 +334,13 @@ export default function EventDates() {
                 {site.amenities.length > 0 && (
                   <>
                     <h3 className="text-xs font-bold text-stone-700 uppercase tracking-wide mb-3 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#1F4D3A]" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#5B50F0]" />
                       O que está incluso no espaço
                     </h3>
                     <div className="grid grid-cols-2 gap-2">
                       {site.amenities.map((label) => (
                         <div key={label} className="flex items-center gap-2 text-xs text-stone-600">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#1F4D3A] shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#5B50F0] shrink-0" />
                           {label}
                         </div>
                       ))}
@@ -348,7 +348,7 @@ export default function EventDates() {
                   </>
                 )}
                 {site.capacity && (
-                  <div className={cn("flex items-center gap-1.5 text-xs text-[#1F4D3A] font-semibold", site.amenities.length > 0 && "mt-3 pt-3 border-t border-stone-50")}>
+                  <div className={cn("flex items-center gap-1.5 text-xs text-[#5B50F0] font-semibold", site.amenities.length > 0 && "mt-3 pt-3 border-t border-stone-50")}>
                     <Users className="w-3.5 h-3.5" />
                     Ideal para eventos de até {site.capacity} pessoas
                   </div>
@@ -364,7 +364,7 @@ export default function EventDates() {
                   {DAY_PRICE_LABELS.filter(({ key }) => site.day_prices[key]).map(({ key, label }) => (
                     <div key={key} className="flex items-center justify-between text-sm">
                       <span className="text-stone-600">{label}</span>
-                      <span className="font-bold text-[#1F4D3A]">{formatBRL(site.day_prices[key] as number)}</span>
+                      <span className="font-bold text-[#5B50F0]">{formatBRL(site.day_prices[key] as number)}</span>
                     </div>
                   ))}
                 </div>
@@ -404,7 +404,7 @@ export default function EventDates() {
               </div>
               {loadingDates && (
                 <div className="flex items-center justify-center gap-2 py-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#1F4D3A]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#5B50F0]" />
                   <span className="text-xs text-stone-400">Verificando agenda...</span>
                 </div>
               )}
@@ -468,8 +468,8 @@ export default function EventDates() {
                   className={cn(
                     "w-full py-3.5 rounded-xl text-sm font-semibold transition-all border-2 flex items-center justify-center gap-2",
                     selectedTime === h.value
-                      ? "bg-[#1F4D3A] text-white border-[#1F4D3A] shadow-md shadow-emerald-900/10"
-                      : "bg-white text-stone-700 border-stone-100 hover:border-[#1F4D3A]/30 hover:bg-emerald-50/50 active:scale-[0.97]"
+                      ? "bg-[#5B50F0] text-white border-[#5B50F0] shadow-md shadow-emerald-900/10"
+                      : "bg-white text-stone-700 border-stone-100 hover:border-[#5B50F0]/30 hover:bg-emerald-50/50 active:scale-[0.97]"
                   )}
                 >
                   <Clock className="w-4 h-4" />
@@ -489,7 +489,7 @@ export default function EventDates() {
               <Button
                 onClick={() => selectedTime && setStep("form")}
                 disabled={!selectedTime}
-                className="flex-1 rounded-xl h-11 bg-[#1F4D3A] hover:bg-[#1a4231] text-white shadow-md shadow-emerald-900/10"
+                className="flex-1 rounded-xl h-11 bg-[#5B50F0] hover:bg-[#1a4231] text-white shadow-md shadow-emerald-900/10"
               >
                 Continuar <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
@@ -501,13 +501,13 @@ export default function EventDates() {
         {step === "form" && (
           <div className="bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300">
             <div className="mx-5 mt-5 mb-4 flex items-center gap-3 bg-emerald-50/70 rounded-xl px-4 py-2.5 border border-emerald-100">
-              <CalendarHeart className="w-5 h-5 text-[#1F4D3A] shrink-0" />
+              <CalendarHeart className="w-5 h-5 text-[#5B50F0] shrink-0" />
               <div className="text-xs">
                 <span className="font-semibold text-stone-700 capitalize">
                   {selectedDate && format(selectedDate, "EEEE, dd/MM", { locale: ptBR })}
                 </span>
                 <span className="text-stone-400 mx-1.5">•</span>
-                <span className="font-semibold text-[#1F4D3A]">{selectedTime}</span>
+                <span className="font-semibold text-[#5B50F0]">{selectedTime}</span>
               </div>
             </div>
 
@@ -563,7 +563,7 @@ export default function EventDates() {
               <Button
                 onClick={handleContinueToSummary}
                 disabled={!eventType.trim() || !guestCount.trim()}
-                className="flex-1 rounded-xl h-12 bg-[#1F4D3A] hover:bg-[#1a4231] text-white shadow-lg shadow-emerald-900/10 text-sm font-semibold"
+                className="flex-1 rounded-xl h-12 bg-[#5B50F0] hover:bg-[#1a4231] text-white shadow-lg shadow-emerald-900/10 text-sm font-semibold"
               >
                 Continuar <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
@@ -587,7 +587,7 @@ export default function EventDates() {
               <div className="px-6 py-5 space-y-3.5">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center shrink-0">
-                    <PartyPopper className="w-4 h-4 text-[#1F4D3A]" />
+                    <PartyPopper className="w-4 h-4 text-[#5B50F0]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-stone-400 uppercase tracking-wide font-semibold">Tipo de evento</p>
@@ -597,7 +597,7 @@ export default function EventDates() {
 
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center shrink-0">
-                    <Users className="w-4 h-4 text-[#1F4D3A]" />
+                    <Users className="w-4 h-4 text-[#5B50F0]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-stone-400 uppercase tracking-wide font-semibold">Quantidade de pessoas</p>
@@ -607,7 +607,7 @@ export default function EventDates() {
 
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center shrink-0">
-                    <CalendarDays className="w-4 h-4 text-[#1F4D3A]" />
+                    <CalendarDays className="w-4 h-4 text-[#5B50F0]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-stone-400 uppercase tracking-wide font-semibold">Data desejada</p>
@@ -619,7 +619,7 @@ export default function EventDates() {
 
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center shrink-0">
-                    <Clock className="w-4 h-4 text-[#1F4D3A]" />
+                    <Clock className="w-4 h-4 text-[#5B50F0]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-stone-400 uppercase tracking-wide font-semibold">Horário</p>
@@ -633,7 +633,7 @@ export default function EventDates() {
             <div className="space-y-2.5">
               <Button
                 onClick={handleScheduleVisit}
-                className="w-full rounded-2xl h-14 bg-[#1F4D3A] hover:bg-[#1a4231] text-white shadow-lg shadow-emerald-900/15 text-sm font-bold flex items-center justify-center gap-2"
+                className="w-full rounded-2xl h-14 bg-[#5B50F0] hover:bg-[#1a4231] text-white shadow-lg shadow-emerald-900/15 text-sm font-bold flex items-center justify-center gap-2"
               >
                 <CalendarHeart className="w-5 h-5" />
                 Agendar visita ao espaço
@@ -642,7 +642,7 @@ export default function EventDates() {
               <Button
                 onClick={() => setGalleryOpen(true)}
                 variant="outline"
-                className="w-full rounded-2xl h-14 border-2 border-stone-200 hover:border-[#1F4D3A]/30 hover:bg-emerald-50/40 text-stone-700 text-sm font-semibold flex items-center justify-center gap-2"
+                className="w-full rounded-2xl h-14 border-2 border-stone-200 hover:border-[#5B50F0]/30 hover:bg-emerald-50/40 text-stone-700 text-sm font-semibold flex items-center justify-center gap-2"
               >
                 <ImageIcon className="w-5 h-5" />
                 Ver mais fotos / consultar disponibilidade
@@ -694,7 +694,7 @@ export default function EventDates() {
         <DialogContent className="max-w-md rounded-3xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-stone-800 flex items-center gap-2">
-              <ImageIcon className="w-5 h-5 text-[#1F4D3A]" />
+              <ImageIcon className="w-5 h-5 text-[#5B50F0]" />
               Fotos do espaço
             </DialogTitle>
             <DialogDescription className="text-stone-500">

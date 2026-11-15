@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Plus, Users, CalendarClock, FileText, Receipt, DollarSign, Lock, X } from 'lucide-react';
+import { Plus, Users, CalendarClock, FileText, Receipt, DollarSign, Lock, X, ScanLine } from 'lucide-react';
 import { useTenant } from '@/contexts/TenantContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
@@ -22,6 +22,7 @@ const ACTIONS: QuickAction[] = [
   { label: 'Novo cliente', hint: 'Cadastrar um contato', icon: Users, color: '#5B50F0', bg: '#EEF0FD', feature: 'tab_clients', path: '/clients?new=1' },
   { label: 'Agendar visita', hint: 'Marcar quando o cliente vem conhecer', icon: CalendarClock, color: '#2E90FA', bg: '#EFF8FF', feature: 'tab_visits', path: '/visits?new=1' },
   { label: 'Novo orçamento', hint: 'Enviar uma proposta de valor', icon: Receipt, color: '#F79009', bg: '#FFFAEB', feature: 'tab_budgets', path: '/budgets?new=1' },
+  { label: 'Ler comprovante com IA', hint: 'Foto do Pix vira lançamento pronto', icon: ScanLine, color: '#7A5AF8', bg: '#F4F3FF', feature: 'ai_receipts', path: '/financial?action=receipt' },
   { label: 'Lançar entrada ou despesa', hint: 'Registrar dinheiro que entrou ou saiu', icon: DollarSign, color: '#EF6820', bg: '#FFF6ED', feature: 'tab_financial', path: '/financial?action=new' },
 ];
 

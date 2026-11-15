@@ -39,7 +39,7 @@ export default function BudgetPublicView() {
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: "linear-gradient(180deg, #F6F7FB 0%, #EEF0F4 100%)" }}>
       <div className="flex flex-col items-center gap-3">
-        <div className="w-10 h-10 rounded-full border-2 border-[#1F4D3A] border-t-transparent animate-spin" />
+        <div className="w-10 h-10 rounded-full border-2 border-[#5B50F0] border-t-transparent animate-spin" />
         <p style={{ fontFamily: "'Poppins', sans-serif", color: "#6B7280", fontSize: "14px" }}>Carregando orçamento...</p>
       </div>
     </div>
@@ -50,8 +50,8 @@ export default function BudgetPublicView() {
   if (notFound || !budget) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: "linear-gradient(180deg, #F6F7FB 0%, #EEF0F4 100%)" }}>
       <div className="text-center px-6">
-        <div className="w-16 h-16 rounded-full bg-[#1F4D3A]/10 flex items-center justify-center mx-auto mb-4">
-          <Sparkles size={28} style={{ color: "#1F4D3A" }} />
+        <div className="w-16 h-16 rounded-full bg-[#5B50F0]/10 flex items-center justify-center mx-auto mb-4">
+          <Sparkles size={28} style={{ color: "#5B50F0" }} />
         </div>
         <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: "24px", fontWeight: 700, color: "#111827" }}>Orçamento não encontrado</h1>
         <p style={{ fontFamily: "'Poppins', sans-serif", color: "#6B7280", fontSize: "14px", marginTop: "8px" }}>O link pode ter expirado ou estar incorreto.</p>
@@ -87,7 +87,7 @@ export default function BudgetPublicView() {
       ) : (
         <>
           {/* Decorative top bar */}
-          <div style={{ height: "4px", background: "linear-gradient(90deg, #1F4D3A 0%, #2D7A50 50%, #1F4D3A 100%)" }} />
+          <div style={{ height: "4px", background: "linear-gradient(90deg, #5B50F0 0%, #7A5AF8 50%, #5B50F0 100%)" }} />
         </>
       )}
 
@@ -95,16 +95,16 @@ export default function BudgetPublicView() {
 
         {!publicTenant && (
         <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl mb-5" style={{ background: "linear-gradient(135deg, #1F4D3A 0%, #2D7A50 100%)", boxShadow: "0 8px 32px rgba(31, 77, 58, 0.25)" }}>
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl mb-5" style={{ background: "linear-gradient(135deg, #5B50F0 0%, #7A5AF8 100%)", boxShadow: "0 8px 32px rgba(91, 80, 240, 0.25)" }}>
             <img src="/images/logo.png" alt="Logo" className="h-12 w-12 object-contain" style={{ filter: "brightness(10)" }} />
           </div>
           <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: "32px", fontWeight: 700, color: "#111827", lineHeight: 1.2 }}>
             Proposta Comercial
           </h1>
           <div className="flex items-center justify-center gap-2 mt-3">
-            <div style={{ width: "40px", height: "1px", background: "#1F4D3A", opacity: 0.3 }} />
-            <Sparkles size={14} style={{ color: "#1F4D3A", opacity: 0.5 }} />
-            <div style={{ width: "40px", height: "1px", background: "#1F4D3A", opacity: 0.3 }} />
+            <div style={{ width: "40px", height: "1px", background: "#5B50F0", opacity: 0.3 }} />
+            <Sparkles size={14} style={{ color: "#5B50F0", opacity: 0.5 }} />
+            <div style={{ width: "40px", height: "1px", background: "#5B50F0", opacity: 0.3 }} />
           </div>
         </div>
         )}
@@ -122,21 +122,21 @@ export default function BudgetPublicView() {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0" }}>
             <div style={{ padding: "16px 24px", borderRight: "1px solid #F0F0F0" }}>
               <div className="flex items-center gap-1.5 mb-1">
-                <PartyPopper size={12} style={{ color: "#1F4D3A" }} />
+                <PartyPopper size={12} style={{ color: "#5B50F0" }} />
                 <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "9px", fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "#9CA3AF" }}>Evento</p>
               </div>
               <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "13px", fontWeight: 600, color: "#111827" }}>{budget.eventType || "—"}</p>
             </div>
             <div style={{ padding: "16px 24px", borderRight: "1px solid #F0F0F0" }}>
               <div className="flex items-center gap-1.5 mb-1">
-                <Calendar size={12} style={{ color: "#1F4D3A" }} />
+                <Calendar size={12} style={{ color: "#5B50F0" }} />
                 <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "9px", fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "#9CA3AF" }}>Data</p>
               </div>
               <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "13px", fontWeight: 600, color: "#111827" }}>{fmtDate(budget.eventDate)}</p>
             </div>
             <div style={{ padding: "16px 24px" }}>
               <div className="flex items-center gap-1.5 mb-1">
-                <Users size={12} style={{ color: "#1F4D3A" }} />
+                <Users size={12} style={{ color: "#5B50F0" }} />
                 <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "9px", fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "#9CA3AF" }}>Pessoas</p>
               </div>
               <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "13px", fontWeight: 600, color: "#111827" }}>{budget.guestCount}</p>
@@ -171,7 +171,7 @@ export default function BudgetPublicView() {
                     {item.quantity} {item.unitLabel}
                   </p>
                 </div>
-                <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "15px", fontWeight: 600, color: "#1F4D3A", marginLeft: "16px", whiteSpace: "nowrap" }}>
+                <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "15px", fontWeight: 600, color: "#5B50F0", marginLeft: "16px", whiteSpace: "nowrap" }}>
                   {fmt(item.finalValue)}
                 </p>
               </div>
@@ -180,7 +180,7 @@ export default function BudgetPublicView() {
         </div>
 
         {/* Financial Summary */}
-        <div className="rounded-2xl overflow-hidden mb-6" style={{ background: "linear-gradient(135deg, #1F4D3A 0%, #2A6B4A 100%)", boxShadow: "0 8px 32px rgba(31, 77, 58, 0.2)" }}>
+        <div className="rounded-2xl overflow-hidden mb-6" style={{ background: "linear-gradient(135deg, #5B50F0 0%, #2A6B4A 100%)", boxShadow: "0 8px 32px rgba(91, 80, 240, 0.2)" }}>
           <div style={{ padding: "24px", display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <p style={{ fontFamily: "'Playfair Display', serif", fontSize: "16px", fontWeight: 600, color: "rgba(255,255,255,0.9)" }}>Total Final</p>
             <p style={{ fontFamily: "'Playfair Display', serif", fontSize: "28px", fontWeight: 700, color: "#FFFFFF" }}>{fmt(budget.finalTotal)}</p>

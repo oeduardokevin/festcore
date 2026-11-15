@@ -314,7 +314,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
   if (step === "done") {
     return (
       <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #F6F7FB 0%, #EEF0F4 100%)" }}>
-        <div style={{ height: "4px", background: "linear-gradient(90deg, #1F4D3A 0%, #2D7A50 50%, #1F4D3A 100%)" }} />
+        <div style={{ height: "4px", background: "linear-gradient(90deg, #5B50F0 0%, #7A5AF8 50%, #5B50F0 100%)" }} />
         <div className="max-w-lg mx-auto px-5 py-16 text-center">
           <div className="inline-flex items-center justify-center w-24 h-24 rounded-full mb-6" style={{ background: "linear-gradient(135deg, #22c55e 0%, #16a34a 100%)", boxShadow: "0 8px 32px rgba(34, 197, 94, 0.3)" }}>
             <CheckCircle size={48} style={{ color: "#fff" }} />
@@ -327,9 +327,9 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
           </p>
           <div className="rounded-2xl mt-8 p-6 text-left" style={{ background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)" }}>
             <div className="space-y-3">
-              <InfoRow icon={<PartyPopper size={16} style={{ color: "#1F4D3A" }} />} label="Evento" value={data.event_type} />
-              <InfoRow icon={<Calendar size={16} style={{ color: "#1F4D3A" }} />} label="Data" value={fmtDate(data.event_date)} />
-              <InfoRow icon={<Sparkles size={16} style={{ color: "#1F4D3A" }} />} label="Valor" value={fmt(data.total_value)} />
+              <InfoRow icon={<PartyPopper size={16} style={{ color: "#5B50F0" }} />} label="Evento" value={data.event_type} />
+              <InfoRow icon={<Calendar size={16} style={{ color: "#5B50F0" }} />} label="Data" value={fmtDate(data.event_date)} />
+              <InfoRow icon={<Sparkles size={16} style={{ color: "#5B50F0" }} />} label="Valor" value={fmt(data.total_value)} />
             </div>
           </div>
           <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "10px", color: "#9CA3AF", marginTop: "32px", letterSpacing: "0.1em" }}>
@@ -344,31 +344,31 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
   return (
     <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #F6F7FB 0%, #EEF0F4 50%, #F6F7FB 100%)" }}>
       {/* Top accent */}
-      <div style={{ height: "4px", background: "linear-gradient(90deg, #1F4D3A 0%, #2D7A50 50%, #1F4D3A 100%)" }} />
+      <div style={{ height: "4px", background: "linear-gradient(90deg, #5B50F0 0%, #7A5AF8 50%, #5B50F0 100%)" }} />
 
       <div className="max-w-2xl mx-auto px-5 py-8 sm:py-12">
 
         {/* Logo & Title */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4" style={{ background: "linear-gradient(135deg, #1F4D3A 0%, #2D7A50 100%)", boxShadow: "0 8px 32px rgba(31, 77, 58, 0.25)" }}>
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4" style={{ background: "linear-gradient(135deg, #5B50F0 0%, #7A5AF8 100%)", boxShadow: "0 8px 32px rgba(91, 80, 240, 0.25)" }}>
             <img src="/images/logo.png" alt={tenantName} className="h-10 w-10 object-contain" style={{ filter: "brightness(10)" }} />
           </div>
-          <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "10px", fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "#1F4D3A", marginBottom: "4px" }}>
+          <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "10px", fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "#5B50F0", marginBottom: "4px" }}>
             {tenantName}
           </p>
           <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: "26px", fontWeight: 700, color: "#111827", lineHeight: 1.2 }}>
             {step === "review" ? "Revisão do Orçamento" : "Assinatura de Aceite"}
           </h1>
           <div className="flex items-center justify-center gap-2 mt-3">
-            <div style={{ width: "30px", height: "1px", background: "#1F4D3A", opacity: 0.3 }} />
-            <Sparkles size={12} style={{ color: "#1F4D3A", opacity: 0.5 }} />
-            <div style={{ width: "30px", height: "1px", background: "#1F4D3A", opacity: 0.3 }} />
+            <div style={{ width: "30px", height: "1px", background: "#5B50F0", opacity: 0.3 }} />
+            <Sparkles size={12} style={{ color: "#5B50F0", opacity: 0.5 }} />
+            <div style={{ width: "30px", height: "1px", background: "#5B50F0", opacity: 0.3 }} />
           </div>
 
           {/* Step indicator */}
           <div className="flex items-center justify-center gap-3 mt-5">
             <StepPill active={step === "review"} done={step === "sign"} number={1} label="Revisão" />
-            <div style={{ width: "24px", height: "2px", background: step === "sign" ? "#1F4D3A" : "#D1D5DB", borderRadius: "2px" }} />
+            <div style={{ width: "24px", height: "2px", background: step === "sign" ? "#5B50F0" : "#D1D5DB", borderRadius: "2px" }} />
             <StepPill active={step === "sign"} done={false} number={2} label="Assinatura" />
           </div>
         </div>
@@ -388,14 +388,14 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0 }}>
                 <div style={{ padding: "14px 24px", borderRight: "1px solid #F0F0F0" }}>
                   <div className="flex items-center gap-1.5 mb-1">
-                    <PartyPopper size={12} style={{ color: "#1F4D3A" }} />
+                    <PartyPopper size={12} style={{ color: "#5B50F0" }} />
                     <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "9px", fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "#9CA3AF" }}>Evento</p>
                   </div>
                   <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "13px", fontWeight: 600, color: "#111827" }}>{data.event_type || "—"}</p>
                 </div>
                 <div style={{ padding: "14px 24px" }}>
                   <div className="flex items-center gap-1.5 mb-1">
-                    <Calendar size={12} style={{ color: "#1F4D3A" }} />
+                    <Calendar size={12} style={{ color: "#5B50F0" }} />
                     <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "9px", fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "#9CA3AF" }}>Data</p>
                   </div>
                   <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "13px", fontWeight: 600, color: "#111827" }}>{fmtDate(data.event_date)}</p>
@@ -412,7 +412,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
               </div>
               {loadingItems ? (
                 <div className="flex items-center justify-center py-8">
-                  <Loader2 size={20} className="animate-spin" style={{ color: "#1F4D3A" }} />
+                  <Loader2 size={20} className="animate-spin" style={{ color: "#5B50F0" }} />
                 </div>
               ) : (
                 <div>
@@ -435,7 +435,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
                           {item.quantity} {item.unit_label}
                         </p>
                       </div>
-                      <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "14px", fontWeight: 600, color: "#1F4D3A", marginLeft: "16px", whiteSpace: "nowrap" }}>
+                      <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "14px", fontWeight: 600, color: "#5B50F0", marginLeft: "16px", whiteSpace: "nowrap" }}>
                         {fmt(item.final_value)}
                       </p>
                     </div>
@@ -445,7 +445,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
             </div>
 
             {/* Total */}
-            <div className="rounded-2xl overflow-hidden mb-8" style={{ background: "linear-gradient(135deg, #1F4D3A 0%, #2A6B4A 100%)", boxShadow: "0 8px 32px rgba(31, 77, 58, 0.2)" }}>
+            <div className="rounded-2xl overflow-hidden mb-8" style={{ background: "linear-gradient(135deg, #5B50F0 0%, #2A6B4A 100%)", boxShadow: "0 8px 32px rgba(91, 80, 240, 0.2)" }}>
               <div style={{ padding: "20px 24px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <p style={{ fontFamily: "'Playfair Display', serif", fontSize: "16px", fontWeight: 600, color: "rgba(255,255,255,0.9)" }}>
@@ -493,13 +493,13 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
                   borderRadius: "16px",
                   border: "none",
                   cursor: "pointer",
-                  background: "linear-gradient(135deg, #1F4D3A 0%, #2D7A50 100%)",
+                  background: "linear-gradient(135deg, #5B50F0 0%, #7A5AF8 100%)",
                   color: "#FFFFFF",
                   fontFamily: "'Poppins', sans-serif",
                   fontSize: "15px",
                   fontWeight: 600,
                   letterSpacing: "0.02em",
-                  boxShadow: "0 4px 20px rgba(31, 77, 58, 0.35), 0 2px 8px rgba(0,0,0,0.1)",
+                  boxShadow: "0 4px 20px rgba(91, 80, 240, 0.35), 0 2px 8px rgba(0,0,0,0.1)",
                   transition: "transform 0.2s, box-shadow 0.2s",
                 }}
                 onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-2px)"; }}
@@ -520,8 +520,8 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
             {/* Summary reminder */}
             <div className="rounded-2xl overflow-hidden" style={{ background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)" }}>
               <div style={{ padding: "16px 24px", borderBottom: "1px solid #F0F0F0", display: "flex", alignItems: "center", gap: "8px" }}>
-                <FileCheck size={16} style={{ color: "#1F4D3A" }} />
-                <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "12px", fontWeight: 600, color: "#1F4D3A" }}>
+                <FileCheck size={16} style={{ color: "#5B50F0" }} />
+                <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "12px", fontWeight: 600, color: "#5B50F0" }}>
                   Orçamento aceito
                 </p>
               </div>
@@ -534,7 +534,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
                     {data.event_type} • {fmtDate(data.event_date)}
                   </p>
                 </div>
-                <p style={{ fontFamily: "'Playfair Display', serif", fontSize: "18px", fontWeight: 700, color: "#1F4D3A" }}>
+                <p style={{ fontFamily: "'Playfair Display', serif", fontSize: "18px", fontWeight: 700, color: "#5B50F0" }}>
                   {fmt(data.total_value)}
                 </p>
               </div>
@@ -544,7 +544,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
             <div className="rounded-2xl overflow-hidden" style={{ background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)" }}>
               <div style={{ padding: "20px 24px", borderBottom: "1px solid #F0F0F0" }}>
                 <div className="flex items-center gap-2 mb-1">
-                  <PenTool size={16} style={{ color: "#1F4D3A" }} />
+                  <PenTool size={16} style={{ color: "#5B50F0" }} />
                   <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "14px", fontWeight: 600, color: "#111827" }}>
                     Assine abaixo para confirmar
                   </p>
@@ -557,7 +557,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
                 <div style={{
                   position: "relative",
                   borderRadius: "12px",
-                  border: "2px dashed rgba(31, 77, 58, 0.3)",
+                  border: "2px dashed rgba(91, 80, 240, 0.3)",
                   background: "#FAFBFC",
                 }}>
                   <canvas
@@ -589,7 +589,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
                       marginTop: "8px",
                       fontFamily: "'Poppins', sans-serif",
                       fontSize: "12px",
-                      color: "#1F4D3A",
+                      color: "#5B50F0",
                       background: "none",
                       border: "none",
                       cursor: "pointer",
@@ -604,16 +604,16 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
 
               <div style={{ padding: "0 24px 24px" }}>
                 <div style={{
-                  background: "rgba(31, 77, 58, 0.05)",
+                  background: "rgba(91, 80, 240, 0.05)",
                   borderRadius: "12px",
                   padding: "14px 16px",
                   display: "flex",
                   alignItems: "flex-start",
                   gap: "10px",
                   marginBottom: "16px",
-                  border: "1px solid rgba(31, 77, 58, 0.1)",
+                  border: "1px solid rgba(91, 80, 240, 0.1)",
                 }}>
-                  <ShieldCheck size={16} style={{ color: "#1F4D3A", flexShrink: 0, marginTop: "2px" }} />
+                  <ShieldCheck size={16} style={{ color: "#5B50F0", flexShrink: 0, marginTop: "2px" }} />
                   <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "11px", color: "#4B5563", lineHeight: 1.6 }}>
                     Ao assinar, você declara que revisou todos os itens e valores e concorda com esta proposta comercial.
                   </p>
@@ -636,12 +636,12 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
                     borderRadius: "14px",
                     border: "none",
                     cursor: signing || !canSign ? "not-allowed" : "pointer",
-                    background: signing || !canSign ? "#D1D5DB" : "linear-gradient(135deg, #1F4D3A 0%, #2D7A50 100%)",
+                    background: signing || !canSign ? "#D1D5DB" : "linear-gradient(135deg, #5B50F0 0%, #7A5AF8 100%)",
                     color: "#FFFFFF",
                     fontFamily: "'Poppins', sans-serif",
                     fontSize: "15px",
                     fontWeight: 600,
-                    boxShadow: signing || !canSign ? "none" : "0 4px 20px rgba(31, 77, 58, 0.35)",
+                    boxShadow: signing || !canSign ? "none" : "0 4px 20px rgba(91, 80, 240, 0.35)",
                     transition: "all 0.2s",
                     opacity: signing || !canSign ? 0.6 : 1,
                   }}
@@ -700,9 +700,9 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
 }
 
 function StepPill({ active, done, number, label }: { active: boolean; done: boolean; number: number; label: string }) {
-  const bg = active ? "#1F4D3A" : done ? "#1F4D3A" : "#E5E7EB";
+  const bg = active ? "#5B50F0" : done ? "#5B50F0" : "#E5E7EB";
   const color = active || done ? "#fff" : "#9CA3AF";
-  const labelColor = active ? "#111827" : done ? "#1F4D3A" : "#9CA3AF";
+  const labelColor = active ? "#111827" : done ? "#5B50F0" : "#9CA3AF";
   return (
     <div className="flex items-center gap-2">
       <div style={{

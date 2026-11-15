@@ -14,6 +14,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
 import TeamTab from '@/components/settings/TeamTab';
+import SiteLinksCard from '@/components/settings/SiteLinksCard';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
@@ -57,7 +58,7 @@ const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   available_hours: ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'],
   headline: 'Conheça nosso espaço pessoalmente',
   description: 'Visitas às terças e quintas, das 9h às 20h. Escolha o melhor horário para você.',
-  card_color: '#1F4D3A',
+  card_color: '#5B50F0',
   duration_minutes: 60,
   is_free: true,
 };
@@ -266,6 +267,7 @@ export default function Settings() {
       {activeTab === 'branding'     && <BrandingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Marca atualizada!'); }} />}
       {activeTab === 'booking'      && (
         <>
+          <SiteLinksCard tenant={tenant} />
           <BookingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Agendamento atualizado!'); }} showToast={showToast} />
           <PublicSiteSettingsCard tenant={tenant} onSave={() => { refreshTenant(); showToast('Página pública atualizada!'); }} showToast={showToast} />
         </>
@@ -797,39 +799,6 @@ function BookingTab({
   return (
     <div className="space-y-5">
       <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#98A2B3' }}>
-              Link público de visitas
-            </p>
-            <h3 className="text-base font-bold" style={{ color: '#0F1117' }}>Personalize a página de agendamento</h3>
-            <p className="text-sm mt-1" style={{ color: '#667085' }}>
-              Defina os dias, horários e textos que aparecem para o cliente.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={copyLink} disabled={!publicUrl}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all disabled:opacity-50"
-                    style={{ background: '#EEF0FD', color: '#5B50F0' }}>
-              <Copy size={14} /> Copiar
-            </button>
-            {publicUrl && (
-              <a href={publicUrl} target="_blank" rel="noopener noreferrer"
-                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all"
-                 style={{ background: '#1F4D3A' }}>
-                <ExternalLink size={14} /> Abrir
-              </a>
-            )}
-          </div>
-        </div>
-        {publicUrl && (
-          <div className="mt-4 rounded-xl border px-4 py-3 text-sm truncate" style={{ borderColor: '#EAECF0', background: '#F7F8FA', color: '#667085' }}>
-            {publicUrl}
-          </div>
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
         <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#98A2B3' }}>
           Dias disponíveis
         </p>
@@ -840,9 +809,9 @@ function BookingTab({
               <button key={day.value} onClick={() => toggleDay(day.value)}
                       className="rounded-xl border px-3 py-3 text-sm font-semibold transition-all"
                       style={{
-                        borderColor: selected ? '#1F4D3A' : '#EAECF0',
-                        background: selected ? '#EAF8F1' : '#FFFFFF',
-                        color: selected ? '#1F4D3A' : '#667085',
+                        borderColor: selected ? 'var(--fc-primary)' : '#EAECF0',
+                        background: selected ? '#F4F3FF' : '#FFFFFF',
+                        color: selected ? 'var(--fc-primary)' : '#667085',
                       }}>
                 {day.label}
               </button>
@@ -863,7 +832,7 @@ function BookingTab({
           </div>
           <button onClick={addTime}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
-                  style={{ background: '#1F4D3A' }}>
+                  style={{ background: 'var(--fc-primary)' }}>
             <Plus size={15} /> Adicionar
           </button>
         </div>
@@ -936,7 +905,7 @@ function BookingTab({
             </div>
             <label className="flex items-center gap-3 rounded-xl border px-4 py-3 mt-5 cursor-pointer" style={{ borderColor: '#EAECF0' }}>
               <input type="checkbox" checked={form.is_free} onChange={e => setForm(prev => ({ ...prev, is_free: e.target.checked }))}
-                     className="h-4 w-4 accent-[#1F4D3A]" />
+                     className="h-4 w-4 accent-[#5B50F0]" />
               <span className="text-sm font-semibold" style={{ color: '#344054' }}>Mostrar como gratuito</span>
             </label>
           </div>
@@ -945,7 +914,7 @@ function BookingTab({
 
       <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: '#EAECF0' }}>
         <div className="px-5 py-3 border-b flex items-center gap-2" style={{ borderColor: '#EAECF0', background: '#F7F8FA' }}>
-          <Sparkles size={14} color="#1F4D3A" />
+          <Sparkles size={14} color="#5B50F0" />
           <span className="text-xs font-bold uppercase tracking-wide" style={{ color: '#667085' }}>
             Preview do link
           </span>
@@ -1004,7 +973,7 @@ function BookingTab({
       <div className="flex justify-end">
         <button onClick={handleSave} disabled={saving}
                 className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-50"
-                style={{ background: 'linear-gradient(135deg, #1F4D3A, #2a6b50)' }}>
+                style={{ background: 'var(--fc-primary)' }}>
           <Save size={16} />
           {saving ? 'Salvando...' : 'Salvar agendamento'}
         </button>
@@ -1576,7 +1545,7 @@ function ContractTab({
               onClick={handleAnalyzeContract}
               disabled={analyzing || !contractFile}
               className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold text-white disabled:opacity-50"
-              style={{ background: '#1F4D3A' }}
+              style={{ background: 'var(--fc-primary)' }}
             >
               <Sparkles size={15} />
               {analyzing ? 'Lendo...' : 'Ler com IA'}
@@ -1608,7 +1577,7 @@ function ContractTab({
               Essas faixas aparecem no campo “Horário do evento” ao criar um novo contrato.
             </p>
           </div>
-          <Clock size={20} style={{ color: '#1F4D3A' }} />
+          <Clock size={20} style={{ color: 'var(--fc-primary)' }} />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 mb-4">
@@ -1636,7 +1605,7 @@ function ContractTab({
             type="button"
             onClick={addEventTime}
             className="self-end inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
-            style={{ background: '#1F4D3A' }}
+            style={{ background: 'var(--fc-primary)' }}
           >
             <Plus size={15} /> Adicionar
           </button>
@@ -1709,7 +1678,7 @@ function ContractTab({
           </div>
           <button type="button" onClick={addRule}
                   className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold text-white"
-                  style={{ background: '#1F4D3A' }}>
+                  style={{ background: 'var(--fc-primary)' }}>
             <Plus size={15} /> Adicionar
           </button>
         </div>
@@ -1767,7 +1736,7 @@ function ContractTab({
           onClick={handleSave}
           disabled={saving}
           className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-50"
-          style={{ background: '#1F4D3A' }}
+          style={{ background: 'var(--fc-primary)' }}
         >
           <Save size={16} />
           {saving ? 'Salvando...' : 'Salvar contrato'}

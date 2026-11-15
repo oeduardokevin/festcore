@@ -162,13 +162,14 @@ export default function ImportReceiptModal({
             ? (description || "Complemento do sinal - comprovante importado")
             : (description || "Pagamento - comprovante importado");
 
-        await supabase.from("payments").insert({
+        const { error: payErr } = await supabase.from("payments").insert({
           contract_id: contractId,
           amount,
           date,
           description: desc,
           user_id: user.id,
         });
+        if (payErr) throw payErr;
 
         // Update contract payment status and remaining
         const newTotalPaid = totalPaid + amount;
@@ -221,7 +222,7 @@ export default function ImportReceiptModal({
         toast.success(`Pagamento de ${fmt(amount)} registrado via comprovante`);
       } else if (mode === "expense") {
         // Expense mode: save as PAID expense (comprovante = já foi pago)
-        await supabase.from("expenses").insert({
+        const { error: expErr } = await supabase.from("expenses").insert({
           description: description || "Despesa importada via comprovante",
           category: "Outros",
           amount,
@@ -232,19 +233,21 @@ export default function ImportReceiptModal({
           payment_method: paymentMethod || "Pix",
           user_id: user.id,
         } as any);
+        if (expErr) throw expErr;
 
         toast.success(`Despesa de ${fmt(amount)} registrada como paga`);
       } else {
         // Financial mode: save as manual entry
-        await supabase.from("manual_entries").insert({
+        const { error: entErr } = await supabase.from("manual_entries").insert({
           description: description || "Comprovante importado",
-          category: "Outro",
+          category: "Outros",
           amount,
           date,
           payment_method: paymentMethod,
-          notes: receiptData?.bank ? `Banco: ${receiptData.bank}` : "Comprovante importado",
+          notes: receiptData?.bank ? `Banco: ${receiptData.bank} · lido por IA` : "Comprovante lido por IA",
           user_id: user.id,
         });
+        if (entErr) throw entErr;
 
         toast.success(`Entrada de ${fmt(amount)} registrada via comprovante`);
       }
@@ -253,7 +256,8 @@ export default function ImportReceiptModal({
       onOpenChange(false);
       reset();
     } catch (err: any) {
-      toast.error("Erro ao salvar: " + (err?.message || ""));
+      console.error("[Comprovante] salvar", err);
+      toast.error("Não foi possível salvar o lançamento. Tente de novo.");
       setStep("preview");
     }
   };

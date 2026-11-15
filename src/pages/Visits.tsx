@@ -1,4 +1,4 @@
-import { VisitCard } from "@/components/visits/VisitCard";
+import { Donut, Tile } from "@/components/kit/finora";
 import { formatPhone } from "@/lib/phone";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -37,7 +37,6 @@ const EVENT_TYPES_OPTIONS = [
   "Confraternização", "Recepção de casamento",
 ];
 
-const NOTIFICATION_PHONE = "5531998595155";
 
 const copyText = async (text: string) => {
 
@@ -109,7 +108,7 @@ export default function Visits() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("upcoming");
   const [modalOpen, setModalOpen] = useState(false);
   const [detailVisit, setDetailVisit] = useState<Visit | null>(null);
   const [saving, setSaving] = useState(false);
@@ -363,7 +362,12 @@ export default function Visits() {
     ).length;
     
     const totalLeads = activeVisits.length;
-    return { visitsToday, scheduledToday, organicCount, paidCount, indicacaoCount, convertedCount, totalLeads, spDayMonth };
+    const in7 = spFormatter.format(new Date(now.getTime() + 7 * 864e5));
+    const notConverted = (v: Visit) => v.status !== "Convertida em contrato" && !contractVisitIds.has(v.id);
+    const week = activeVisits.filter(v => v.visitDate >= today && v.visitDate <= in7 && notConverted(v));
+    const upcomingCount = activeVisits.filter(v => v.visitDate >= today && notConverted(v)).length;
+    return { visitsToday, scheduledToday, organicCount, paidCount, indicacaoCount, convertedCount, totalLeads, spDayMonth,
+      weekCount: week.length, unconfirmedWeek: week.filter(v => v.status === "Agendada").length, upcomingCount };
   }, [visits, contracts]);
 
   const filtered = useMemo(() => {
@@ -372,7 +376,11 @@ export default function Visits() {
     let list = visits;
     const toLocalDate = (isoStr: string) => spFormatter.format(new Date(isoStr));
     const contractVisitIds = new Set(contracts.filter(c => c.visit_id).map(c => c.visit_id));
-    if (filterStatus === "today") {
+    if (filterStatus === "upcoming") {
+      list = list.filter((v) => v.visitDate >= today && v.status !== "Cancelada" && v.status !== "Convertida em contrato" && !contractVisitIds.has(v.id));
+    } else if (filterStatus === "past") {
+      list = list.filter((v) => v.visitDate < today && v.status !== "Cancelada" && v.status !== "Convertida em contrato" && !contractVisitIds.has(v.id));
+    } else if (filterStatus === "today") {
       list = list.filter((v) => v.visitDate === today && v.status !== "Cancelada");
     } else if (filterStatus === "scheduled_today") {
       list = list.filter((v) => toLocalDate(v.createdAt) === today && v.status !== "Cancelada");
@@ -388,9 +396,11 @@ export default function Visits() {
       list = list.filter((v) => v.status === filterStatus);
     }
     if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (v) => v.clientName.toLowerCase().includes(q) || v.clientPhone.includes(q)
+      const nq = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const q = nq(search.trim());
+      const qd = search.replace(/\D/g, "");
+      list = visits.filter(
+        (v) => nq(v.clientName).includes(q) || (qd.length >= 3 && (v.clientPhone || "").replace(/\D/g, "").includes(qd))
       );
     }
     list = [...list].sort((a, b) => {
@@ -943,294 +953,176 @@ export default function Visits() {
   );
 
   const bookingUrl = `${window.location.origin}${tenant?.slug ? `/p/${tenant.slug}` : ''}/agendar-visita`;
+  const shareBooking = () => {
+    const text = `Agende sua visita ao ${tenant?.name || 'nosso espaço'} por aqui: ${bookingUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  };
+  const todayStr = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const visitGroups = (() => {
+    const g = new Map<string, Visit[]>();
+    const list = filterStatus === 'past' || filterStatus === 'converted' ? [...filtered].reverse() : filtered;
+    list.forEach((v) => g.set(v.visitDate, [...(g.get(v.visitDate) || []), v]));
+    return [...g.entries()];
+  })();
+  const conversion = stats.totalLeads ? Math.round((stats.convertedCount / stats.totalLeads) * 100) : 0;
+  const chipOptions: { value: string; label: string; count?: number }[] = [
+    { value: 'upcoming', label: 'Próximas', count: stats.upcomingCount },
+    { value: 'today', label: 'Hoje', count: stats.visitsToday },
+    { value: 'Confirmada', label: 'Confirmadas' },
+    { value: 'past', label: 'Já aconteceram' },
+    { value: 'converted', label: 'Viraram contrato' },
+    { value: 'Cancelada', label: 'Canceladas' },
+  ];
+  const dayTitle = (d: string) => {
+    if (d === todayStr) return 'Hoje';
+    const t = format(new Date(`${d}T12:00:00`), "EEEE, d 'de' MMMM", { locale: ptBR });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
 
   return (
-    <div className="animate-fade-in space-y-6">
-      {/* Header */}
-      {!isMobile && (
-      <div className="fc-reveal flex items-start justify-between">
+    <div className="space-y-4">
+      {/* Topo */}
+      <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Visitas</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Gerencie visitas presenciais ao espaço</p>
+          <h1 className="text-[26px] font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Visitas</h1>
+          <p className="text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Quem vem conhecer o espaço e quem já virou contrato.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => { copyText(bookingUrl); toast.success("Link copiado!"); }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border transition-colors"
-            style={{ color: 'var(--fc-text-700)', background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}
-          >
-            <Link2 size={15} /> Copiar link
-          </button>
-          <button
-            onClick={() => window.open(bookingUrl, "_blank")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border transition-colors"
-            style={{ color: 'var(--fc-text-700)', background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}
-          >
-            <ExternalLink size={15} /> Abrir página
-          </button>
-          <button
-            onClick={() => { resetForm(); setModalOpen(true); }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#5B50F0] hover:bg-[#4F46E5] shadow-sm transition-colors"
-          >
-            <Plus size={15} /> Nova visita
-          </button>
-        </div>
+        <button onClick={() => { resetForm(); setModalOpen(true); }} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[14px] font-bold text-white transition active:scale-[0.97]"
+                style={{ background: 'var(--fc-primary)', boxShadow: '0 10px 24px -12px var(--fc-primary)' }}>
+          <Plus size={17} /> <span className="hidden sm:inline">Nova visita</span><span className="sm:hidden">Nova</span>
+        </button>
       </div>
-      )}
 
-      <div className="fc-stagger grid grid-cols-2 md:grid-cols-5 gap-3">
-        {[
-          { key: "today", label: "Visitas Hoje", value: stats.visitsToday, icon: CalendarDays, iconBg: 'var(--fc-blue-bg)', iconColor: 'var(--fc-blue)' },
-          { key: "scheduled_today", label: `Agendadas ${stats.spDayMonth}`, value: stats.scheduledToday, icon: Plus, iconBg: 'var(--fc-purple-bg)', iconColor: 'var(--fc-purple)' },
-          { key: "organic", label: "Orgânico", value: stats.organicCount, sub: stats.totalLeads, icon: Users, iconBg: 'var(--fc-green-bg)', iconColor: 'var(--fc-green)' },
-          { key: "paid_traffic", label: "Tráfego Pago", value: stats.paidCount, sub: stats.totalLeads, icon: Megaphone, iconBg: 'var(--fc-orange-bg)', iconColor: 'var(--fc-orange)' },
-          { key: "converted", label: "Convertidas", value: stats.convertedCount, sub: stats.totalLeads, icon: Check, iconBg: 'var(--fc-purple-bg)', iconColor: 'var(--fc-purple)' },
-        ].map(({ key, label, value, sub, icon: Icon, iconBg, iconColor }) => {
-          const active = filterStatus === key;
-          return (
-            <div
-              key={key}
-              className="bg-white rounded-2xl border p-4 cursor-pointer transition-all"
-              style={{
-                borderColor: active ? '#5B50F0' : '#EAECF0',
-                boxShadow: active ? '0 0 0 2px #EEF0FD' : 'none',
-              }}
-              onClick={() => setFilterStatus(active ? "all" : key)}
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: iconBg }}>
-                  <Icon size={13} style={{ color: iconColor }} />
-                </div>
-                <span className="text-xs font-medium truncate" style={{ color: 'var(--fc-text-500)' }}>{label}</span>
-                {active && <Badge variant="outline" className="text-[9px] px-1.5 py-0 ml-auto shrink-0">✓</Badge>}
+      {/* Resumo */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <Tile i={0} title="Hoje" onClick={() => setFilterStatus('today')} label="Ver visitas de hoje">
+          <span className="text-[30px] font-extrabold leading-none fc-num" style={{ color: 'var(--fc-text-900)' }}>{stats.visitsToday}</span>
+          <span className="mt-1 text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{stats.visitsToday === 1 ? 'visita marcada' : 'visitas marcadas'}</span>
+        </Tile>
+        <Tile i={1} title="Próximos 7 dias" onClick={() => setFilterStatus('upcoming')} label="Ver próximas visitas">
+          <span className="text-[30px] font-extrabold leading-none fc-num" style={{ color: 'var(--fc-text-900)' }}>{stats.weekCount}</span>
+          <span className="mt-1 text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{stats.unconfirmedWeek ? `${stats.unconfirmedWeek} sem confirmar` : 'todas confirmadas'}</span>
+        </Tile>
+        <Tile i={2} title="Viraram contrato" onClick={() => setFilterStatus('converted')} label="Ver visitas que viraram contrato">
+          <div className="flex items-center gap-3">
+            <Donut value={conversion} size={58} stroke={8} tone="var(--fc-income)" label={`Conversão ${conversion}%`}>
+              <span className="text-[12.5px] font-extrabold fc-num" style={{ color: 'var(--fc-text-900)' }}>{conversion}%</span>
+            </Donut>
+            <span className="text-[12.5px] leading-snug" style={{ color: 'var(--fc-text-500)' }}><b className="fc-num" style={{ color: 'var(--fc-text-900)' }}>{stats.convertedCount}</b> de {stats.totalLeads} visitas</span>
+          </div>
+        </Tile>
+        <Tile i={3} title="De onde vieram">
+          <div className="space-y-1.5 text-[12.5px]">
+            {[
+              { label: 'Anúncios', v: stats.paidCount, c: 'var(--fc-contract)' },
+              { label: 'Indicação', v: stats.indicacaoCount, c: 'var(--fc-receivable)' },
+              { label: 'Orgânico', v: stats.organicCount, c: 'var(--fc-income)' },
+            ].map((r) => (
+              <div key={r.label}>
+                <div className="flex justify-between font-semibold" style={{ color: 'var(--fc-text-700)' }}><span>{r.label}</span><span className="fc-num">{r.v}</span></div>
+                <div className="fc-track !h-1"><i style={{ width: `${stats.totalLeads ? (r.v / stats.totalLeads) * 100 : 0}%`, background: r.c }} /></div>
               </div>
-              <p className="text-2xl font-bold" style={{ color: 'var(--fc-text-900)' }}>
-                {formatCompactNumber(value)}
-                {sub !== undefined && <span className="text-sm font-normal ml-1" style={{ color: 'var(--fc-text-500)' }}>/ {formatCompactNumber(sub)}</span>}
-              </p>
-            </div>
-          );
-        })}
+            ))}
+          </div>
+        </Tile>
       </div>
 
       {/* Link de agendamento */}
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-3">
-        <Link2 size={16} className="text-muted-foreground shrink-0" />
-        <span className="text-sm text-muted-foreground truncate flex-1">{bookingUrl}</span>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            copyText(bookingUrl)
-            toast.success("Link copiado!");
-          }}
-          className="gap-1.5 shrink-0"
-        >
-          <Link2 size={14} /> Copiar
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => window.open(bookingUrl, "_blank")}
-          className="gap-1.5 shrink-0"
-        >
-          <ExternalLink size={14} /> Abrir
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 max-w-xs">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Buscar..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 text-sm"
-          />
+      <div className="fc-tile flex flex-col gap-3 sm:flex-row sm:items-center">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: 'color-mix(in oklab, var(--fc-primary) 10%, transparent)', color: 'var(--fc-primary)' }}><Link2 size={20} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>Link para o cliente agendar sozinho</p>
+          <p className="truncate text-[13px]" style={{ color: 'var(--fc-text-500)' }}>{bookingUrl.replace(/^https?:\/\//, '')}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Filter size={13} className="text-muted-foreground" />
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="h-9 text-xs w-40 rounded-lg">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="Agendada">Agendada</SelectItem>
-              <SelectItem value="Confirmada">Confirmada</SelectItem>
-              <SelectItem value="Remarcada">Remarcada</SelectItem>
-              <SelectItem value="Cancelada">Cancelada</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="grid grid-cols-3 gap-2 sm:flex">
+          <button type="button" onClick={() => { copyText(bookingUrl); toast.success('Link copiado'); }} className="fc-chip-btn !min-h-11 justify-center"><Copy size={15} /> Copiar</button>
+          <button type="button" onClick={shareBooking} className="fc-chip-btn !min-h-11 justify-center" style={{ color: '#12B76A' }}><MessageCircle size={15} /> Enviar</button>
+          <button type="button" onClick={() => window.open(bookingUrl, '_blank', 'noopener')} className="fc-chip-btn !min-h-11 justify-center"><ExternalLink size={15} /> Abrir</button>
         </div>
       </div>
 
-      {/* Mobile: Cards / Desktop: Table */}
+      {/* Filtros */}
+      <div className="space-y-2.5">
+        <label className="relative block sm:max-w-md">
+          <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--fc-text-300)' }} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome ou telefone" aria-label="Buscar visitas"
+                 className="h-11 w-full rounded-full border bg-white pl-10 pr-10 text-[15px] outline-none transition focus:border-[#5B50F0] focus:ring-4 focus:ring-[#5B50F0]/10 dark:bg-white/5"
+                 style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }} />
+          {search && (
+            <button type="button" onClick={() => setSearch('')} aria-label="Limpar busca" className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full hover:bg-black/[0.05]" style={{ color: 'var(--fc-text-500)' }}><XIcon size={16} /></button>
+          )}
+        </label>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+          {chipOptions.map((o) => (
+            <button key={o.value} type="button" aria-pressed={filterStatus === o.value} onClick={() => setFilterStatus(o.value)} className="fc-chip-btn">
+              {o.label}{!!o.count && <span className="fc-num rounded-full px-1.5 text-[12px]" style={{ background: filterStatus === o.value ? 'rgba(255,255,255,.18)' : 'rgba(16,24,40,.06)' }}>{o.count}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Lista */}
       {loading ? (
-  <TableSkeleton rows={6} cols={5} />
-) : isMobile ? (
-  <div className="space-y-3 stagger-fade-in">
-    {filtered.length === 0 ? (
-      <div className="text-center text-muted-foreground py-16 text-sm">
-  Nenhuma visita encontrada
-</div>
-    ) : (
-      filtered.map((v) => (
-        <VisitCard
-          key={v.id}
-          visit={v}
-          onOpen={setDetailVisit}
-          onCancel={(visit) =>
-            handleStatusChange(
-              visit,
-              "Cancelada"
-            )
-          }
-        />
-      ))
-    )}
-  </div>
-) : (
-  <div className="rounded-3xl border border-border bg-white overflow-hidden shadow-sm">
-    <table className="w-full">
-      <thead className="bg-muted/30 border-b border-border">
-        <tr>
-          <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-            Cliente
-          </th>
+        <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="fc-tile h-[76px] animate-pulse" />)}</div>
+      ) : visitGroups.length === 0 ? (
+        <Tile className="py-10 text-center">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl" style={{ background: 'color-mix(in oklab, var(--fc-receivable) 12%, transparent)', color: 'var(--fc-receivable)' }}><CalendarDays size={22} /></span>
+          <p className="mt-3 text-[15px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{search ? 'Ninguém encontrado com essa busca' : filterStatus === 'upcoming' ? 'Nenhuma visita marcada para os próximos dias' : 'Nenhuma visita aqui'}</p>
+          <p className="mt-1 text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>{search ? 'Tente o telefone ou outra parte do nome.' : 'Mande o link de agendamento para quem pedir informações.'}</p>
+          {!search && (
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={shareBooking} className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14px] font-bold text-white" style={{ background: '#12B76A' }}><MessageCircle size={16} /> Enviar link no WhatsApp</button>
+              <button type="button" onClick={() => { resetForm(); setModalOpen(true); }} className="fc-chip-btn !min-h-11"><Plus size={16} /> Marcar à mão</button>
+            </div>
+          )}
+        </Tile>
+      ) : (
+        <div className="space-y-3">
+          {visitGroups.map(([date, items]) => (
+            <div key={date}>
+              <p className="mb-1.5 px-1 text-[12.5px] font-bold" style={{ color: date === todayStr ? 'var(--fc-primary)' : 'var(--fc-text-500)' }}>{dayTitle(date)}</p>
+              <ul className="fc-tile divide-y !p-0" style={{ borderColor: 'var(--fc-line)' }}>
+                {items.map((v) => {
+                  const converted = v.status === 'Convertida em contrato' || contracts.some((c) => c.visit_id === v.id);
+                  const st = converted ? 'Virou contrato' : v.status;
+                  const tone = converted ? { bg: '#ECFDF3', fg: '#067647' }
+                    : v.status === 'Confirmada' ? { bg: '#EFF8FF', fg: '#175CD3' }
+                    : v.status === 'Remarcada' ? { bg: '#FFFAEB', fg: '#B54708' }
+                    : v.status === 'Cancelada' ? { bg: '#FEF3F2', fg: '#B42318' }
+                    : { bg: 'rgba(16,24,40,.06)', fg: 'var(--fc-text-700)' };
+                  const digits = (v.clientPhone || '').replace(/\D/g, '');
+                  return (
+                    <li key={v.id} className="flex items-center gap-1 pr-2" style={{ borderColor: 'var(--fc-line)' }}>
+                      <button type="button" onClick={() => setDetailVisit(v)} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition hover:bg-black/[0.02]">
+                        <span className="flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-xl" style={{ background: 'color-mix(in oklab, var(--fc-receivable) 10%, transparent)' }}>
+                          <Clock size={12} style={{ color: 'var(--fc-receivable)' }} />
+                          <span className="text-[14px] font-extrabold leading-tight fc-num" style={{ color: 'var(--fc-text-900)' }}>{v.visitTime?.slice(0, 5) || '--:--'}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2">
+                            <span className="truncate text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{v.clientName}</span>
+                            <span className="shrink-0 rounded-full px-2 py-[1px] text-[11px] font-bold" style={{ background: tone.bg, color: tone.fg }}>{st}</span>
+                          </span>
+                          <span className="block truncate text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
+                            {[v.eventTypeDesired, v.guestCount > 0 ? `${v.guestCount} pessoas` : null, v.interestEventDate ? `festa em ${format(new Date(`${v.interestEventDate}T12:00:00`), 'dd/MM')}` : null].filter(Boolean).join(' · ') || formatPhone(v.clientPhone)}
+                          </span>
+                        </span>
+                      </button>
+                      {digits.length >= 10 && (
+                        <a href={`https://wa.me/${digits.length <= 11 ? `55${digits}` : digits}`} target="_blank" rel="noopener noreferrer" aria-label={`Conversar com ${v.clientName} no WhatsApp`}
+                           className="grid h-11 w-11 shrink-0 place-items-center rounded-full transition hover:bg-[rgba(18,183,106,0.08)]" style={{ color: '#12B76A' }}>
+                          <MessageCircle size={19} />
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
 
-          <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-            Data
-          </th>
-
-          <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-            Status
-          </th>
-
-          <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-            Origem
-          </th>
-
-          <th className="text-right px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-            Ações
-          </th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {filtered.length === 0 ? (
-          <tr>
-            <td
-              colSpan={5}
-              className="py-16 text-center text-muted-foreground"
-            >
-              Nenhuma visita encontrada
-            </td>
-          </tr>
-        ) : (
-          filtered.map((visit) => (
-            <tr
-              key={visit.id}
-              className="
-                border-b border-border/60
-                hover:bg-muted/20
-                transition-colors
-              "
-            >
-              {/* CLIENTE */}
-              <td className="px-6 py-5">
-                <div className="flex flex-col">
-                  <span className="font-semibold text-[15px]">
-                    {visit.clientName}
-                  </span>
-
-                  <span className="text-sm text-muted-foreground mt-1">
-                    {formatPhone(visit.clientPhone)}
-                  </span>
-                </div>
-              </td>
-
-              {/* DATA */}
-              <td className="px-6 py-5">
-                <div className="flex flex-col">
-                  <span className="font-medium">
-                    {format(
-                      new Date(
-                        visit.visitDate + "T12:00:00"
-                      ),
-                      "dd/MM/yyyy"
-                    )}
-                  </span>
-
-                  <span className="text-sm text-muted-foreground mt-1">
-                    {visit.visitTime?.slice(0, 5)}
-                  </span>
-                </div>
-              </td>
-
-              {/* STATUS */}
-              <td className="px-6 py-5">
-                <Badge
-                  className={`
-                    px-3 py-1 rounded-full border text-xs font-semibold
-                    ${VISIT_STATUS_COLORS[
-                      visit.status as VisitStatus
-                    ]}
-                  `}
-                >
-                  {visit.status}
-                </Badge>
-              </td>
-
-              {/* ORIGEM */}
-              <td className="px-6 py-5">
-                <AttributionBadge
-                  origin={visit.leadSource}
-                  utmSource={visit.utmSource}
-                  utmCampaign={visit.utmCampaign}
-                  utmMedium={visit.utmMedium}
-                  metaAdId={visit.metaAdId}
-                  metaAdsetId={visit.metaAdsetId}
-                  compact
-                />
-              </td>
-
-              {/* AÇÕES */}
-              <td className="px-6 py-5">
-                <div className="flex items-center justify-end gap-2">
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="h-10 w-10 rounded-xl"
-                    onClick={() =>
-                      setDetailVisit(visit)
-                    }
-                  >
-                    <Eye size={16} />
-                  </Button>
-
-                  <Button
-                    size="icon"
-                    variant="destructive"
-                    className="h-10 w-10 rounded-xl"
-                    onClick={() =>
-                      handleStatusChange(
-                        visit,
-                        "Cancelada"
-                      )
-                    }
-                  >
-                    <XIcon size={16} />
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </table>
-  </div>
-)}
 
       {/* Create Modal */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

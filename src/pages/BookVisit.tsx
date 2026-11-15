@@ -74,7 +74,7 @@ const DEFAULT_BOOKING_SETTINGS = {
   available_hours: ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"],
   headline: "Conheça nosso espaço pessoalmente",
   description: "Visitas às terças e quintas, das 9h às 20h. Escolha o melhor horário para você.",
-  card_color: "#1F4D3A",
+  card_color: "#5B50F0",
   duration_minutes: 60,
   is_free: true,
 };
@@ -158,7 +158,7 @@ export default function BookVisit() {
 
   const [confirmData, setConfirmData] = useState<{ clientName: string; visitDate: string; visitTime: string; confirmationSlug?: string } | null>(null);
   const bookingSettings = useMemo(() => parseBookingSettings(publicTenant?.settings), [publicTenant?.settings]);
-  const primaryColor = branding?.primaryColor || publicTenant?.settings?.primary_color || "#1F4D3A";
+  const primaryColor = branding?.primaryColor || publicTenant?.settings?.primary_color || "#5B50F0";
   const cardColor = bookingSettings.card_color || primaryColor;
   const cardSoftColor = `${cardColor}14`;
   const allowedDays = bookingSettings.allowed_days;
@@ -382,7 +382,7 @@ export default function BookVisit() {
   return (
     <div className="min-h-screen bg-[#FAF9F7]" style={{ '--primary': hexToHsl(primaryColor), '--ring': hexToHsl(primaryColor) } as React.CSSProperties}>
       {/* Decorative top gradient */}
-      <div className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[#1F4D3A]/5 to-transparent pointer-events-none" />
+      <div className="absolute inset-x-0 top-0 h-72 pointer-events-none" style={{ background: `linear-gradient(to bottom, ${primaryColor}0D, transparent)` }} />
 
       {/* Header */}
       {publicTenant ? (
@@ -397,7 +397,7 @@ export default function BookVisit() {
         <div className="max-w-md mx-auto px-5 py-4 flex items-center gap-3.5">
           <img src="/images/logo.png" alt={publicTenant?.name || 'Logo'} className="h-11 w-11 rounded-2xl object-cover shadow-sm ring-1 ring-stone-100" />
           <div>
-            <h1 className="text-base font-bold tracking-tight text-[#1F4D3A]">{publicTenant?.name || 'Agendar Visita'}</h1>
+            <h1 className="text-base font-bold tracking-tight" style={{ color: primaryColor }}>{publicTenant?.name || 'Agendar Visita'}</h1>
             <p className="text-[11px] text-stone-400 font-medium tracking-wide uppercase">Agende sua visita</p>
           </div>
         </div>

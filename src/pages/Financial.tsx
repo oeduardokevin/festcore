@@ -1,600 +1,575 @@
-import { useState, useEffect, useCallback } from 'react';
+// Financeiro (Etapa H3): saldo do mês, entradas x saídas, o que falta receber das festas,
+// contas a pagar, despesas por categoria e a lista de lançamentos. Comprovante lido por IA em destaque.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { addMonths, endOfMonth, format, isSameMonth, startOfMonth, subMonths } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import {
-  TrendingUp, TrendingDown, DollarSign, Plus,
-  X, Save, Calendar, Filter, ChevronDown,
-  ArrowUpRight, ArrowDownRight, Receipt,
-  Wallet, AlertCircle, CheckCircle2
+  AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarClock, Check, ChevronLeft, ChevronRight, FileText,
+  Loader2, Pencil, Plus, ScanLine, Search, Trash2, Wallet, X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
-import { useSearchParams } from 'react-router-dom';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { usePlanFeatures } from '@/hooks/usePlanFeatures';
+import { HideValuesButton, Money, MonthBars, PillTabs, Shortcut, Tile } from '@/components/kit/finora';
+import { Sheet } from '@/components/kit/Sheet';
+import { CurrencyInput } from '@/components/CurrencyInput';
+import ImportReceiptModal from '@/components/ImportReceiptModal';
 
-type TransactionType = 'income' | 'expense';
-type FinancialTab = 'all' | 'income' | 'expense';
-
-interface Transaction {
-  id: string;
-  type: TransactionType;
-  description: string;
-  amount: number;
-  date: string;
-  category?: string;
-  status: string;
-  contract_id?: string;
-  client_name?: string;
-  payment_method?: string;
-  notes?: string;
-  created_at: string;
+type Kind = 'income' | 'expense';
+type Source = 'payment' | 'manual' | 'expense';
+interface Tx {
+  id: string; source: Source; type: Kind; description: string; amount: number; date: string;
+  category?: string | null; method?: string | null; paid: boolean; dueDate?: string | null;
+  clientName?: string | null; notes?: string | null;
 }
+interface Receivable { id: string; clientName: string; eventDate: string; remaining: number; eventType?: string | null }
 
-interface NewTransaction {
-  type: TransactionType;
-  description: string;
-  amount: string;
-  date: string;
-  category: string;
-  payment_method: string;
-  notes: string;
-  status: string;
-}
+const INCOME_CATEGORIES = ['Locação do espaço', 'Sinal / entrada', 'Parcela de contrato', 'Serviço adicional', 'Decoração', 'Buffet', 'Outros'];
+const EXPENSE_CATEGORIES = ['Aluguel', 'Energia elétrica', 'Água', 'Internet', 'Manutenção', 'Limpeza', 'Marketing', 'Salários e diárias', 'Fornecedor', 'Equipamentos', 'Impostos', 'Outros'];
+const METHODS = ['Pix', 'Dinheiro', 'Cartão de débito', 'Cartão de crédito', 'Transferência', 'Boleto'];
 
-const INCOME_CATEGORIES = [
-  'Locação de espaço', 'Sinal / Entrada', 'Parcela de contrato',
-  'Serviço adicional', 'Decoração', 'Buffet', 'Outros'
-];
-
-const EXPENSE_CATEGORIES = [
-  'Aluguel', 'Energia elétrica', 'Água', 'Internet',
-  'Manutenção', 'Limpeza', 'Marketing', 'Salário',
-  'Fornecedor', 'Equipamentos', 'Impostos', 'Outros'
-];
-
-const PAYMENT_METHODS = [
-  'Dinheiro', 'PIX', 'Cartão de débito', 'Cartão de crédito',
-  'Transferência', 'Boleto', 'Cheque'
-];
+const ymd = (d: Date) => format(d, 'yyyy-MM-dd');
+const dayLabel = (s: string) => {
+  const t = format(new Date(`${s}T12:00:00`), "EEEE, d 'de' MMMM", { locale: ptBR });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const shortDate = (s: string) => format(new Date(`${s}T12:00:00`), "d 'de' MMM", { locale: ptBR }).replace('.', '');
+const monthTitle = (d: Date) => { const t = format(d, "MMMM 'de' yyyy", { locale: ptBR }); return t.charAt(0).toUpperCase() + t.slice(1); };
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function Financial() {
   const { tenant } = useTenant();
-  const isMobile = useIsMobile();
+  const { canAccess } = usePlanFeatures();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState<FinancialTab>('all');
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [defaultType, setDefaultType] = useState<TransactionType>('income');
-  const [filterMonth, setFilterMonth] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
+  const slug = (tenant as any)?.slug || localStorage.getItem('tenant_slug') || '';
+  const go = (p: string) => navigate(`/${slug}${p}`);
 
-  const loadTransactions = useCallback(async () => {
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [txs, setTxs] = useState<Tx[]>([]);
+  const [receivables, setReceivables] = useState<Receivable[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [tab, setTab] = useState<'all' | Kind>('all');
+  const [query, setQuery] = useState('');
+  const [form, setForm] = useState<{ type: Kind; edit?: Tx } | null>(null);
+  const [detail, setDetail] = useState<Tx | null>(null);
+  const [receiptChooser, setReceiptChooser] = useState(false);
+  const [receiptMode, setReceiptMode] = useState<'financial' | 'expense' | null>(null);
+
+  const load = useCallback(async () => {
     if (!tenant?.id) return;
     setLoading(true);
-
-    const startDate = `${filterMonth}-01`;
-    const endDate = new Date(
-      parseInt(filterMonth.split('-')[0]),
-      parseInt(filterMonth.split('-')[1]),
-      0
-    ).toISOString().split('T')[0];
-
-    const [{ data: entries }, { data: expenses }, { data: payments }] = await Promise.all([
-      (supabase as any).from('manual_entries')
-        .select('*')
-        .eq('tenant_id', tenant.id)
-        .gte('date', startDate)
-        .lte('date', endDate)
-        .order('date', { ascending: false }),
-
-      (supabase as any).from('expenses')
-        .select('*')
-        .eq('tenant_id', tenant.id)
-        .gte('date', startDate)
-        .lte('date', endDate)
-        .order('date', { ascending: false }),
-
-      (supabase as any).from('payments')
-        .select('*, contracts(client_id, clients(name))')
-        .eq('tenant_id', tenant.id)
-        .gte('date', startDate)
-        .lte('date', endDate)
-        .order('date', { ascending: false }),
+    const from = ymd(startOfMonth(subMonths(month, 5)));
+    const to = ymd(endOfMonth(month));
+    const db = supabase as any;
+    const res = await Promise.allSettled([
+      db.from('payments').select('id, amount, date, description, created_at, contracts(event_type, clients(name))').eq('tenant_id', tenant.id).gte('date', from).lte('date', to),
+      db.from('manual_entries').select('*').eq('tenant_id', tenant.id).gte('date', from).lte('date', to),
+      db.from('expenses').select('*').eq('tenant_id', tenant.id).gte('date', from).lte('date', to),
+      db.from('contracts').select('id, event_date, event_type, remaining_value, status, payment_status, clients(name)').eq('tenant_id', tenant.id)
+        .neq('status', 'cancelled').gt('remaining_value', 0).order('event_date', { ascending: true }).limit(200),
     ]);
-
-    const allTransactions: Transaction[] = [
-      ...(entries ?? []).map((e: any) => ({
-        id: e.id,
-        type: 'income' as TransactionType,
-        description: e.description || 'Entrada',
-        amount: parseFloat(e.amount) || 0,
-        date: e.date,
-        category: e.category,
-        status: e.status || 'paid',
-        payment_method: e.payment_method,
-        notes: e.notes,
-        created_at: e.created_at,
+    const rows = (i: number) => {
+      const r = res[i];
+      if (r.status === 'fulfilled' && !r.value.error) return r.value.data ?? [];
+      console.error('[Financeiro]', r.status === 'fulfilled' ? r.value.error : r.reason);
+      setLoadError(true);
+      return [];
+    };
+    setLoadError(false);
+    const list: Tx[] = [
+      ...rows(0).map((p: any) => ({
+        id: p.id, source: 'payment' as const, type: 'income' as const, amount: Number(p.amount) || 0, date: p.date, paid: true,
+        description: p.description || 'Pagamento de contrato', category: 'Pagamento de contrato',
+        clientName: p.contracts?.clients?.name ?? null,
       })),
-      ...(expenses ?? []).map((e: any) => ({
-        id: e.id,
-        type: 'expense' as TransactionType,
-        description: e.description || 'Despesa',
-        amount: parseFloat(e.amount) || 0,
-        date: e.date,
-        category: e.category,
-        status: e.status || 'paid',
-        payment_method: e.payment_method,
-        notes: e.notes,
-        created_at: e.created_at,
+      ...rows(1).map((e: any) => ({
+        id: e.id, source: 'manual' as const, type: 'income' as const, amount: Number(e.amount) || 0, date: e.date, paid: true,
+        description: e.description || 'Entrada', category: e.category, method: e.payment_method, notes: e.notes,
       })),
-      ...(payments ?? []).map((p: any) => ({
-        id: p.id,
-        type: 'income' as TransactionType,
-        description: `Pagamento de contrato${p.contracts?.clients?.name ? ` — ${p.contracts.clients.name}` : ''}`,
-        amount: parseFloat(p.amount) || 0,
-        date: p.date,
-        category: 'Parcela de contrato',
-        status: 'paid',
-        client_name: p.contracts?.clients?.name,
-        payment_method: p.payment_method,
-        notes: p.notes,
-        created_at: p.created_at,
+      ...rows(2).map((e: any) => ({
+        id: e.id, source: 'expense' as const, type: 'expense' as const, amount: Number(e.amount) || 0, date: e.date,
+        paid: e.paid !== false, dueDate: e.due_date, description: e.description || 'Despesa', category: e.category, method: e.payment_method,
       })),
-    ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-    setTransactions(allTransactions);
+    ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    setTxs(list);
+    setReceivables(rows(3)
+      .filter((c: any) => c.payment_status !== 'paid_full')
+      .map((c: any) => ({ id: c.id, clientName: c.clients?.name || 'Cliente', eventDate: c.event_date, remaining: Number(c.remaining_value) || 0, eventType: c.event_type })));
     setLoading(false);
-  }, [tenant?.id, filterMonth]);
+  }, [tenant?.id, month]);
 
-  useEffect(() => { loadTransactions(); }, [loadTransactions]);
+  useEffect(() => { load(); }, [load]);
 
+  // Atalho "Lançar entrada" vindo do Início / botão +
   useEffect(() => {
-    if (searchParams.get('action') === 'new') {
-      openModal('income');
-      const next = new URLSearchParams(searchParams);
-      next.delete('action');
-      setSearchParams(next, { replace: true });
+    const a = searchParams.get('action');
+    if (a === 'new' || a === 'expense' || a === 'receipt') {
+      if (a === 'receipt') setReceiptChooser(true); else setForm({ type: a === 'expense' ? 'expense' : 'income' });
+      const next = new URLSearchParams(searchParams); next.delete('action'); setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);
 
-  const income  = transactions.filter(t => t.type === 'income'  && t.status !== 'cancelled').reduce((s, t) => s + t.amount, 0);
-  const expense = transactions.filter(t => t.type === 'expense' && t.status !== 'cancelled').reduce((s, t) => s + t.amount, 0);
-  const balance = income - expense;
-  const pending = transactions.filter(t => t.status === 'pending').reduce((s, t) => s + t.amount, 0);
+  // ── Números do mês ──
+  const m = useMemo(() => {
+    const inMonth = txs.filter((t) => isSameMonth(new Date(`${t.date}T12:00:00`), month));
+    const income = inMonth.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+    const spent = inMonth.filter((t) => t.type === 'expense' && t.paid).reduce((s, t) => s + t.amount, 0);
+    const toPayList = inMonth.filter((t) => t.type === 'expense' && !t.paid);
+    const toPay = toPayList.reduce((s, t) => s + t.amount, 0);
+    const bars = Array.from({ length: 6 }, (_, i) => {
+      const ref = subMonths(month, 5 - i);
+      const v = txs.filter((t) => t.type === 'income' && isSameMonth(new Date(`${t.date}T12:00:00`), ref)).reduce((s, t) => s + t.amount, 0);
+      return { key: format(ref, 'yyyy-MM'), label: format(ref, 'MMM', { locale: ptBR }).replace('.', ''), value: v };
+    });
+    const cats = new Map<string, number>();
+    inMonth.filter((t) => t.type === 'expense').forEach((t) => cats.set(t.category || 'Outros', (cats.get(t.category || 'Outros') || 0) + t.amount));
+    const catList = [...cats.entries()].sort((a, b) => b[1] - a[1]);
+    const totalSpentAll = catList.reduce((s, [, v]) => s + v, 0);
+    return { inMonth, income, spent, balance: income - spent, toPay, toPayCount: toPayList.length, bars, catList, totalSpentAll };
+  }, [txs, month]);
 
-  const filtered = transactions.filter(t =>
-    tab === 'all' ? true : t.type === tab
-  );
+  const receivableTotal = receivables.reduce((s, r) => s + r.remaining, 0);
+  const isCurrent = isSameMonth(month, new Date());
 
-  const fmt = (v: number) =>
-    v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const visible = useMemo(() => {
+    const q = norm(query.trim());
+    return m.inMonth.filter((t) => (tab === 'all' || t.type === tab)
+      && (!q || norm(`${t.description} ${t.clientName || ''} ${t.category || ''} ${t.method || ''}`).includes(q)));
+  }, [m.inMonth, tab, query]);
+  const groups = useMemo(() => {
+    const g = new Map<string, Tx[]>();
+    visible.forEach((t) => g.set(t.date, [...(g.get(t.date) || []), t]));
+    return [...g.entries()];
+  }, [visible]);
 
-  const openModal = (type: TransactionType) => {
-    setDefaultType(type);
-    setShowModal(true);
+  const removeTx = async (t: Tx) => {
+    if (!confirm(`Apagar "${t.description}"? Não dá para desfazer.`)) return;
+    const { error } = await (supabase as any).from(t.source === 'expense' ? 'expenses' : 'manual_entries').delete().eq('id', t.id);
+    if (error) { toast.error('Não foi possível apagar. Tente de novo.'); return; }
+    toast.success('Lançamento apagado');
+    setDetail(null); load();
   };
 
+  const markPaid = async (t: Tx) => {
+    const today = ymd(new Date());
+    const { error } = await (supabase as any).from('expenses').update({ paid: true, paid_date: today }).eq('id', t.id);
+    if (error) { toast.error('Não foi possível marcar como paga.'); return; }
+    toast.success('Conta marcada como paga');
+    setDetail(null); load();
+  };
+
+  const aiReceipts = canAccess('ai_receipts');
+
   return (
-    <div className="min-w-0 overflow-hidden">
-      {/* Header */}
-      <div className="flex items-start justify-between mb-6 fc-reveal">
+    <div className="space-y-4">
+      {/* Topo */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold" style={{ color: 'var(--fc-text-900)', letterSpacing: '-0.4px' }}>
-            Financeiro
-          </h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>
-            Controle suas entradas e saídas
-          </p>
+          <h1 className="text-[26px] font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Financeiro</h1>
+          <p className="text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>O que entrou, o que saiu e o que ainda vai entrar.</p>
         </div>
-        {!isMobile && (
-        <div className="flex gap-2">
-          <button onClick={() => openModal('expense')}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all hover:bg-red-50"
-                  style={{ borderColor: '#FECDD6', color: '#E11D48', background: '#FFF1F3' }}>
-            <ArrowDownRight size={16} /> Nova Saída
-          </button>
-          <button onClick={() => openModal('income')}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"
-                  style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
-            <ArrowUpRight size={16} /> Nova Entrada
-          </button>
+        <div className="flex items-center gap-1">
+          <HideValuesButton />
+          <div className="flex items-center rounded-full border bg-white/70 dark:bg-white/5" style={{ borderColor: 'var(--fc-line)' }}>
+            <button type="button" onClick={() => setMonth((d) => subMonths(d, 1))} aria-label="Mês anterior" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/[0.05]" style={{ color: 'var(--fc-text-700)' }}><ChevronLeft size={18} /></button>
+            <span className="min-w-[8.5rem] text-center text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }} aria-live="polite">{monthTitle(month)}</span>
+            <button type="button" onClick={() => setMonth((d) => addMonths(d, 1))} aria-label="Próximo mês" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/[0.05]" style={{ color: 'var(--fc-text-700)' }}><ChevronRight size={18} /></button>
+          </div>
+          {!isCurrent && (
+            <button type="button" onClick={() => setMonth(startOfMonth(new Date()))} className="h-10 rounded-full px-3 text-[13px] font-bold" style={{ color: 'var(--fc-primary)' }}>Hoje</button>
+          )}
         </div>
-        )}
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 mb-6 md:grid-cols-4 md:gap-4 fc-stagger">
-        {[
-          {
-            label: 'Receita do mês',
-            value: fmt(income),
-            icon: TrendingUp,
-            iconBg: '#ECFDF3',
-            iconColor: '#16A34A',
-            sub: 'Entradas confirmadas',
-          },
-          {
-            label: 'Despesas do mês',
-            value: fmt(expense),
-            icon: TrendingDown,
-            iconBg: '#FFF1F3',
-            iconColor: '#E11D48',
-            sub: 'Saídas registradas',
-          },
-          {
-            label: 'Saldo líquido',
-            value: fmt(balance),
-            icon: Wallet,
-            iconBg: balance >= 0 ? '#EEF0FD' : '#FFF1F3',
-            iconColor: balance >= 0 ? '#5B50F0' : '#E11D48',
-            sub: balance >= 0 ? 'Saldo positivo' : 'Saldo negativo',
-          },
-          {
-            label: 'A receber',
-            value: fmt(pending),
-            icon: Receipt,
-            iconBg: '#FFFAEB',
-            iconColor: '#F79009',
-            sub: 'Pendente de pagamento',
-          },
-        ].map(card => (
-          <div key={card.label}
-               className="rounded-2xl border p-3 md:p-5 flex items-center gap-3 md:gap-4 min-w-0"
-               style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-            <div className="w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center flex-shrink-0"
-                 style={{ background: card.iconBg }}>
-              <card.icon size={22} color={card.iconColor} />
+      {/* Atalhos */}
+      <nav className="grid max-w-md grid-cols-3 gap-2 sm:gap-3" aria-label="Lançar">
+        {aiReceipts && <Shortcut i={1} label="Ler comprovante" icon={ScanLine} tone="var(--fc-contract)" onClick={() => setReceiptChooser(true)} />}
+        <Shortcut i={2} label="Entrada" icon={ArrowDownLeft} tone="var(--fc-income)" onClick={() => setForm({ type: 'income' })} />
+        <Shortcut i={3} label="Saída" icon={ArrowUpRight} tone="var(--fc-expense)" onClick={() => setForm({ type: 'expense' })} />
+      </nav>
+
+      {loadError && (
+        <div role="alert" className="flex items-center gap-2 rounded-2xl px-4 py-3 text-[13.5px] font-medium" style={{ background: '#FEF3F2', color: '#B42318' }}>
+          <AlertCircle size={16} /> Parte dos números não carregou.
+          <button type="button" onClick={load} className="ml-auto font-bold underline">Tentar de novo</button>
+        </div>
+      )}
+
+      {/* Saldo do mês + resumo */}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-[1.25fr_1fr]">
+        <Tile i={0} title={isCurrent ? 'Saldo do mês até agora' : `Saldo de ${format(month, 'MMMM', { locale: ptBR })}`} className="min-h-44">
+          {loading ? <span className="mt-2 block h-10 w-44 animate-pulse rounded-xl bg-black/[0.06]" /> : <Money value={m.balance} tone="auto" className="fc-hero-number" />}
+          <div className="mt-auto grid grid-cols-2 gap-3 pt-5">
+            <div>
+              <p className="flex items-center gap-1.5 text-[12.5px] font-semibold" style={{ color: 'var(--fc-text-500)' }}><i className="h-2 w-2 rounded-full" style={{ background: 'var(--fc-income)' }} />Entrou</p>
+              <Money value={m.income} className="text-[19px] font-extrabold" tone="income" />
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium truncate" style={{ color: 'var(--fc-text-500)' }}>{card.label}</p>
-              <p className="text-base md:text-xl font-extrabold leading-tight truncate"
-                 style={{ color: 'var(--fc-text-900)', letterSpacing: '-0.3px' }}>
-                {card.value}
-              </p>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--fc-text-300)' }}>{card.sub}</p>
+            <div>
+              <p className="flex items-center gap-1.5 text-[12.5px] font-semibold" style={{ color: 'var(--fc-text-500)' }}><i className="h-2 w-2 rounded-full" style={{ background: 'var(--fc-expense)' }} />Saiu</p>
+              <Money value={m.spent} className="text-[19px] font-extrabold" tone="expense" />
             </div>
           </div>
-        ))}
+          {(m.income > 0 || m.spent > 0) && (
+            <div className="mt-3 flex h-2 overflow-hidden rounded-full" aria-hidden style={{ background: 'rgba(16,24,40,.06)' }}>
+              <i style={{ width: `${(m.income / (m.income + m.spent)) * 100}%`, background: 'var(--fc-income)' }} />
+              <i style={{ width: `${(m.spent / (m.income + m.spent)) * 100}%`, background: 'var(--fc-expense)' }} />
+            </div>
+          )}
+        </Tile>
+
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <Tile i={1} title="A receber das festas" className="min-h-[10.5rem]" onClick={receivables.length ? () => document.getElementById('fc-receivables')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : undefined} label="Ver o que falta receber">
+            <span className="mt-1 grid h-11 w-11 place-items-center rounded-full" style={{ background: 'color-mix(in oklab, var(--fc-receivable) 15%, transparent)', color: 'var(--fc-receivable)' }}><CalendarClock size={20} /></span>
+            <div className="mt-auto pt-3"><Money value={receivableTotal} className="text-[22px] font-extrabold tracking-tight" /></div>
+            <span className="text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{receivables.length} {receivables.length === 1 ? 'contrato' : 'contratos'} com saldo</span>
+          </Tile>
+          <Tile i={2} title="Contas a pagar" className="min-h-[10.5rem]" onClick={m.toPayCount ? () => { setTab('expense'); document.getElementById('fc-tx')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } : undefined} label="Ver contas a pagar">
+            <span className="mt-1 grid h-11 w-11 place-items-center rounded-full" style={{ background: 'color-mix(in oklab, var(--fc-pending) 15%, transparent)', color: 'var(--fc-pending)' }}><Wallet size={20} /></span>
+            <div className="mt-auto pt-3"><Money value={m.toPay} className="text-[22px] font-extrabold tracking-tight" /></div>
+            <span className="text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{m.toPayCount ? `${m.toPayCount} em aberto neste mês` : 'Nada em aberto'}</span>
+          </Tile>
+        </div>
       </div>
 
-      {/* Filtro de mês + abas */}
-      <div className="rounded-2xl border overflow-hidden"
-           style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      {/* Entradas por mês + despesas por categoria */}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
+        <Tile i={3} title={<span className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Entradas por mês</span>}
+              action={<span className="text-[12px] font-semibold" style={{ color: 'var(--fc-text-500)' }}>toque para ver o mês</span>}>
+          <div className="mt-3"><MonthBars data={m.bars} selected={format(month, 'yyyy-MM')} onSelect={(k) => setMonth(startOfMonth(new Date(`${k}-01T12:00:00`)))} /></div>
+        </Tile>
+        <Tile i={4} title={<span className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Para onde foi o dinheiro</span>}>
+          {m.catList.length === 0 ? (
+            <p className="mt-3 text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Nenhuma despesa lançada neste mês.</p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {m.catList.slice(0, 5).map(([cat, v]) => (
+                <li key={cat}>
+                  <div className="mb-1 flex items-baseline justify-between gap-2 text-[13.5px]">
+                    <span className="truncate font-semibold" style={{ color: 'var(--fc-text-700)' }}>{cat}</span>
+                    <span className="shrink-0"><Money value={v} className="font-bold" /> <span className="text-[12px] font-semibold" style={{ color: 'var(--fc-text-300)' }}>{Math.round((v / m.totalSpentAll) * 100)}%</span></span>
+                  </div>
+                  <div className="fc-track !h-1.5"><i style={{ width: `${(v / m.catList[0][1]) * 100}%`, background: 'var(--fc-expense)' }} /></div>
+                </li>
+              ))}
+              {m.catList.length > 5 && <li className="text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>+ {m.catList.length - 5} outras categorias</li>}
+            </ul>
+          )}
+        </Tile>
+      </div>
 
-        <div className="flex flex-col gap-3 px-4 py-4 border-b md:flex-row md:items-center md:justify-between md:px-5"
-             style={{ borderColor: '#F3F4F6' }}>
-          {/* Abas */}
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl md:flex" style={{ background: '#F7F8FA' }}>
-            {([
-              { id: 'all',     label: 'Todos' },
-              { id: 'income',  label: 'Entradas' },
-              { id: 'expense', label: 'Saídas' },
-            ] as { id: FinancialTab; label: string }[]).map(t => (
-              <button key={t.id} onClick={() => setTab(t.id)}
-                      className="px-2 md:px-4 py-1.5 rounded-lg text-sm font-semibold transition-all"
-                      style={{
-                        background: tab === t.id ? 'white' : 'transparent',
-                        color: tab === t.id ? '#5B50F0' : '#667085',
-                        boxShadow: tab === t.id ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                      }}>
-                {t.label}
-              </button>
+      {/* A receber */}
+      {receivables.length > 0 && (
+        <Tile i={5} title={<span id="fc-receivables" className="scroll-mt-24 text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Falta receber</span>}
+              action={<button type="button" onClick={() => go('/contracts')} className="text-[12.5px] font-bold" style={{ color: 'var(--fc-primary)' }}>Ver contratos</button>}>
+          <ul className="-mx-1 mt-1 divide-y" style={{ borderColor: 'var(--fc-line)' }}>
+            {receivables.slice(0, 5).map((r) => {
+              const late = r.eventDate && r.eventDate < ymd(new Date());
+              return (
+                <li key={r.id} className="flex items-center gap-3 px-1 py-2.5" style={{ borderColor: 'var(--fc-line)' }}>
+                  <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl text-center" style={{ background: 'color-mix(in oklab, var(--fc-primary) 8%, transparent)' }}>
+                    <span className="text-[9.5px] font-extrabold uppercase leading-none" style={{ color: 'var(--fc-primary)' }}>{r.eventDate ? format(new Date(`${r.eventDate}T12:00:00`), 'MMM', { locale: ptBR }).replace('.', '') : '—'}</span>
+                    <span className="text-[16px] font-extrabold leading-tight" style={{ color: 'var(--fc-text-900)' }}>{r.eventDate ? format(new Date(`${r.eventDate}T12:00:00`), 'dd') : ''}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{r.clientName}</span>
+                    <span className="block truncate text-[12.5px]" style={{ color: late ? 'var(--fc-expense)' : 'var(--fc-text-500)' }}>
+                      {late ? 'Festa já passou e não está quitada' : r.eventType || 'Festa'}
+                    </span>
+                  </span>
+                  <Money value={r.remaining} className="shrink-0 text-[15px] font-extrabold" />
+                </li>
+              );
+            })}
+          </ul>
+          {receivables.length > 5 && <p className="mt-2 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>e mais {receivables.length - 5} contratos com saldo</p>}
+        </Tile>
+      )}
+
+      {/* Lançamentos */}
+      <section id="fc-tx" className="scroll-mt-24 space-y-3 pt-1" aria-label="Lançamentos do mês">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <PillTabs<'all' | Kind> value={tab} onChange={setTab} options={[{ value: 'all', label: 'Tudo' }, { value: 'income', label: 'Entradas' }, { value: 'expense', label: 'Saídas' }]} />
+          <label className="relative block sm:w-72">
+            <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--fc-text-300)' }} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar lançamento" aria-label="Buscar lançamento"
+                   className="h-11 w-full rounded-full border bg-white pl-10 pr-10 text-[15px] outline-none transition focus:border-[#5B50F0] focus:ring-4 focus:ring-[#5B50F0]/10 dark:bg-white/5"
+                   style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }} />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca" className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full hover:bg-black/[0.05]" style={{ color: 'var(--fc-text-500)' }}><X size={16} /></button>
+            )}
+          </label>
+        </div>
+
+        {loading ? (
+          <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="fc-tile h-[72px] animate-pulse" />)}</div>
+        ) : groups.length === 0 ? (
+          <Tile className="py-10 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl" style={{ background: 'color-mix(in oklab, var(--fc-primary) 10%, transparent)', color: 'var(--fc-primary)' }}><FileText size={22} /></span>
+            <p className="mt-3 text-[15px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{query ? 'Nada encontrado com essa busca' : 'Nenhum lançamento neste mês'}</p>
+            <p className="mt-1 text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>
+              {query ? 'Tente outra palavra.' : aiReceipts ? 'Tire foto de um comprovante de Pix e a IA lança para você.' : 'Lance uma entrada ou uma saída.'}
+            </p>
+            {!query && (
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {aiReceipts && <button type="button" onClick={() => setReceiptChooser(true)} className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14px] font-bold text-white" style={{ background: 'var(--fc-primary)' }}><ScanLine size={17} /> Ler comprovante</button>}
+                <button type="button" onClick={() => setForm({ type: 'income' })} className="fc-chip-btn !min-h-11"><Plus size={16} /> Lançar à mão</button>
+              </div>
+            )}
+          </Tile>
+        ) : (
+          <div className="space-y-3">
+            {groups.map(([date, items]) => (
+              <div key={date}>
+                <p className="mb-1.5 px-1 text-[12.5px] font-bold" style={{ color: 'var(--fc-text-500)' }}>{dayLabel(date)}</p>
+                <ul className="fc-tile divide-y !p-0" style={{ borderColor: 'var(--fc-line)' }}>
+                  {items.map((t) => (
+                    <li key={`${t.source}-${t.id}`} style={{ borderColor: 'var(--fc-line)' }}>
+                      <button type="button" onClick={() => setDetail(t)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-black/[0.02]">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full"
+                              style={t.type === 'income'
+                                ? { background: 'color-mix(in oklab, var(--fc-income) 14%, transparent)', color: 'var(--fc-income)' }
+                                : { background: 'color-mix(in oklab, var(--fc-expense) 12%, transparent)', color: 'var(--fc-expense)' }}>
+                          {t.type === 'income' ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{t.clientName || t.description}</span>
+                          <span className="block truncate text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
+                            {[t.clientName ? t.description : null, t.category, t.method].filter(Boolean).join(' · ') || (t.type === 'income' ? 'Entrada' : 'Saída')}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="block text-[15px] font-extrabold" style={{ color: t.type === 'income' ? 'var(--fc-income)' : 'var(--fc-text-900)' }}>
+                            {t.type === 'income' ? '+ ' : '− '}<Money value={t.amount} cents />
+                          </span>
+                          {!t.paid && <span className="mt-0.5 inline-block rounded-full px-2 py-[1px] text-[11px] font-bold" style={{ background: '#FFFAEB', color: '#B54708' }}>A pagar</span>}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </div>
+        )}
+      </section>
 
-          {/* Filtro de mês */}
-          <div className="flex items-center gap-2">
-            <Filter size={14} color="#98A2B3" />
-            <input type="month" value={filterMonth}
-                   onChange={e => setFilterMonth(e.target.value)}
-                   className="w-full border rounded-xl px-3 py-1.5 text-sm outline-none"
-                   style={{ borderColor: 'var(--fc-border)', color: 'var(--fc-text-700)' }} />
-          </div>
-        </div>
-
-        {/* Tabela */}
-        {loading ? (
-          <div className="py-16 flex items-center justify-center">
-            <div className="w-7 h-7 border-2 border-t-transparent rounded-full animate-spin"
-                 style={{ borderColor: '#5B50F0', borderTopColor: 'transparent' }} />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="py-16 text-center">
-            <DollarSign size={32} color="#E5E7EB" className="mx-auto mb-3" />
-            <p className="font-semibold text-sm" style={{ color: 'var(--fc-text-700)' }}>
-              Nenhuma transação encontrada
+      {/* Detalhe do lançamento */}
+      <Sheet open={!!detail} onClose={() => setDetail(null)}
+             title={detail?.clientName || detail?.description || ''}
+             subtitle={detail ? (detail.source === 'payment' ? 'Pagamento de contrato' : detail.type === 'income' ? 'Entrada' : detail.paid ? 'Saída paga' : 'Conta a pagar') : ''}
+             icon={detail?.type === 'income' ? <ArrowDownLeft size={22} /> : <ArrowUpRight size={22} />}
+             tone={detail?.type === 'income' ? 'var(--fc-income)' : 'var(--fc-expense)'}
+             footer={detail && (detail.source === 'payment' ? (
+               <button type="button" onClick={() => { setDetail(null); go('/contracts'); }} className="h-12 w-full rounded-2xl text-[15px] font-bold text-white" style={{ background: 'var(--fc-primary)' }}>Abrir contratos</button>
+             ) : (
+               <div className="flex gap-2">
+                 <button type="button" onClick={() => removeTx(detail)} aria-label="Apagar lançamento" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border" style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-expense)' }}><Trash2 size={18} /></button>
+                 <button type="button" onClick={() => { const t = detail; setDetail(null); setForm({ type: t.type, edit: t }); }} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl border text-[15px] font-bold" style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }}><Pencil size={16} /> Editar</button>
+                 {detail.source === 'expense' && !detail.paid && (
+                   <button type="button" onClick={() => markPaid(detail)} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl text-[15px] font-bold text-white" style={{ background: 'var(--fc-income)' }}><Check size={17} /> Marcar paga</button>
+                 )}
+               </div>
+             ))}>
+        {detail && (
+          <div className="space-y-3 pb-2">
+            <p className="text-[34px] font-extrabold tracking-tight" style={{ color: detail.type === 'income' ? 'var(--fc-income)' : 'var(--fc-text-900)' }}>
+              {detail.type === 'income' ? '+ ' : '− '}<Money value={detail.amount} cents />
             </p>
-            <p className="text-xs mt-1" style={{ color: 'var(--fc-text-300)' }}>
-              Registre entradas e saídas usando os botões acima
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px]">
-            <thead>
-              <tr style={{ background: '#F7F8FA', borderBottom: '1px solid #F3F4F6' }}>
-                {['Data', 'Descrição', 'Categoria', 'Forma de pag.', 'Status', 'Valor'].map(h => (
-                  <th key={h} className="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide"
-                      style={{ color: 'var(--fc-text-500)' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(t => (
-                <tr key={t.id} className="border-b hover:bg-gray-50 transition-colors"
-                    style={{ borderColor: '#F3F4F6' }}>
-                  <td className="px-5 py-3.5 text-sm" style={{ color: 'var(--fc-text-500)' }}>
-                    {new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR')}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
-                           style={{
-                             background: t.type === 'income' ? '#ECFDF3' : '#FFF1F3',
-                           }}>
-                        {t.type === 'income'
-                          ? <ArrowUpRight size={14} color="#16A34A" />
-                          : <ArrowDownRight size={14} color="#E11D48" />
-                        }
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold" style={{ color: 'var(--fc-text-900)' }}>
-                          {t.description}
-                        </p>
-                        {t.client_name && (
-                          <p className="text-xs" style={{ color: 'var(--fc-text-300)' }}>{t.client_name}</p>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-sm" style={{ color: 'var(--fc-text-500)' }}>
-                    {t.category || '—'}
-                  </td>
-                  <td className="px-5 py-3.5 text-sm" style={{ color: 'var(--fc-text-500)' }}>
-                    {t.payment_method || '—'}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                          style={{
-                            background: t.status === 'paid' ? '#ECFDF3'
-                                      : t.status === 'pending' ? '#FFFAEB' : '#FFF1F3',
-                            color: t.status === 'paid' ? '#16A34A'
-                                 : t.status === 'pending' ? '#B54708' : '#E11D48',
-                          }}>
-                      {t.status === 'paid' ? '✓ Pago'
-                       : t.status === 'pending' ? '⏳ Pendente' : '✕ Cancelado'}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3.5 text-right">
-                    <span className="text-sm font-bold"
-                          style={{ color: t.type === 'income' ? '#16A34A' : '#E11D48' }}>
-                      {t.type === 'income' ? '+' : '-'}{fmt(t.amount)}
-                    </span>
-                  </td>
-                </tr>
+            <dl className="grid grid-cols-2 gap-3 text-[14px]">
+              {[
+                ['Data', shortDate(detail.date)],
+                !detail.paid && detail.dueDate ? ['Vence em', shortDate(detail.dueDate)] : null,
+                detail.clientName ? ['Descrição', detail.description] : null,
+                detail.category ? ['Categoria', detail.category] : null,
+                detail.method ? ['Forma de pagamento', detail.method] : null,
+              ].filter(Boolean).map((row) => (
+                <div key={(row as string[])[0]} className="rounded-2xl p-3" style={{ background: 'rgba(16,24,40,.035)' }}>
+                  <dt className="text-[12px] font-semibold" style={{ color: 'var(--fc-text-500)' }}>{(row as string[])[0]}</dt>
+                  <dd className="mt-0.5 font-bold" style={{ color: 'var(--fc-text-900)' }}>{(row as string[])[1]}</dd>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </dl>
+            {detail.notes && <p className="rounded-2xl p-3 text-[14px]" style={{ background: 'rgba(16,24,40,.035)', color: 'var(--fc-text-700)' }}>{detail.notes}</p>}
+            {detail.source === 'payment' && <p className="text-[13px]" style={{ color: 'var(--fc-text-500)' }}>Pagamentos de contrato são alterados dentro do contrato do cliente.</p>}
           </div>
         )}
-      </div>
+      </Sheet>
 
-      {/* Modal de lançamento */}
-      {showModal && (
-        <TransactionModal
-          defaultType={defaultType}
-          tenantId={tenant?.id ?? ''}
-          onClose={() => setShowModal(false)}
-          onSave={() => { setShowModal(false); loadTransactions(); }}
-        />
+      {/* Escolher tipo do comprovante */}
+      <Sheet open={receiptChooser} onClose={() => setReceiptChooser(false)} title="Ler comprovante com IA" subtitle="Tire uma foto ou escolha a imagem. A IA preenche valor, data e quem pagou."
+             icon={<ScanLine size={22} />} tone="var(--fc-contract)">
+        <div className="grid gap-2 pb-3">
+          {([
+            { mode: 'financial', title: 'Dinheiro que entrou', text: 'Pix ou transferência que você recebeu', icon: ArrowDownLeft, tone: 'var(--fc-income)' },
+            { mode: 'expense', title: 'Dinheiro que saiu', text: 'Conta ou fornecedor que você pagou', icon: ArrowUpRight, tone: 'var(--fc-expense)' },
+          ] as const).map((o) => (
+            <button key={o.mode} type="button" onClick={() => { setReceiptChooser(false); setReceiptMode(o.mode); }}
+                    className="flex min-h-[64px] items-center gap-3 rounded-2xl border p-3.5 text-left transition hover:bg-black/[0.02]" style={{ borderColor: 'var(--fc-line)' }}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in oklab, ${o.tone} 14%, transparent)`, color: o.tone }}><o.icon size={20} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{o.title}</span>
+                <span className="block text-[13px]" style={{ color: 'var(--fc-text-500)' }}>{o.text}</span>
+              </span>
+              <ChevronRight size={18} style={{ color: 'var(--fc-text-300)' }} />
+            </button>
+          ))}
+          <p className="pt-1 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>Pagamento de um cliente com contrato? Lance dentro do contrato: assim o saldo da festa já atualiza.</p>
+        </div>
+      </Sheet>
+
+      {receiptMode && (
+        <ImportReceiptModal open onOpenChange={(o) => { if (!o) setReceiptMode(null); }} mode={receiptMode} onImported={() => { setReceiptMode(null); load(); }} />
       )}
+
+      <TxForm state={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />
     </div>
   );
 }
 
-function TransactionModal({
-  defaultType, tenantId, onClose, onSave,
-}: {
-  defaultType: TransactionType;
-  tenantId: string;
-  onClose: () => void;
-  onSave: () => void;
-}) {
-  const [form, setForm] = useState<NewTransaction>({
-    type: defaultType,
-    description: '',
-    amount: '',
-    date: new Date().toISOString().split('T')[0],
-    category: '',
-    payment_method: 'PIX',
-    notes: '',
-    status: 'paid',
-  });
+// ── Lançar / editar entrada ou saída ──
+function TxForm({ state, onClose, onSaved }: { state: { type: Kind; edit?: Tx } | null; onClose: () => void; onSaved: () => void }) {
+  const [type, setType] = useState<Kind>('income');
+  const [amount, setAmount] = useState(0);
+  const [description, setDescription] = useState('');
+  const [date, setDate] = useState(ymd(new Date()));
+  const [category, setCategory] = useState('');
+  const [method, setMethod] = useState('Pix');
+  const [paid, setPaid] = useState(true);
+  const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<{ amount?: string; description?: string; save?: string }>({});
 
-  const isIncome = form.type === 'income';
-  const categories = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  useEffect(() => {
+    if (!state) return;
+    const e = state.edit;
+    setType(e?.type ?? state.type);
+    setAmount(e?.amount ?? 0);
+    setDescription(e?.description ?? '');
+    setDate(e ? (!e.paid && e.dueDate ? e.dueDate : e.date) : ymd(new Date()));
+    setCategory(e?.category ?? '');
+    setMethod(e?.method ?? 'Pix');
+    setPaid(e?.paid ?? true);
+    setNotes(e?.notes ?? '');
+    setErrors({});
+  }, [state]);
 
-  const handleSave = async () => {
-    if (!form.description || !form.amount || !form.date) {
-      setError('Preencha descrição, valor e data.');
-      return;
-    }
-    if (isNaN(parseFloat(form.amount)) || parseFloat(form.amount) <= 0) {
-      setError('Valor inválido.');
-      return;
-    }
+  const editing = !!state?.edit;
+  const isIncome = type === 'income';
+  const cats = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
+  const save = async () => {
+    const errs: typeof errors = {};
+    if (!(amount > 0)) errs.amount = 'Digite o valor, ex.: 350,00';
+    if (description.trim().length < 2) errs.description = isIncome ? 'Diga de quem ou do que é, ex.: Aluguel de mesas' : 'Diga o que foi pago, ex.: Conta de luz';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
     setSaving(true);
-    setError('');
-
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Sessão expirada. Faça login novamente.');
-
-      const table = isIncome ? 'manual_entries' : 'expenses';
-      const { error: dbError } = await (supabase as any).from(table).insert({
-        user_id: user.id,
-        tenant_id: tenantId,
-        description: form.description,
-        amount: parseFloat(form.amount),
-        date: form.date,
-        category: form.category || null,
-        payment_method: form.payment_method || null,
-        notes: form.notes || null,
-      });
-
-      if (dbError) throw dbError;
-      onSave();
-    } catch (err: any) {
-      setError(err.message || 'Erro ao salvar. Tente novamente.');
-    } finally {
-      setSaving(false);
+    const db = supabase as any;
+    const { data: { user } } = await supabase.auth.getUser();
+    let error: any = null;
+    if (isIncome) {
+      const row = { description: description.trim(), amount, date, category: category || null, payment_method: method || null, notes: notes.trim() || null };
+      ({ error } = editing ? await db.from('manual_entries').update(row).eq('id', state!.edit!.id) : await db.from('manual_entries').insert({ ...row, user_id: user?.id }));
+    } else {
+      const row = { description: description.trim(), amount, date, due_date: date, category: category || 'Outros', payment_method: method || null, paid, paid_date: paid ? date : null };
+      ({ error } = editing ? await db.from('expenses').update(row).eq('id', state!.edit!.id) : await db.from('expenses').insert({ ...row, user_id: user?.id }));
     }
+    setSaving(false);
+    if (error) { console.error('[Financeiro] salvar', error); setErrors({ save: 'Não foi possível salvar. Confira a internet e tente de novo.' }); return; }
+    toast.success(editing ? 'Lançamento atualizado' : isIncome ? 'Entrada lançada' : paid ? 'Saída lançada' : 'Conta a pagar lançada');
+    onSaved();
   };
 
-  const inputCls = "w-full border rounded-xl px-4 py-2.5 text-sm font-medium outline-none transition-all";
-  const inputStyle = { borderColor: 'var(--fc-border)', color: 'var(--fc-text-900)' };
-  const labelCls = "block text-xs font-bold uppercase tracking-wide mb-1.5";
-  const labelStyle = { color: 'var(--fc-text-500)' };
+  const field = 'h-12 w-full rounded-2xl border bg-white px-4 text-[16px] outline-none transition focus:border-[#5B50F0] focus:ring-4 focus:ring-[#5B50F0]/10 dark:bg-white/5';
+  const label = 'mb-1.5 block text-[13px] font-semibold';
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center px-0 pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+8px)] sm:items-center sm:p-4"
-         style={{ background: 'rgba(15,17,23,0.55)', backdropFilter: 'blur(6px)' }}>
-      <div
-        className="flex max-h-[calc(100dvh-var(--safe-top)-var(--mobile-bottom-h)-var(--safe-bottom)-12px)] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[#F7F8FA] sm:max-h-[90vh] sm:rounded-3xl"
-           style={{ boxShadow: '0 25px 60px rgba(0,0,0,0.2)' }}>
-
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4">
-          <div>
-            <h2 className="text-lg font-extrabold" style={{ color: 'var(--fc-text-900)' }}>
-              {isIncome ? '+ Nova Entrada' : '- Nova Saída'}
-            </h2>
-            <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>
-              {isIncome ? 'Registrar recebimento' : 'Registrar despesa'}
-            </p>
-          </div>
-          <button onClick={onClose}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-gray-200 transition-colors">
-            <X size={18} color="#98A2B3" />
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+20px)] sm:px-6 sm:pb-6">
-          {/* Toggle Entrada/Saída */}
-          <div className="flex gap-2 p-1 rounded-xl" style={{ background: '#EAECF0' }}>
-            {(['income', 'expense'] as TransactionType[]).map(t => (
-              <button key={t} onClick={() => setForm(p => ({ ...p, type: t, category: '' }))}
-                      className="flex-1 py-2 rounded-lg text-sm font-semibold transition-all"
-                      style={{
-                        background: form.type === t ? 'white' : 'transparent',
-                        color: form.type === t
-                          ? (t === 'income' ? '#16A34A' : '#E11D48')
-                          : '#98A2B3',
-                        boxShadow: form.type === t ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                      }}>
-                {t === 'income' ? '↑ Entrada' : '↓ Saída'}
+    <Sheet open={!!state} onClose={onClose} title={editing ? 'Editar lançamento' : isIncome ? 'Nova entrada' : 'Nova saída'}
+           subtitle={isIncome ? 'Dinheiro que entrou no caixa' : 'Conta ou compra do espaço'}
+           icon={isIncome ? <ArrowDownLeft size={22} /> : <ArrowUpRight size={22} />} tone={isIncome ? 'var(--fc-income)' : 'var(--fc-expense)'}
+           footer={(
+             <button type="button" onClick={save} disabled={saving} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold text-white transition active:scale-[0.99] disabled:opacity-60"
+                     style={{ background: isIncome ? 'var(--fc-income)' : 'var(--fc-text-900)' }}>
+               {saving && <Loader2 size={17} className="animate-spin" />}
+               {saving ? 'Salvando...' : editing ? 'Salvar alterações' : isIncome ? 'Lançar entrada' : paid ? 'Lançar saída' : 'Lançar conta a pagar'}
+             </button>
+           )}>
+      <form onSubmit={(e) => { e.preventDefault(); save(); }} noValidate className="space-y-4 pb-2">
+        {!editing && (
+          <div className="grid grid-cols-2 gap-1 rounded-2xl p-1" style={{ background: 'rgba(16,24,40,.05)' }} role="radiogroup" aria-label="Tipo de lançamento">
+            {(['income', 'expense'] as Kind[]).map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={type === k} onClick={() => { setType(k); setCategory(''); }}
+                      className="h-10 rounded-xl text-[14px] font-bold transition"
+                      style={type === k ? { background: 'var(--fc-surface)', color: k === 'income' ? 'var(--fc-income)' : 'var(--fc-expense)', boxShadow: '0 1px 2px rgba(16,24,40,.08)' } : { color: 'var(--fc-text-500)' }}>
+                {k === 'income' ? 'Entrada' : 'Saída'}
               </button>
             ))}
           </div>
+        )}
 
-          {/* Seção principal */}
-          <div className="rounded-2xl border p-4 space-y-3"
-               style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
-            <div>
-              <label className={labelCls} style={labelStyle}>Descrição *</label>
-              <input value={form.description}
-                     onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
-                     placeholder={isIncome ? 'Ex: Pagamento João Silva' : 'Ex: Conta de energia'}
-                     className={inputCls} style={inputStyle} />
-            </div>
+        <div>
+          <label htmlFor="tx-amount" className={label} style={{ color: 'var(--fc-text-700)' }}>Valor</label>
+          <div id="tx-amount"><CurrencyInput value={amount} onChange={(v) => { setAmount(v); setErrors((e) => ({ ...e, amount: undefined })); }} className={`${field} !h-14 !text-[22px] font-extrabold`} /></div>
+          {errors.amount && <p role="alert" className="mt-1.5 text-[13px] font-medium" style={{ color: 'var(--fc-expense)' }}>{errors.amount}</p>}
+        </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className={labelCls} style={labelStyle}>Valor (R$) *</label>
-                <input type="number" min="0" step="0.01"
-                       value={form.amount}
-                       onChange={e => setForm(p => ({ ...p, amount: e.target.value }))}
-                       placeholder="0,00"
-                       className={inputCls} style={inputStyle} />
-              </div>
-              <div>
-                <label className={labelCls} style={labelStyle}>Data *</label>
-                <input type="date" value={form.date}
-                       onChange={e => setForm(p => ({ ...p, date: e.target.value }))}
-                       className={inputCls} style={inputStyle} />
-              </div>
-            </div>
+        <div>
+          <label htmlFor="tx-desc" className={label} style={{ color: 'var(--fc-text-700)' }}>Descrição</label>
+          <input id="tx-desc" value={description} onChange={(e) => { setDescription(e.target.value); setErrors((er) => ({ ...er, description: undefined })); }}
+                 placeholder={isIncome ? 'Ex.: Aluguel de mesas extras' : 'Ex.: Conta de luz'} className={field}
+                 style={{ borderColor: errors.description ? 'var(--fc-expense)' : 'var(--fc-line)', color: 'var(--fc-text-900)' }} aria-invalid={!!errors.description} />
+          {errors.description && <p role="alert" className="mt-1.5 text-[13px] font-medium" style={{ color: 'var(--fc-expense)' }}>{errors.description}</p>}
+        </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className={labelCls} style={labelStyle}>Categoria</label>
-                <select value={form.category}
-                        onChange={e => setForm(p => ({ ...p, category: e.target.value }))}
-                        className={inputCls} style={inputStyle}>
-                  <option value="">Selecione</option>
-                  {categories.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={labelCls} style={labelStyle}>Forma de pag.</label>
-                <select value={form.payment_method}
-                        onChange={e => setForm(p => ({ ...p, payment_method: e.target.value }))}
-                        className={inputCls} style={inputStyle}>
-                  {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className={labelCls} style={labelStyle}>Status</label>
-              <select value={form.status}
-                      onChange={e => setForm(p => ({ ...p, status: e.target.value }))}
-                      className={inputCls} style={inputStyle}>
-                <option value="paid">✓ Pago / Confirmado</option>
-                <option value="pending">⏳ Pendente</option>
-              </select>
-            </div>
-
-            <div>
-              <label className={labelCls} style={labelStyle}>Observações</label>
-              <textarea value={form.notes}
-                        onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
-                        placeholder="Informações adicionais (opcional)"
-                        rows={2}
-                        className={`${inputCls} resize-none`} style={inputStyle} />
-            </div>
+        {!isIncome && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3" style={{ borderColor: 'var(--fc-line)' }}>
+            <span>
+              <span className="block text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>Já está paga?</span>
+              <span className="block text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>{paid ? 'Sai do saldo do mês' : 'Fica em "Contas a pagar" até você marcar'}</span>
+            </span>
+            <button type="button" role="switch" aria-checked={paid} aria-label="Já está paga" onClick={() => setPaid((p) => !p)}
+                    className="relative h-8 w-14 shrink-0 rounded-full transition" style={{ background: paid ? 'var(--fc-income)' : 'rgba(16,24,40,.18)' }}>
+              <span className="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all" style={{ left: paid ? 28 : 4 }} />
+            </button>
           </div>
+        )}
 
-          {error && (
-            <div className="flex items-center gap-2 p-3 rounded-xl text-sm"
-                 style={{ background: '#FFF1F3', color: '#C01048' }}>
-              <AlertCircle size={15} /> {error}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <button onClick={onClose}
-                    className="py-3 rounded-xl text-sm font-semibold border"
-                    style={{ borderColor: 'var(--fc-border)', color: 'var(--fc-text-500)' }}>
-              Cancelar
-            </button>
-            <button onClick={handleSave} disabled={saving}
-                    className="py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-50"
-                    style={{
-                      background: isIncome
-                        ? 'linear-gradient(135deg, #16A34A, #15803D)'
-                        : 'linear-gradient(135deg, #E11D48, #BE123C)',
-                    }}>
-              <Save size={16} />
-              {saving ? 'Salvando...' : isIncome ? 'Registrar entrada' : 'Registrar saída'}
-            </button>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="tx-date" className={label} style={{ color: 'var(--fc-text-700)' }}>{!isIncome && !paid ? 'Vence em' : 'Data'}</label>
+            <input id="tx-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }} />
+          </div>
+          <div>
+            <label htmlFor="tx-method" className={label} style={{ color: 'var(--fc-text-700)' }}>Forma</label>
+            <select id="tx-method" value={method} onChange={(e) => setMethod(e.target.value)} className={field} style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }}>
+              {METHODS.map((x) => <option key={x}>{x}</option>)}
+            </select>
           </div>
         </div>
-      </div>
-    </div>
+
+        <fieldset>
+          <legend className={label} style={{ color: 'var(--fc-text-700)' }}>Categoria</legend>
+          <div className="flex flex-wrap gap-2">
+            {cats.map((c) => (
+              <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(category === c ? '' : c)} className="fc-chip-btn !min-h-10 !text-[13.5px]">{c}</button>
+            ))}
+          </div>
+        </fieldset>
+
+        {isIncome && (
+          <div>
+            <label htmlFor="tx-notes" className={label} style={{ color: 'var(--fc-text-700)' }}>Observação <span className="font-normal" style={{ color: 'var(--fc-text-300)' }}>(opcional)</span></label>
+            <textarea id="tx-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={`${field} !h-auto resize-none py-3`} style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }} />
+          </div>
+        )}
+
+        {errors.save && <p role="alert" className="rounded-2xl px-4 py-3 text-[13.5px] font-medium" style={{ background: '#FEF3F2', color: '#B42318' }}>{errors.save}</p>}
+        <button type="submit" className="sr-only">Salvar</button>
+      </form>
+    </Sheet>
   );
 }
