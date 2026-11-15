@@ -18,7 +18,9 @@ const json = (body: unknown, status = 200) =>
 const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") || "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SITE_URL = (Deno.env.get("SITE_URL") || "https://www.festcore.com.br").replace(/\/$/, "");
+// Apresentação e páginas legais ficam em festcore.com.br; o sistema (retorno da Stripe) em app.festcore.com.br
+const SITE_URL = "https://festcore.com.br";
+const APP_URL = "https://app.festcore.com.br";
 const STRIPE_VERSION = "2024-06-20";
 const REFUND_DAYS = 7;
 
@@ -140,7 +142,7 @@ async function setup() {
       privacy_policy_url: `${SITE_URL}/privacidade`,
       terms_of_service_url: `${SITE_URL}/termos`,
     },
-    default_return_url: `${SITE_URL}/`,
+    default_return_url: `${APP_URL}/`,
     features: {
       customer_update: { enabled: true, allowed_updates: ["email", "name", "tax_id"] },
       invoice_history: { enabled: true },
@@ -165,7 +167,7 @@ async function setup() {
   if (portalId) {
     try { portal = await stripe("POST", `/billing_portal/configurations/${portalId}`, portalConfig); } catch { portal = null; }
   }
-  if (!portal) portal = await stripe("POST", "/billing_portal/configurations", { ...portalConfig, default_return_url: `${SITE_URL}/` });
+  if (!portal) portal = await stripe("POST", "/billing_portal/configurations", { ...portalConfig, default_return_url: `${APP_URL}/` });
   await setSetting(portalKey, portal.id);
 
   // Webhook: a Stripe avisa o FestCore quando alguém assina, paga, troca ou cancela
@@ -253,7 +255,7 @@ Deno.serve(async (req) => {
       return json(await setup());
     }
 
-    const returnBase = (slug: string) => `${SITE_URL}/${slug}/settings?tab=plan`;
+    const returnBase = (slug: string) => `${APP_URL}/${slug}/settings?tab=plan`;
 
     if (action === "checkout") {
       const { user, tenant } = await loadContext(req, body.tenant_id, true);
