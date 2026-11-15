@@ -9,8 +9,10 @@ import {
   Globe, MessageCircle, Facebook, Youtube,
   Image, Sparkles, MapPin, Phone, Mail,
   Clock, Copy, Plus, Trash2, FileText, Package,
-  RefreshCw, Bell,
+  RefreshCw, Bell, Search, ChevronRight, ArrowLeft,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
@@ -112,98 +114,155 @@ function useSimpleToast() {
   return { toast, show };
 }
 
+// ── Assuntos das Configurações (Etapa H) ───────────────────
+type Section = { id: SettingsTab; group: string; title: string; text: string; icon: any; tone: string; keywords: string };
+const SECTIONS: Section[] = [
+  { id: 'company', group: 'Seu espaço', title: 'Dados do espaço', text: 'Nome, WhatsApp, endereço, CNPJ e chave Pix', icon: Building2, tone: '#5B50F0', keywords: 'empresa nome telefone whatsapp email endereco endereço cep cnpj pix chave banco dados' },
+  { id: 'branding', group: 'Seu espaço', title: 'Logo, cores e redes', text: 'Marca que aparece no site e nos contratos', icon: Palette, tone: '#EC4899', keywords: 'logo marca cor cores branding instagram facebook redes sociais slogan descricao' },
+  { id: 'booking', group: 'Site de reservas', title: 'Site e visitas', text: 'Link do site, dias e horários de visita, valores e o que está incluso', icon: Globe, tone: '#2E90FA', keywords: 'site link agendamento visita visitas horarios horários dias valores preço preco diaria incluso capacidade pagina página publico público' },
+  { id: 'contract', group: 'Contratos', title: 'Modelo de contrato', text: 'Texto do contrato e regras do espaço', icon: FileText, tone: '#7A5AF8', keywords: 'contrato modelo regras clausula cláusula texto assinatura termo chaves' },
+  { id: 'catalog', group: 'Contratos', title: 'Catálogo de itens', text: 'Adicionais e itens usados nos orçamentos', icon: Package, tone: '#F79009', keywords: 'catalogo catálogo itens adicionais orçamento orcamento produtos servicos serviços' },
+  { id: 'team', group: 'Equipe e avisos', title: 'Equipe', text: 'Quem usa o sistema e o que cada um acessa', icon: Users, tone: '#12B76A', keywords: 'equipe funcionarios funcionários usuarios usuários convite acesso permissao permissão' },
+  { id: 'notifications', group: 'Equipe e avisos', title: 'Notificações', text: 'Avisos no celular e horário de silêncio', icon: Bell, tone: '#EF6820', keywords: 'notificacao notificação avisos push celular silencio silêncio alerta' },
+  { id: 'plan', group: 'Conta', title: 'Plano e cobrança', text: 'Seu plano, faturas, troca de plano e reembolso', icon: CreditCard, tone: '#0F1117', keywords: 'plano assinatura cobranca cobrança pagamento cartao cartão fatura reembolso cancelar anual mensal stripe' },
+  { id: 'integrations', group: 'Conta', title: 'Integrações', text: 'Mercado Pago, Google Agenda e outros', icon: Link2, tone: '#0BA5EC', keywords: 'integracao integração mercado pago google agenda calendario calendário pixel meta whatsapp conectar' },
+];
+const GROUPS = ['Seu espaço', 'Site de reservas', 'Contratos', 'Equipe e avisos', 'Conta'];
+const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function useSectionStatus() {
+  const { tenant, plan, isTrialing, trialDaysLeft } = useTenant();
+  const { user } = useAuth();
+  const [pix, setPix] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!user?.id) return;
+    (supabase as any).from('pix_settings').select('pix_key').eq('user_id', user.id).maybeSingle().then(({ data }: any) => setPix(!!data?.pix_key));
+  }, [user?.id]);
+  const t = tenant as any;
+  const settings = (() => { const raw = t?.settings; if (!raw) return {}; if (typeof raw === 'string') { try { return JSON.parse(raw); } catch { return {}; } } return raw; })();
+  const push = typeof Notification !== 'undefined' ? Notification.permission : 'default';
+  const ok = (label: string) => ({ label, ok: true });
+  const todo = (label: string) => ({ label, ok: false });
+  return {
+    company: pix === null ? null : pix ? ok('Pix configurado') : todo('Falta a chave Pix'),
+    branding: t?.logo_url ? ok('Logo enviada') : todo('Falta a logo'),
+    booking: settings?.public_site?.day_prices && Object.values(settings.public_site.day_prices).some(Boolean) ? ok('Valores no site') : todo('Coloque os valores'),
+    contract: null,
+    catalog: null,
+    team: null,
+    notifications: push === 'granted' ? ok('Avisos ligados neste aparelho') : todo('Avisos desligados neste aparelho'),
+    plan: isTrialing ? todo(`Teste grátis · ${trialDaysLeft} ${trialDaysLeft === 1 ? 'dia' : 'dias'}`) : (plan as any)?.display_name ? ok(`Plano ${(plan as any).display_name}`) : null,
+    integrations: null,
+  } as Record<SettingsTab, { label: string; ok: boolean } | null>;
+}
+
+function StatusPill({ s }: { s: { label: string; ok: boolean } | null }) {
+  if (!s) return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-bold"
+          style={s.ok ? { background: '#ECFDF3', color: '#027A48' } : { background: '#FFFAEB', color: '#B54708' }}>
+      {s.ok ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />} {s.label}
+    </span>
+  );
+}
+
 // ── Componente principal ───────────────────────────────────
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('company');
   const [searchParams, setSearchParams] = useSearchParams();
   const { tenant, plan, isTrialing, trialDaysLeft, refreshTenant } = useTenant();
   const { canAccess } = usePlanFeatures();
   const { toast, show: showToast } = useSimpleToast();
+  const status = useSectionStatus();
+  const [query, setQuery] = useState('');
 
-  useEffect(() => {
-    const tabParam = searchParams.get('tab');
-    const tabMap: Record<string, SettingsTab> = {
-      'plano':        'plan',
-      'plan':         'plan',
-      'empresa':      'company',
-      'company':      'company',
-      'branding':     'branding',
-      'marca':        'branding',
-      'agendamento':  'booking',
-      'booking':      'booking',
-      'visitas':      'booking',
-      'contrato':     'contract',
-      'contratos':    'contract',
-      'contract':     'contract',
-      'catalogo':     'catalog',
-      'catálogo':     'catalog',
-      'catalog':      'catalog',
-      'integracoes':  'integrations',
-      'integrations': 'integrations',
-      'equipe':       'team',
-      'notificacoes': 'notifications',
-      'notifications': 'notifications',
-      'team':         'team',
-    };
-    if (tabParam && tabMap[tabParam]) {
-      setActiveTab(tabMap[tabParam]);
-    }
-  }, [searchParams]);
+  const tabMap: Record<string, SettingsTab> = {
+    plano: 'plan', plan: 'plan', empresa: 'company', company: 'company', branding: 'branding', marca: 'branding',
+    agendamento: 'booking', booking: 'booking', visitas: 'booking', site: 'booking', contrato: 'contract', contratos: 'contract', contract: 'contract',
+    catalogo: 'catalog', 'catálogo': 'catalog', catalog: 'catalog', integracoes: 'integrations', integrations: 'integrations',
+    equipe: 'team', team: 'team', notificacoes: 'notifications', notifications: 'notifications',
+  };
+  const activeTab: SettingsTab | null = tabMap[searchParams.get('tab') || ''] ?? null;
+  const open = (id: SettingsTab | null) => {
+    setSearchParams(id ? { tab: id } : {});
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const current = SECTIONS.find((x) => x.id === activeTab) || null;
 
-  const tabs: { id: SettingsTab; label: string; icon: any }[] = [
-    { id: 'company',      label: 'Empresa',    icon: Building2 },
-    { id: 'branding',     label: 'Branding',   icon: Palette },
-    { id: 'booking',      label: 'Agendamento', icon: Calendar },
-    { id: 'contract',     label: 'Contrato',    icon: FileText },
-    { id: 'catalog',      label: 'Catálogo',    icon: Package },
-    { id: 'integrations', label: 'Integrações', icon: Link2 },
-    { id: 'team',         label: 'Equipe',      icon: Users },
-    { id: 'notifications', label: 'Notificações', icon: Bell },
-    { id: 'plan',         label: 'Plano',       icon: CreditCard },
-  ];
+  const q = norm(query.trim());
+  const filtered = q ? SECTIONS.filter((x) => norm(`${x.title} ${x.text} ${x.keywords}`).includes(q)) : SECTIONS;
 
-  return (
-    <div className={`${activeTab === 'plan' ? 'max-w-6xl' : 'max-w-3xl'} mx-auto transition-[max-width]`}>
-      {/* Toast */}
-      {toast && (
-        <div className="fixed top-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold text-white shadow-lg"
-             style={{ background: toast.type === 'success' ? '#16A34A' : '#E11D48' }}>
-          {toast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
-          {toast.msg}
+  const nav = (
+    <nav aria-label="Assuntos das configurações" className="space-y-4">
+      {GROUPS.map((g) => {
+        const items = filtered.filter((x) => x.group === g);
+        if (!items.length) return null;
+        return (
+          <div key={g}>
+            <p className="mb-1.5 px-3 text-[10.5px] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--fc-text-300)' }}>{g}</p>
+            {items.map((x) => {
+              const on = activeTab === x.id;
+              return (
+                <button key={x.id} type="button" onClick={() => open(x.id)} aria-current={on ? 'page' : undefined}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[14px] transition"
+                        style={on ? { background: 'var(--fc-primary-lt)', color: 'var(--fc-primary)', fontWeight: 700 } : { color: 'var(--fc-text-700)', fontWeight: 500 }}>
+                  <x.icon size={17} style={{ color: on ? 'var(--fc-primary)' : x.tone }} />
+                  <span className="flex-1">{x.title}</span>
+                  {status[x.id] && !status[x.id]!.ok && <span className="h-2 w-2 rounded-full" style={{ background: '#F79009' }} aria-label="Precisa de atenção" />}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
+    </nav>
+  );
+
+  const searchBox = (
+    <label className="relative block">
+      <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--fc-text-300)' }} />
+      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder='Buscar (ex.: "chave Pix", "logo")' aria-label="Buscar nas configurações"
+             className="h-11 w-full rounded-full border bg-white pl-10 pr-4 text-[14.5px] outline-none transition focus:border-[#5B50F0] focus:ring-4 focus:ring-[#5B50F0]/10 dark:bg-white/5"
+             style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }} />
+    </label>
+  );
+
+  const hub = (
+    <div className="space-y-6">
+      {GROUPS.map((g, gi) => {
+        const items = filtered.filter((x) => x.group === g);
+        if (!items.length) return null;
+        return (
+          <section key={g}>
+            <h2 className="mb-2.5 text-[12px] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--fc-text-500)' }}>{g}</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {items.map((x, i) => (
+                <button key={x.id} type="button" onClick={() => open(x.id)} className="fc-tile fc-tile-link fc-rise flex items-start gap-3.5" style={{ ['--i' as string]: gi * 2 + i }}>
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: `color-mix(in oklab, ${x.tone} 13%, transparent)`, color: x.tone }}><x.icon size={20} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15.5px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>{x.title}</span>
+                    <span className="mt-0.5 block text-[13px] leading-snug" style={{ color: 'var(--fc-text-500)' }}>{x.text}</span>
+                    {status[x.id] && <span className="mt-2 block"><StatusPill s={status[x.id]} /></span>}
+                  </span>
+                  <ChevronRight size={18} className="mt-1 shrink-0" style={{ color: 'var(--fc-text-300)' }} />
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {!filtered.length && (
+        <div className="fc-tile py-10 text-center">
+          <p className="text-[15px] font-bold" style={{ color: 'var(--fc-text-900)' }}>Nada encontrado para "{query}"</p>
+          <p className="mt-1 text-[13px]" style={{ color: 'var(--fc-text-500)' }}>Tente outra palavra, como "Pix", "logo", "contrato" ou "plano".</p>
         </div>
       )}
+    </div>
+  );
 
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-extrabold" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
-          Configurações
-        </h1>
-        <p className="text-sm mt-1" style={{ color: '#667085' }}>
-          Gerencie as configurações do {tenant?.name ?? 'seu espaço'}
-        </p>
-      </div>
-
-      {/* Abas */}
-      <div className="mb-6 rounded-2xl overflow-hidden" style={{ background: '#F7F8FA', border: '1px solid #EAECF0' }}>
-        <div className="grid grid-cols-2 gap-1 p-1 sm:flex sm:overflow-x-auto sm:overflow-y-hidden">
-        {tabs.map(tab => (
-          <button key={tab.id} onClick={() => { setActiveTab(tab.id); setSearchParams({ tab: tab.id }); }}
-                  className="min-h-11 sm:flex-1 sm:min-w-fit flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all whitespace-nowrap"
-                  style={{
-                    background: activeTab === tab.id ? 'white' : 'transparent',
-                    color: activeTab === tab.id ? '#5B50F0' : '#667085',
-                    boxShadow: activeTab === tab.id ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                  }}>
-            <tab.icon size={15} />
-            {tab.label}
-          </button>
-        ))}
-        </div>
-      </div>
-
-      {/* Conteúdo */}
+  const content = activeTab && (
+    <>
       {activeTab === 'company'      && <CompanyTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Dados salvos com sucesso!'); }} />}
-      {activeTab === 'branding'     && <BrandingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Branding atualizado!'); }} />}
+      {activeTab === 'branding'     && <BrandingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Marca atualizada!'); }} />}
       {activeTab === 'booking'      && (
         <>
           <BookingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Agendamento atualizado!'); }} showToast={showToast} />
@@ -216,6 +275,67 @@ export default function Settings() {
       {activeTab === 'team'         && <TeamTab tenant={tenant} plan={plan} showToast={showToast} />}
       {activeTab === 'notifications' && <NotificationSettings showToast={showToast} />}
       {activeTab === 'plan'         && <PlanTab plan={plan} isTrialing={isTrialing} trialDaysLeft={trialDaysLeft} />}
+    </>
+  );
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      {toast && (
+        <div role="status" className="fixed right-5 top-5 z-50 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-lg"
+             style={{ background: toast.type === 'success' ? '#16A34A' : '#E11D48' }}>
+          {toast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+          {toast.msg}
+        </div>
+      )}
+
+      <div className="lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
+        {/* Computador: lista de assuntos fixa à esquerda */}
+        <aside className="hidden lg:block">
+          <div className="sticky top-6 space-y-4">
+            <button type="button" onClick={() => open(null)} className="px-3 text-left">
+              <h1 className="text-[22px] font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Configurações</h1>
+              <p className="text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>{tenant?.name ?? 'Seu espaço'}</p>
+            </button>
+            {searchBox}
+            {nav}
+          </div>
+        </aside>
+
+        <main className="min-w-0">
+          <AnimatePresence mode="wait" initial={false}>
+            {!current ? (
+              <motion.div key="hub" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+                <div className="mb-5 lg:hidden">
+                  <h1 className="text-[26px] font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Configurações</h1>
+                  <p className="text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Tudo do {tenant?.name ?? 'seu espaço'} em um só lugar.</p>
+                  <div className="mt-4">{searchBox}</div>
+                </div>
+                <div className="mb-5 hidden lg:block">
+                  <h2 className="text-[20px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>O que você quer ajustar?</h2>
+                  <p className="text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Escolha um assunto. Os avisos em amarelo mostram o que ainda falta.</p>
+                </div>
+                {hub}
+              </motion.div>
+            ) : (
+              <motion.div key={current.id} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}
+                          className={current.id === 'plan' ? '' : 'max-w-3xl'}>
+                <button type="button" onClick={() => open(null)} className="mb-3 inline-flex h-10 items-center gap-1.5 rounded-full pr-3 text-[14px] font-semibold lg:hidden" style={{ color: 'var(--fc-primary)' }}>
+                  <ArrowLeft size={18} /> Configurações
+                </button>
+                <div className="mb-5 flex items-start gap-3.5">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: `color-mix(in oklab, ${current.tone} 13%, transparent)`, color: current.tone }}><current.icon size={22} /></span>
+                  <div className="min-w-0">
+                    <p className="text-[11.5px] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--fc-text-300)' }}>{current.group}</p>
+                    <h2 className="text-[22px] font-extrabold leading-tight tracking-tight" style={{ color: 'var(--fc-text-900)' }}>{current.title}</h2>
+                    <p className="text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>{current.text}</p>
+                  </div>
+                </div>
+                {content}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
     </div>
   );
 }
