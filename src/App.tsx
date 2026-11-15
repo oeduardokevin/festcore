@@ -21,6 +21,7 @@ import { TenantProvider, useTenant } from "@/contexts/TenantContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { supabase } from "@/integrations/supabase/client";
 import { FirstAccessPassword } from "@/components/onboarding/FirstAccessPassword";
+import LegalAcceptanceGate from "@/components/legal/LegalAcceptanceGate";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Clients = lazy(() => import("@/pages/Clients"));
@@ -49,6 +50,8 @@ const RegisterCompany = lazy(() => import("@/pages/RegisterCompany"));
 const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
 const PublicVisitBooking = lazy(() => import("@/pages/public/PublicVisitBooking"));
 const Plans = lazy(() => import("@/pages/Plans"));
+const LegalPage = lazy(() => import("@/pages/legal/LegalPage"));
+const TenantPrivacy = lazy(() => import("@/pages/public/TenantPrivacy"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -186,7 +189,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <NoTenantFallback />;
   }
 
-  return <>{children}</>;
+  return (
+    <LegalAcceptanceGate userId={user.id} skip={isPlatformAdmin}>
+      {children}
+    </LegalAcceptanceGate>
+  );
 }
 
 function AuthRoute() {
@@ -302,6 +309,8 @@ function AppRoutes() {
         <Route path="/" element={<SlugRedirect />} />
         <Route path="/auth" element={<AuthRoute />} />
         <Route path="/cadastro" element={<RegisterCompany />} />
+        <Route path="/termos" element={<LegalPage kind="termos" />} />
+        <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />
         <Route path="/planos" element={<Plans />} />
         <Route path="/sign" element={<SignContract />} />
         <Route path="/assinar/:slug" element={<SignContract />} />
@@ -324,6 +333,7 @@ function AppRoutes() {
         <Route path="/p/:tenantSlug/contrato/:slug" element={<ClientContractView />} />
         <Route path="/p/:tenantSlug/termo-chaves" element={<KeyDeliverySign />} />
         <Route path="/p/:tenantSlug/visita/:slug" element={<VisitConfirmation />} />
+        <Route path="/p/:tenantSlug/privacidade" element={<TenantPrivacy />} />
         <Route path="/p/:tenantSlug/*" element={<PublicVisitBooking />} />
 
         <Route path="/admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />

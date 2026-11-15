@@ -667,6 +667,13 @@ export default function EventDates() {
         </div>
       </div>
 
+      {tenantSlug && (
+        <p className="pb-24 text-center text-[11px] text-stone-400">
+          © {new Date().getFullYear()} {tenantBranding?.name || ""} ·{" "}
+          <a href={`/p/${tenantSlug}/privacidade`} className="underline-offset-2 hover:underline">Privacidade</a>
+        </p>
+      )}
+
       {/* Gallery Dialog */}
       <Dialog open={galleryOpen} onOpenChange={setGalleryOpen}>
         <DialogContent className="max-w-md rounded-3xl">

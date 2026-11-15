@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage } from "@/lib/errorSanitizer";
+import { LEGAL_VERSION } from "@/lib/legal";
 import { Loader2, ArrowLeft, ArrowRight, Check, AlertTriangle, CheckCircle2, Eye, EyeOff } from "lucide-react";
 
 // ─── Masks ───────────────────────────────────────────────────────────────────
@@ -137,6 +138,7 @@ export default function RegisterCompany() {
   null
 >(null);
   const [error, setError] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [success, setSuccess] = useState(false);
   const [cepLoading, setCepLoading] = useState(false);
   const [lastSubmitTime, setLastSubmitTime] = useState<number>(0);
@@ -236,6 +238,10 @@ export default function RegisterCompany() {
       setError('Informe o nome da empresa.');
       return;
     }
+    if (!acceptedTerms) {
+      setError('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.');
+      return;
+    }
 
     setLoading(true);
     setError('');
@@ -261,6 +267,9 @@ export default function RegisterCompany() {
         cep, street, number, complement, neighborhood, city, state,
         latitude: coords?.lat ?? null,
         longitude: coords?.lng ?? null,
+        accepted_terms_version: LEGAL_VERSION,
+        accepted_terms_at: new Date().toISOString(),
+        accepted_terms_user_agent: navigator.userAgent.slice(0, 400),
       };
 
       const { data: currentUserData } = await supabase.auth.getUser();
@@ -535,6 +544,17 @@ export default function RegisterCompany() {
                       <input className={`${FIELD} uppercase`} value={state} onChange={e => setState(e.target.value)} placeholder="UF" maxLength={2} />
                     </div>
                   </div>
+
+                  <label className="flex items-start gap-3 cursor-pointer select-none rounded-xl p-3.5" style={{ background: "#F7F8FA", border: "1px solid #EAECF0" }}>
+                    <input type="checkbox" checked={acceptedTerms} onChange={e => { setAcceptedTerms(e.target.checked); if (e.target.checked) setError(''); }}
+                           className="mt-0.5 h-5 w-5 rounded accent-[#5B50F0] shrink-0" />
+                    <span className="text-[13px] leading-relaxed text-gray-600">
+                      Li e aceito os{" "}
+                      <a href="/termos" target="_blank" rel="noopener noreferrer" className="font-semibold underline-offset-2 hover:underline" style={{ color: "#5B50F0" }}>Termos de Uso</a>
+                      {" "}e a{" "}
+                      <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="font-semibold underline-offset-2 hover:underline" style={{ color: "#5B50F0" }}>Política de Privacidade</a>.
+                    </span>
+                  </label>
 
                   {error && (
                     <div className="flex items-start gap-2.5 p-3.5 rounded-xl text-sm font-medium"

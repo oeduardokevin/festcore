@@ -331,6 +331,12 @@ export default function Auth() {
                       Criar conta gratuita
                       <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
                     </Link>
+
+                    <p className="mt-6 text-center text-xs text-gray-400">
+                      <Link to="/termos" className="hover:text-gray-600 hover:underline">Termos de Uso</Link>
+                      <span className="mx-2">·</span>
+                      <Link to="/privacidade" className="hover:text-gray-600 hover:underline">Política de Privacidade</Link>
+                    </p>
                   </>
                 )}
 

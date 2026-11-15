@@ -19,7 +19,8 @@ export function PublicPageFooter({ tenant, branding, showPoweredBy = true }: Pub
       <div className="max-w-3xl mx-auto px-6">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs" style={{ color: '#98A2B3' }}>
-            © {new Date().getFullYear()} {name}. Todos os direitos reservados.
+            © {new Date().getFullYear()} {name}.{' '}
+            <a href={`/p/${tenant.slug}/privacidade`} className="underline-offset-2 hover:underline">Privacidade</a>
           </p>
 
           {/* Social links */}

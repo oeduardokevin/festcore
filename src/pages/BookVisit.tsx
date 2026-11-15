@@ -680,6 +680,13 @@ export default function BookVisit() {
                     {submitting ? <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Agendando...</> : "Confirmar agendamento"}
                   </Button>
                 </div>
+                {tenantSlug && (
+                  <p className="px-5 pb-5 -mt-2 text-[11px] text-center text-stone-400 leading-relaxed">
+                    Ao confirmar, você concorda com a{" "}
+                    <a href={`/p/${tenantSlug}/privacidade`} target="_blank" rel="noopener noreferrer" className="underline">política de privacidade</a>
+                    {publicTenant?.name ? ` de ${publicTenant.name}` : ""}.
+                  </p>
+                )}
               </div>
             )}
 

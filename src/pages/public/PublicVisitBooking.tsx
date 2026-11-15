@@ -173,6 +173,10 @@ export default function PublicVisitBooking() {
                 style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
                 {submitting ? 'Agendando...' : '✓ Confirmar agendamento'}
               </button>
+              <p className="text-[11px] text-center leading-relaxed" style={{ color: '#98A2B3' }}>
+                Ao confirmar, você concorda com a{' '}
+                <a href={`/p/${tenant.slug}/privacidade`} target="_blank" rel="noopener noreferrer" className="underline">política de privacidade</a> de {tenant.name}.
+              </p>
             </div>
           </div>
         )}
