@@ -204,42 +204,77 @@ Deno.serve(async (req) => {
     }
 
     // ─── Subscribe to push (authenticated) ───
-    if (action === 'subscribe') {
-      const authHeader = req.headers.get('Authorization');
-      const token = authHeader?.replace('Bearer ', '') || '';
-
+    if (action === 'subscribe' || action === 'unsubscribe' || action === 'send-test') {
+      const token = (req.headers.get('Authorization') || '').replace('Bearer ', '');
       const { data: { user }, error: authError } = await supabase.auth.getUser(token);
       if (authError || !user) {
-        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-          status: 401, headers: corsHeaders,
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
+      }
+      const tenantId = typeof body.tenant_id === 'string' ? body.tenant_id : null;
+      // Só pode se inscrever / testar em empresa da qual faz parte
+      if (tenantId) {
+        const { data: member } = await supabase.from('tenant_members').select('tenant_id')
+          .eq('tenant_id', tenantId).eq('user_id', user.id).eq('is_active', true).maybeSingle();
+        if (!member) return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: corsHeaders });
+      }
+
+      if (action === 'unsubscribe') {
+        const endpoint = body.endpoint as string | undefined;
+        if (!endpoint) return new Response(JSON.stringify({ error: 'endpoint obrigatório' }), { status: 400, headers: corsHeaders });
+        let q = supabase.from('push_subscriptions').delete().eq('user_id', user.id).eq('endpoint', endpoint);
+        if (tenantId) q = q.eq('tenant_id', tenantId);
+        await q;
+        return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+
+      if (action === 'send-test') {
+        const { data: subs } = await supabase.from('push_subscriptions').select('*')
+          .eq('user_id', user.id).eq('tenant_id', tenantId);
+        if (!subs || subs.length === 0) {
+          return new Response(JSON.stringify({ sent: 0, error: 'Nenhum aparelho com notificações ativas' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+        const config = await getOrCreateVapidKeys(supabase);
+        const { data: t } = await supabase.from('tenants').select('slug, name').eq('id', tenantId).maybeSingle();
+        const payload = JSON.stringify({
+          title: 'Notificações funcionando! 🎉',
+          body: `Você vai receber aqui os avisos de ${(t as any)?.name || 'sua empresa'}: visitas, contratos e pagamentos.`,
+          url: (t as any)?.slug ? `/${(t as any).slug}/dashboard` : '/',
+          tag: 'fc-test',
         });
+        let sent = 0;
+        for (const sub of subs) {
+          try {
+            const r = await sendPush(sub.endpoint, sub.p256dh, sub.auth, payload, config);
+            if (r.ok) sent++;
+            if (r.status === 404 || r.status === 410) await supabase.from('push_subscriptions').delete().eq('id', sub.id);
+          } catch (e) { console.error('[manage-push] test error', e); }
+        }
+        return new Response(JSON.stringify({ sent }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
       const { subscription } = body;
       if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
-        return new Response(JSON.stringify({ error: 'Invalid subscription' }), {
-          status: 400, headers: corsHeaders,
-        });
+        return new Response(JSON.stringify({ error: 'Invalid subscription' }), { status: 400, headers: corsHeaders });
       }
-
-      const { error } = await supabase.from('push_subscriptions').upsert({
+      const row = {
         user_id: user.id,
+        tenant_id: tenantId,
         endpoint: subscription.endpoint,
         p256dh: subscription.keys.p256dh,
         auth: subscription.keys.auth,
-      }, { onConflict: 'endpoint' });
-
+        user_agent: (req.headers.get('user-agent') || '').slice(0, 300),
+        last_seen_at: new Date().toISOString(),
+      };
+      const { error } = tenantId
+        ? await supabase.from('push_subscriptions').upsert(row, { onConflict: 'endpoint,tenant_id' })
+        : await supabase.from('push_subscriptions').insert(row);
       if (error) {
         console.error('[manage-push] Subscribe error:', error);
-        return new Response(JSON.stringify({ error: 'Failed to save subscription' }), {
-          status: 500, headers: corsHeaders,
-        });
+        return new Response(JSON.stringify({ error: 'Failed to save subscription' }), { status: 500, headers: corsHeaders });
       }
-
-      console.log(`[manage-push] Subscription saved for user ${user.id}`);
-      return new Response(JSON.stringify({ success: true }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      // Inscrições antigas (sem empresa) do mesmo aparelho deixam de valer
+      if (tenantId) await supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint).is('tenant_id', null);
+      return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // ─── Send notification to the tenant team (internal) ───
@@ -266,10 +301,31 @@ Deno.serve(async (req) => {
       const { data: members } = await supabase.from('tenant_members').select('user_id').in('tenant_id', tenantIds).eq('is_active', true);
       const memberIds = [...new Set((members || []).map((m: any) => m.user_id))];
 
+      // Preferências de cada pessoa nesta empresa: desligado ou em horário de silêncio = não envia
+      const { data: prefs } = memberIds.length
+        ? await supabase.from('notification_preferences').select('user_id, tenant_id, enabled, quiet_start, quiet_end')
+            .in('user_id', memberIds).in('tenant_id', tenantIds)
+        : { data: [] as any[] };
+      const nowSP = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour12: false }).slice(0, 5);
+      const inQuiet = (start?: string | null, end?: string | null) => {
+        if (!start || !end) return false;
+        const s0 = start.slice(0, 5), e0 = end.slice(0, 5);
+        return s0 <= e0 ? (nowSP >= s0 && nowSP < e0) : (nowSP >= s0 || nowSP < e0);
+      };
+      const blocked = new Set((prefs || [])
+        .filter((p: any) => p.enabled === false || inQuiet(p.quiet_start, p.quiet_end))
+        .map((p: any) => `${p.user_id}:${p.tenant_id}`));
+
       const config = await getOrCreateVapidKeys(supabase);
-      const { data: subscriptions } = memberIds.length
+      const { data: allSubs } = memberIds.length
         ? await supabase.from('push_subscriptions').select('*').in('user_id', memberIds)
         : { data: [] as any[] };
+      // Aparelho inscrito nesta empresa (ou inscrição antiga, sem empresa), respeitando as preferências
+      const subscriptions = (allSubs || []).filter((sub: any) => {
+        if (sub.tenant_id && !tenantIds.includes(sub.tenant_id)) return false;
+        const t = sub.tenant_id || tenantIds[0];
+        return !blocked.has(`${sub.user_id}:${t}`);
+      });
 
       if (!subscriptions || subscriptions.length === 0) {
         console.log('[manage-push] No push subscriptions found');

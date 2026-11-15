@@ -9,7 +9,7 @@ import {
   Globe, MessageCircle, Facebook, Youtube,
   Image, Sparkles, MapPin, Phone, Mail,
   Clock, Copy, Plus, Trash2, FileText, Package,
-  RefreshCw,
+  RefreshCw, Bell,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
@@ -19,9 +19,10 @@ import { cnpjMask, phoneMask, cepMask } from '@/lib/masks';
 import { DEFAULT_CONTRACT_RULES, DEFAULT_CONTRACT_TEMPLATE, type ContractRule } from '@/lib/contractSettings';
 import CatalogSettingsTab from '@/components/CatalogSettingsTab';
 import PublicSiteSettingsCard from '@/components/PublicSiteSettingsCard';
+import NotificationSettings from '@/components/settings/NotificationSettings';
 import MercadoPagoSettingsTab from '@/components/MercadoPagoSettingsTab';
 
-type SettingsTab = 'company' | 'branding' | 'booking' | 'contract' | 'catalog' | 'integrations' | 'team' | 'plan';
+type SettingsTab = 'company' | 'branding' | 'booking' | 'contract' | 'catalog' | 'integrations' | 'team' | 'notifications' | 'plan';
 type BookingSettings = {
   allowed_days: number[];
   available_hours: string[];
@@ -139,6 +140,8 @@ export default function Settings() {
       'integracoes':  'integrations',
       'integrations': 'integrations',
       'equipe':       'team',
+      'notificacoes': 'notifications',
+      'notifications': 'notifications',
       'team':         'team',
     };
     if (tabParam && tabMap[tabParam]) {
@@ -154,6 +157,7 @@ export default function Settings() {
     { id: 'catalog',      label: 'Catálogo',    icon: Package },
     { id: 'integrations', label: 'Integrações', icon: Link2 },
     { id: 'team',         label: 'Equipe',      icon: Users },
+    { id: 'notifications', label: 'Notificações', icon: Bell },
     { id: 'plan',         label: 'Plano',       icon: CreditCard },
   ];
 
@@ -209,6 +213,7 @@ export default function Settings() {
       {activeTab === 'catalog'      && <CatalogSettingsTab />}
       {activeTab === 'integrations' && <IntegrationsTab tenant={tenant} canAccess={canAccess} onSave={() => { refreshTenant(); showToast('Integração atualizada!'); }} showToast={showToast} />}
       {activeTab === 'team'         && <TeamTab tenant={tenant} plan={plan} showToast={showToast} />}
+      {activeTab === 'notifications' && <NotificationSettings showToast={showToast} />}
       {activeTab === 'plan'         && <PlanTab plan={plan} isTrialing={isTrialing} trialDaysLeft={trialDaysLeft} />}
     </div>
   );

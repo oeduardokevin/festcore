@@ -3,6 +3,7 @@ console.log('[MAIN] módulo carregado — v' + Date.now());
 
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { setupPWA, hideSplash } from "@/lib/pwa";
 import "./index.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
@@ -59,6 +60,7 @@ async function bootstrap() {
 
   if (missingConfig.length > 0) {
     console.error("[MAIN] Variáveis ausentes:", missingConfig);
+    hideSplash();
     root.render(
       <React.StrictMode>
         <BootstrapError
@@ -83,8 +85,21 @@ async function bootstrap() {
       </React.StrictMode>
     );
     console.log('[MAIN] render chamado com sucesso');
+    // Some com a abertura quando a primeira tela de verdade aparecer (sem o carregador)
+    const started = Date.now();
+    const check = () => {
+      const ready = rootElement.childElementCount > 0 && !rootElement.querySelector('[data-fc-loader]');
+      if (ready || Date.now() - started > 8000) { hideSplash(); return true; }
+      return false;
+    };
+    if (!check()) {
+      const mo = new MutationObserver(() => { if (check()) mo.disconnect(); });
+      mo.observe(rootElement, { childList: true, subtree: true });
+      window.setTimeout(() => { mo.disconnect(); hideSplash(); }, 8000);
+    }
   } catch (error) {
     console.error("[MAIN] Falha ao carregar:", error);
+    hideSplash();
     try {
       root.render(
         <React.StrictMode>
@@ -109,9 +124,5 @@ async function bootstrap() {
 
 void bootstrap();
 
-// Remove qualquer Service Worker preso (evita InvalidStateError e Cache Absurdo)
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.getRegistrations().then((regs) => {
-    regs.forEach((r) => r.unregister());
-  }).catch((err) => console.error('[SW] Erro ao desregistrar:', err));
-}
+// App instalável: service worker, convite de instalação e aviso de nova versão
+setupPWA();

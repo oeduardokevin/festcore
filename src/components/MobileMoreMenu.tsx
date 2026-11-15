@@ -1,142 +1,72 @@
 import { Link, useLocation } from "react-router-dom";
-import {
-  BarChart3,
-  Calendar,
-  FileText,
-  Lock,
-  Megaphone,
-  Receipt,
-  Settings,
-  Sparkles,
-  Wallet,
-  X,
-  type LucideIcon,
-} from "lucide-react";
-import { toast } from "sonner";
+import { X, Lock, ChevronRight } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useTenant } from "@/contexts/TenantContext";
 import { usePlanFeatures } from "@/hooks/usePlanFeatures";
+import { toast } from "sonner";
+import { NAV_GROUPS, SETTINGS_ITEM, currentSection, findNavItem, type NavItem } from "@/lib/navigation";
 
-type MoreItem = {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-  feature?: string;
-};
-
-const moreItems: MoreItem[] = [
-  { to: "/agenda", label: "Agenda", icon: Calendar, feature: "tab_agenda" },
-  { to: "/budgets", label: "Orçamentos", icon: Receipt, feature: "tab_budgets" },
-  { to: "/financial", label: "Financeiro", icon: Wallet, feature: "tab_financial" },
-  { to: "/financial-ai", label: "IA Financeira", icon: Sparkles, feature: "tab_financial_ai" },
-  { to: "/marketing", label: "Marketing", icon: Megaphone, feature: "tab_marketing" },
-  { to: "/reports", label: "Relatórios", icon: BarChart3, feature: "tab_reports" },
-  { to: "/settings", label: "Configurações", icon: Settings },
-];
-
-export default function MobileMoreMenu({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
-  const { pathname } = useLocation();
+// Gaveta "Mais" do celular: todas as telas, cada uma com a frase do que faz.
+export default function MobileMoreMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { pathname, search } = useLocation();
   const { tenant } = useTenant();
   const { canAccess } = usePlanFeatures();
   const tenantSlug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
-  const currentPath = "/" + (pathname.split("/")[2] || "dashboard");
+  const current = findNavItem(currentSection(pathname), search);
 
-  if (!open) return null;
+  const Row = ({ item }: { item: NavItem }) => {
+    const Icon = item.icon;
+    const locked = !!item.feature && !canAccess(item.feature);
+    const active = current?.to === item.to;
+    const inner = (
+      <>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+              style={{ background: active ? "rgb(91 80 240 / 0.12)" : "var(--fc-bg)", color: active ? "var(--fc-primary)" : "var(--fc-text-500)" }}>
+          <Icon size={19} />
+        </span>
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block text-[14px] font-bold" style={{ color: locked ? "var(--fc-text-300)" : "var(--fc-text-900)" }}>{item.label}</span>
+          <span className="block text-[12px] leading-snug" style={{ color: "var(--fc-text-500)" }}>{item.hint}</span>
+        </span>
+        {locked ? <Lock size={14} style={{ color: "var(--fc-text-300)" }} /> : <ChevronRight size={16} style={{ color: "var(--fc-text-300)" }} />}
+      </>
+    );
+    const cls = "flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 active:scale-[0.99]";
+    if (locked) {
+      return <button type="button" className={cls} onClick={() => toast.error(`${item.label}: disponível em um plano superior`)}>{inner}</button>;
+    }
+    return <Link to={`/${tenantSlug}${item.to}`} onClick={onClose} className={cls} style={active ? { background: "rgb(91 80 240 / 0.06)" } : undefined}>{inner}</Link>;
+  };
 
   return (
-    <div className="fixed inset-0 z-[70] md:hidden">
-      <button
-        className="absolute inset-0 bg-black/25 backdrop-blur-[2px]"
-        onClick={onClose}
-        aria-label="Fechar menu"
-      />
-      <div
-        className="absolute inset-x-0 bottom-0 rounded-t-[28px] border border-border bg-white shadow-2xl"
-        style={{
-          paddingBottom: "calc(var(--safe-bottom) + var(--mobile-bottom-h) + 12px)",
-        }}
-      >
-        <div className="flex justify-center pt-2 pb-1">
-          <div className="h-1 w-10 rounded-full bg-border" />
-        </div>
-        <div className="flex items-center justify-between px-5 py-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-              Mais opções
-            </p>
-            <h2 className="text-lg font-extrabold text-[#0F1117]">Navegação</h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-muted text-muted-foreground"
-            aria-label="Fechar"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 px-4 pb-3">
-          {moreItems.map((item) => {
-            const Icon = item.icon;
-            const locked = !!item.feature && !canAccess(item.feature);
-            const active = currentPath === item.to;
-            const content = (
-              <>
-                <span
-                  className="relative mb-2 flex h-11 w-11 items-center justify-center rounded-2xl"
-                  style={{
-                    background: active ? "#EEF0FD" : "#F7F8FA",
-                    color: active ? "#5B50F0" : "#667085",
-                  }}
-                >
-                  <Icon size={20} />
-                  {locked && (
-                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#98A2B3] shadow-sm">
-                      <Lock size={11} />
-                    </span>
-                  )}
-                </span>
-                <span className="text-center text-[11px] font-semibold leading-tight">
-                  {item.label}
-                </span>
-              </>
-            );
-
-            if (locked) {
-              return (
-                <button
-                  key={item.to}
-                  type="button"
-                  onClick={() => toast.error("Disponível no plano superior")}
-                  className="flex min-h-[92px] flex-col items-center justify-center rounded-3xl border border-border bg-white px-2 text-muted-foreground/55"
-                >
-                  {content}
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[70] md:hidden">
+          <motion.button className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} aria-label="Fechar menu"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+          <motion.div role="dialog" aria-label="Todas as telas"
+            className="glass-strong absolute inset-x-0 bottom-0 max-h-[86vh] overflow-y-auto rounded-t-[28px] px-3 pt-2"
+            style={{ paddingBottom: "calc(var(--safe-bottom) + 20px)" }}
+            initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 380, damping: 36 }}>
+            <div className="sticky top-0 z-10 -mx-3 px-3 pt-1 pb-2" style={{ background: "var(--fc-glass-bg-strong)" }}>
+              <div className="mx-auto h-1.5 w-10 rounded-full" style={{ background: "var(--fc-border-md)" }} />
+              <div className="flex items-center justify-between px-2 pt-3">
+                <p className="text-lg font-extrabold" style={{ color: "var(--fc-text-900)" }}>Todas as telas</p>
+                <button onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-black/[0.05]" aria-label="Fechar">
+                  <X size={18} />
                 </button>
-              );
-            }
-
-            return (
-              <Link
-                key={item.to}
-                to={`/${tenantSlug}${item.to}`}
-                onClick={onClose}
-                className={`flex min-h-[92px] flex-col items-center justify-center rounded-3xl border px-2 transition-all ${
-                  active
-                    ? "border-[#D9D6FE] bg-[#F4F3FF] text-[#5B50F0]"
-                    : "border-border bg-white text-[#475467]"
-                }`}
-              >
-                {content}
-              </Link>
-            );
-          })}
+              </div>
+            </div>
+            {NAV_GROUPS.map((g) => (
+              <div key={g.title} className="mb-3">
+                <p className="px-3 pb-1 text-[10.5px] font-bold uppercase tracking-[0.12em]" style={{ color: "var(--fc-text-300)" }}>{g.title}</p>
+                {g.items.map((i) => <Row key={i.to} item={i} />)}
+              </div>
+            ))}
+            <Row item={SETTINGS_ITEM} />
+          </motion.div>
         </div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -5,19 +5,9 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/hooks/useAuth";
 import { LogOut, Settings } from "lucide-react";
 import { useState } from "react";
+import { currentSection, findNavItem } from "@/lib/navigation";
 
-const PAGE_TITLES: Record<string, string> = {
-  "/dashboard": "",
-  "/clients": "Clientes",
-  "/contracts": "Contratos",
-  "/financial": "Financeiro",
-  "/agenda": "Agenda",
-  "/reports": "Relatórios",
-  "/visits": "Visitas",
-  "/settings": "Configurações",
-  "/budgets": "Orçamentos",
-  "/marketing": "Marketing",
-};
+
 
 export default function MobileTopBar() {
   const { pathname } = useLocation();
@@ -26,8 +16,9 @@ export default function MobileTopBar() {
   const { user, signOut } = useAuth();
   const [profileOpen, setProfileOpen] = useState(false);
   const companyName = tenant?.name || "Dashboard";
-  const currentPath = "/" + (pathname.split("/")[2] || "dashboard");
-  const title = PAGE_TITLES[currentPath] || companyName;
+  const { search } = useLocation();
+  const section = currentSection(pathname);
+  const title = section === "/dashboard" ? companyName : (findNavItem(section, search)?.label || companyName);
   const tenantSlug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
   const fullName = (user?.user_metadata?.full_name as string) || "";
   const initials = fullName.trim()
@@ -38,7 +29,7 @@ export default function MobileTopBar() {
   return (
     <>
     <header
-      className="fixed top-0 left-0 right-0 z-50 md:hidden border-b border-border bg-card/95 backdrop-blur-lg"
+      className="glass-strong fixed top-0 left-0 right-0 z-50 md:hidden"
       style={{
         paddingTop: "var(--safe-top)",
         height: "calc(var(--safe-top) + var(--mobile-header-h))",

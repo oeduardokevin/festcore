@@ -22,6 +22,8 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { supabase } from "@/integrations/supabase/client";
 import { FirstAccessPassword } from "@/components/onboarding/FirstAccessPassword";
 import LegalAcceptanceGate from "@/components/legal/LegalAcceptanceGate";
+import { PageSkeleton } from "@/components/kit";
+import AppUpdateNotifier from "@/components/pwa/AppUpdateNotifier";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Clients = lazy(() => import("@/pages/Clients"));
@@ -85,18 +87,23 @@ if (import.meta.env.DEV) {
 }
 
 function PageLoader({ label = "Carregando..." }: { label?: string }) {
+  // Enquanto carrega, a tela de abertura (index.html) continua visível por cima.
+  // Este bloco só aparece se a abertura já tiver sumido (ex.: troca de empresa).
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
+    <div data-fc-loader className="flex min-h-screen items-center justify-center" style={{ background: "var(--fc-bg)" }}>
       <div className="flex flex-col items-center gap-3">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent" />
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+        <div className="relative h-14 w-14 rounded-2xl flex items-center justify-center glass-strong">
+          <span className="absolute -inset-1.5 rounded-[20px] border-2 border-[rgb(91_80_240/0.18)] border-t-[#5B50F0] animate-spin" />
+          <img src="/icons/icon-192.png" alt="" className="h-9 w-9 object-contain" />
+        </div>
+        <p className="text-sm font-medium" style={{ color: "var(--fc-text-500)" }}>{label}</p>
       </div>
     </div>
   );
 }
 
 function PageChunkFallback() {
-  return <div className="min-h-[240px]" aria-hidden="true" />;
+  return <PageSkeleton />;
 }
 
 function SlugRedirect() {
@@ -107,7 +114,14 @@ function SlugRedirect() {
     return <Navigate to="/auth" replace />;
   }
 
-  return <Navigate to={`/${slug}/dashboard`} replace />;
+  // Atalhos do app instalado (manifest "shortcuts"): /?go=agenda etc.
+  const go = new URLSearchParams(window.location.search).get("go");
+  const shortcuts: Record<string, string> = {
+    agenda: "/agenda",
+    visitas: "/visits",
+    "novo-contrato": "/contracts?new=1",
+  };
+  return <Navigate to={`/${slug}${(go && shortcuts[go]) || "/dashboard"}`} replace />;
 }
 
 function PublicTenantRedirect() {
@@ -371,6 +385,7 @@ const App = () => {
         <TooltipProvider>
           <Toaster />
           <Sonner />
+          <AppUpdateNotifier />
           <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <AppRoutes />
           </BrowserRouter>

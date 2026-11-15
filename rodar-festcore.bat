@@ -4,10 +4,8 @@ cd /d "%~dp0"
 echo.
 echo  FestCore - rodando localmente
 echo  ------------------------------
-if not exist node_modules (
-  echo  Instalando dependencias pela primeira vez, aguarde...
-  call npm install
-)
+echo  Conferindo dependencias (pode levar alguns segundos)...
+call npm install --no-audit --no-fund
 echo.
 echo  Abra no navegador: http://localhost:5173
 echo  Para parar o servidor, feche esta janela.

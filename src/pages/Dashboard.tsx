@@ -670,7 +670,7 @@ const goAgenda = useCallback(
       </div>
 
       {/* ─── Conversion metrics ─── */}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="rounded-2xl border p-5" style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: 'var(--fc-shadow-sm)' }}>
           <div className="flex items-center gap-3 mb-4">
             <div className="rounded-xl p-2" style={{ background: 'var(--fc-blue-bg)' }}>
@@ -751,7 +751,7 @@ const goAgenda = useCallback(
 />
 
       {/* ─── Bottom lists ─── */}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         {/* Upcoming events */}
         <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: 'var(--fc-shadow-sm)' }}>
           <div className="flex items-center justify-between px-5 py-4">
