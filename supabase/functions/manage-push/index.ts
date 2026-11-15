@@ -278,10 +278,17 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Links do CRM ficam em /<slug-do-espaco>/...; prefixa quando vier só "/visits"
+      let tenantUrl: string = notifUrl || '/visits';
+      if (tenantUrl.startsWith('/') && tenantIds.length === 1) {
+        const { data: t } = await supabase.from('tenants').select('slug').eq('id', tenantIds[0]).maybeSingle();
+        const slug = (t as any)?.slug;
+        if (slug && !tenantUrl.startsWith(`/${slug}/`)) tenantUrl = `/${slug}${tenantUrl}`;
+      }
       const payload = JSON.stringify({
         title: title || 'FestCore CRM',
         body: notifBody || '',
-        url: notifUrl || '/visits',
+        url: tenantUrl,
         tag: tag || 'default',
         icon: '/icons/icon-192.png',
       });

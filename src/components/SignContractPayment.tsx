@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from "react";
+import { tenantWhatsapp } from "@/lib/publicSite";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -12,7 +13,6 @@ import { ptBR } from "date-fns/locale";
 
 const fmt = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const WHATSAPP_NUMBER = "5531997111502";
 
 interface Props {
   clientName: string;
@@ -239,9 +239,8 @@ export default function SignContractPayment({
   };
 
   const openWhatsApp = (message: string, paymentData?: { payment_choice: string; payment_method_selected: string; payment_due_date?: string }) => {
-    const phone = String(whatsappNumber || WHATSAPP_NUMBER).replace(/\D/g, "");
-    const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-    window.open(url, "_blank");
+    const phone = tenantWhatsapp({ phone: whatsappNumber });
+    if (phone) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, "_blank");
     onComplete(paymentData);
   };
 

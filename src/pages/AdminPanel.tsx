@@ -379,7 +379,7 @@ const fromNominatim = async (tenant: Tenant, addressOverride?: Partial<Tenant>) 
   const source = { ...tenant, ...addressOverride };
   const postalcode = normalizeCep(source.cep);
   const street = [source.street, source.number].filter(Boolean).join(' ');
-  const city = source.city || 'Ribeirão das Neves';
+  const city = source.city || '';
   const state = source.state || 'MG';
 
   const structuredAttempts = [

@@ -2,12 +2,16 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { XCircle, MessageCircle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useTenantPublic } from "@/hooks/useTenantPublic";
+import { tenantWhatsapp } from "@/lib/publicSite";
 
-const WHATSAPP_NUMBER = "5531997111502";
 
 export default function PaymentFailure() {
   const [params] = useSearchParams();
   const [contractUrl, setContractUrl] = useState<string | null>(null);
+  const [tenantSlug, setTenantSlug] = useState<string | undefined>(undefined);
+  const { tenant } = useTenantPublic(tenantSlug);
+  const WHATSAPP_NUMBER = tenantWhatsapp(tenant);
 
   const externalRef = params.get("external_reference") || params.get("collection_id");
 
@@ -24,6 +28,7 @@ export default function PaymentFailure() {
           headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
         });
         const data = await res.json();
+        if (data.tenantSlug) setTenantSlug(data.tenantSlug);
         if (data.slug) setContractUrl(`/contrato/${data.slug}`);
         else if (data.token) setContractUrl(`/contrato/acesso?token=${data.token}`);
       } catch (err) {
@@ -65,6 +70,7 @@ export default function PaymentFailure() {
                 Tentar novamente
               </Button>
             )}
+            {WHATSAPP_NUMBER && (
             <Button
               variant="outline"
               className="w-full h-11 rounded-xl gap-2"
@@ -73,6 +79,7 @@ export default function PaymentFailure() {
               <MessageCircle size={16} />
               Falar no WhatsApp
             </Button>
+            )}
           </div>
         </div>
       </div>

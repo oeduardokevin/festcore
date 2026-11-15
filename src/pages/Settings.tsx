@@ -18,6 +18,7 @@ import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
 import { cnpjMask, phoneMask, cepMask } from '@/lib/masks';
 import { DEFAULT_CONTRACT_RULES, DEFAULT_CONTRACT_TEMPLATE, type ContractRule } from '@/lib/contractSettings';
 import CatalogSettingsTab from '@/components/CatalogSettingsTab';
+import PublicSiteSettingsCard from '@/components/PublicSiteSettingsCard';
 import MercadoPagoSettingsTab from '@/components/MercadoPagoSettingsTab';
 
 type SettingsTab = 'company' | 'branding' | 'booking' | 'contract' | 'catalog' | 'integrations' | 'team' | 'plan';
@@ -198,7 +199,12 @@ export default function Settings() {
       {/* Conteúdo */}
       {activeTab === 'company'      && <CompanyTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Dados salvos com sucesso!'); }} />}
       {activeTab === 'branding'     && <BrandingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Branding atualizado!'); }} />}
-      {activeTab === 'booking'      && <BookingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Agendamento atualizado!'); }} showToast={showToast} />}
+      {activeTab === 'booking'      && (
+        <>
+          <BookingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Agendamento atualizado!'); }} showToast={showToast} />
+          <PublicSiteSettingsCard tenant={tenant} onSave={() => { refreshTenant(); showToast('Página pública atualizada!'); }} showToast={showToast} />
+        </>
+      )}
       {activeTab === 'contract'     && <ContractTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Contrato atualizado!'); }} showToast={showToast} />}
       {activeTab === 'catalog'      && <CatalogSettingsTab />}
       {activeTab === 'integrations' && <IntegrationsTab tenant={tenant} canAccess={canAccess} onSave={() => { refreshTenant(); showToast('Integração atualizada!'); }} showToast={showToast} />}
