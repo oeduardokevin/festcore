@@ -1,15 +1,16 @@
 // Topo da aba "Site e visitas": os dois links públicos do espaço, prontos para copiar, enviar e abrir.
 // (O construtor completo do site, com modelos e fotos, é a Etapa K.)
 import { useState } from 'react';
+import { publicBase } from "@/lib/hosts";
 import { CalendarClock, CalendarDays, Check, Copy, ExternalLink, MessageCircle } from 'lucide-react';
 
 export default function SiteLinksCard({ tenant }: { tenant: any }) {
   const [copied, setCopied] = useState<string | null>(null);
   if (!tenant?.slug) return null;
-  const base = `${window.location.origin}/p/${tenant.slug}`;
+  const base = `${publicBase(tenant.slug)}`;
   const links = [
-    { key: 'site', title: 'Site de reservas', text: 'Datas livres, valores e reserva com Pix do sinal', url: `${base}/datas-eventos`, icon: CalendarDays, tone: 'var(--fc-primary)',
-      share: `Veja as datas livres e reserve a sua festa no ${tenant.name || 'nosso espaço'}: ${base}/datas-eventos` },
+    { key: 'site', title: 'Site de reservas', text: 'Datas livres, valores e reserva com Pix do sinal', url: base, icon: CalendarDays, tone: 'var(--fc-primary)',
+      share: `Veja as datas livres e reserve a sua festa no ${tenant.name || 'nosso espaço'}: ${base}` },
     { key: 'visit', title: 'Agendar visita', text: 'O cliente escolhe o dia e o horário para conhecer', url: `${base}/agendar-visita`, icon: CalendarClock, tone: 'var(--fc-receivable)',
       share: `Agende sua visita ao ${tenant.name || 'nosso espaço'} por aqui: ${base}/agendar-visita` },
   ];

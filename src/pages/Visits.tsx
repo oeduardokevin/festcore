@@ -1,4 +1,5 @@
 import { Donut, Tile } from "@/components/kit/finora";
+import { publicBase } from "@/lib/hosts";
 import { formatPhone } from "@/lib/phone";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -456,9 +457,7 @@ export default function Visits() {
         .limit(1);
       const finalSlug = existing && existing.length > 0 ? `${slug}-${visit.id.slice(0, 6)}` : slug;
       await updateVisit(visit.id, { confirmation_slug: finalSlug } as any);
-
-      const _tp = tenant?.slug ? `/p/${tenant.slug}` : '';
-      const url = `${window.location.origin}${_tp}/visita/${finalSlug}`;
+      const url = `${publicBase(tenant?.slug)}/visita/${finalSlug}`;
       setCreatedVisitLink({ visit: { ...visit, confirmationSlug: finalSlug }, url });
 
       toast.success("Visita agendada!");
@@ -834,8 +833,7 @@ export default function Visits() {
   };
 
   const getConfirmationUrl = (visit: Visit) => {
-    const _tp = tenant?.slug ? `/p/${tenant.slug}` : '';
-    return `${window.location.origin}${_tp}/visita/${visit.confirmationSlug}`;
+    return `${publicBase(tenant?.slug)}/visita/${visit.confirmationSlug}`;
   };
 
   const renderDetailView = (visit: Visit) => (
@@ -952,7 +950,7 @@ export default function Visits() {
     </div>
   );
 
-  const bookingUrl = `${window.location.origin}${tenant?.slug ? `/p/${tenant.slug}` : ''}/agendar-visita`;
+  const bookingUrl = `${publicBase(tenant?.slug)}/agendar-visita`;
   const shareBooking = () => {
     const text = `Agende sua visita ao ${tenant?.name || 'nosso espaço'} por aqui: ${bookingUrl}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');

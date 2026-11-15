@@ -10,6 +10,7 @@ import {
   Outlet,
   Route,
   Routes,
+  useLocation,
   useParams,
 } from "react-router-dom";
 import Layout from "@/components/Layout";
@@ -25,6 +26,7 @@ import LegalAcceptanceGate from "@/components/legal/LegalAcceptanceGate";
 import { PageSkeleton } from "@/components/kit";
 import AppUpdateNotifier from "@/components/pwa/AppUpdateNotifier";
 import ScrollToTop from "@/components/ScrollToTop";
+import { APP_ORIGIN, SITE_ORIGIN, crossTo, hostKind } from "@/lib/hosts";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Landing = lazy(() => import("@/pages/landing/Landing"));
@@ -114,7 +116,7 @@ function SlugRedirect() {
     localStorage.removeItem("tenant_slug");
     // App instalado abre direto no login; visitantes do site veem a página de apresentação
     const standalone = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as any).standalone;
-    if (standalone) return <Navigate to="/auth" replace />;
+    if (standalone || hostKind() === "app") return <Navigate to="/auth" replace />;
     return <Landing />;
   }
 
@@ -128,9 +130,63 @@ function SlugRedirect() {
   return <Navigate to={`/${slug}${(go && shortcuts[go]) || "/dashboard"}`} replace />;
 }
 
-function PublicTenantRedirect() {
-  const { tenantSlug } = useParams<{ tenantSlug: string }>();
-  return <Navigate to={`/p/${tenantSlug}/agendar-visita`} replace />;
+/** Endereço do sistema aberto no site principal (ou o contrário): leva para o endereço certo. */
+function CrossHost({ to }: { to: "app" | "site" }) {
+  const { pathname, search, hash } = useLocation();
+  useEffect(() => {
+    if (to === "app") crossTo(APP_ORIGIN, pathname, search, hash);
+    else crossTo(SITE_ORIGIN, pathname.replace(/^\/p\//, "/"), search, hash);
+  }, [to, pathname, search, hash]);
+  return <PageLoader label="Abrindo..." />;
+}
+
+/** Links antigos /p/nome-do-espaco/... no site principal viram /nome-do-espaco/... */
+function LegacyPublicPath() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={`${pathname.replace(/^\/p\//, "/")}${search}${hash}`} replace />;
+}
+
+/** festcore.com.br: apresentação, páginas legais e o site público de cada espaço. */
+function SiteRoutes() {
+  return (
+    <Suspense fallback={<PageLoader label="Carregando..." />}>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/termos" element={<LegalPage kind="termos" />} />
+        <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />
+        <Route path="/planos" element={<Plans />} />
+        {/* Sistema: vai para app.festcore.com.br */}
+        {["/auth", "/cadastro", "/convite/:token", "/redefinir-senha", "/admin", "/admin/*"].map((p) => <Route key={p} path={p} element={<CrossHost to="app" />} />)}
+        {/* Links antigos sem o nome do espaço continuam funcionando */}
+        <Route path="/sign" element={<SignContract />} />
+        <Route path="/assinar/:slug" element={<SignContract />} />
+        <Route path="/agendar-visita" element={<BookVisit />} />
+        <Route path="/datas-eventos" element={<EventDates />} />
+        <Route path="/orcamento/:token" element={<BudgetPublicView />} />
+        <Route path="/pagamento/sucesso" element={<PaymentSuccess />} />
+        <Route path="/pagamento/pendente" element={<PaymentPending />} />
+        <Route path="/pagamento/falha" element={<PaymentFailure />} />
+        <Route path="/contrato/acesso" element={<ClientContractView />} />
+        <Route path="/contrato/:slug" element={<ClientContractView />} />
+        <Route path="/termo-chaves" element={<KeyDeliverySign />} />
+        <Route path="/visita/:slug" element={<VisitConfirmation />} />
+        <Route path="/p/*" element={<LegacyPublicPath />} />
+        {/* Site público do espaço: festcore.com.br/nome-do-espaco */}
+        <Route path="/:tenantSlug" element={<EventDates />} />
+        <Route path="/:tenantSlug/datas-eventos" element={<EventDates />} />
+        <Route path="/:tenantSlug/agendar-visita" element={<BookVisit />} />
+        <Route path="/:tenantSlug/assinar/:slug" element={<SignContract />} />
+        <Route path="/:tenantSlug/orcamento/:token" element={<BudgetPublicView />} />
+        <Route path="/:tenantSlug/contrato/:slug" element={<ClientContractView />} />
+        <Route path="/:tenantSlug/termo-chaves" element={<KeyDeliverySign />} />
+        <Route path="/:tenantSlug/visita/:slug" element={<VisitConfirmation />} />
+        <Route path="/:tenantSlug/privacidade" element={<TenantPrivacy />} />
+        {/* Telas do sistema abertas no site principal (ex.: retorno da Stripe, favoritos antigos) */}
+        <Route path="/:tenantSlug/*" element={<CrossHost to="app" />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
+  );
 }
 
 function NoTenantFallback() {
@@ -321,6 +377,9 @@ function PrivateTenantShell() {
 }
 
 function AppRoutes() {
+  const kind = hostKind();
+  if (kind === "site") return <SiteRoutes />;
+  const onApp = kind === "app";
   return (
     <Suspense fallback={<PageLoader label="Carregando módulo..." />}>
       <Routes>
@@ -345,16 +404,21 @@ function AppRoutes() {
         <Route path="/termo-chaves" element={<KeyDeliverySign />} />
         <Route path="/visita/:slug" element={<VisitConfirmation />} />
 
-        <Route path="/p/:tenantSlug" element={<PublicTenantRedirect />} />
-        <Route path="/p/:tenantSlug/assinar/:slug" element={<SignContract />} />
-        <Route path="/p/:tenantSlug/agendar-visita" element={<BookVisit />} />
-        <Route path="/p/:tenantSlug/datas-eventos" element={<EventDates />} />
-        <Route path="/p/:tenantSlug/orcamento/:token" element={<BudgetPublicView />} />
-        <Route path="/p/:tenantSlug/contrato/:slug" element={<ClientContractView />} />
-        <Route path="/p/:tenantSlug/termo-chaves" element={<KeyDeliverySign />} />
-        <Route path="/p/:tenantSlug/visita/:slug" element={<VisitConfirmation />} />
-        <Route path="/p/:tenantSlug/privacidade" element={<TenantPrivacy />} />
-        <Route path="/p/:tenantSlug/*" element={<PublicVisitBooking />} />
+        {onApp && <Route path="/p/*" element={<CrossHost to="site" />} />}
+        {!onApp && (
+          <>
+            <Route path="/p/:tenantSlug" element={<EventDates />} />
+            <Route path="/p/:tenantSlug/assinar/:slug" element={<SignContract />} />
+            <Route path="/p/:tenantSlug/agendar-visita" element={<BookVisit />} />
+            <Route path="/p/:tenantSlug/datas-eventos" element={<EventDates />} />
+            <Route path="/p/:tenantSlug/orcamento/:token" element={<BudgetPublicView />} />
+            <Route path="/p/:tenantSlug/contrato/:slug" element={<ClientContractView />} />
+            <Route path="/p/:tenantSlug/termo-chaves" element={<KeyDeliverySign />} />
+            <Route path="/p/:tenantSlug/visita/:slug" element={<VisitConfirmation />} />
+            <Route path="/p/:tenantSlug/privacidade" element={<TenantPrivacy />} />
+            <Route path="/p/:tenantSlug/*" element={<PublicVisitBooking />} />
+          </>
+        )}
 
         <Route path="/admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />
         <Route path="/admin/payments" element={<AdminRoute><Payments /></AdminRoute>} />

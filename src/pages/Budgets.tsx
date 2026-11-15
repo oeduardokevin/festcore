@@ -1,6 +1,7 @@
 // Orçamentos (Etapa H3): quanto está em proposta, quanto foi aprovado, taxa de aprovação,
 // filtros por situação e cartões com envio do link pelo WhatsApp.
 import { useEffect, useMemo, useState } from 'react';
+import { publicBase } from "@/lib/hosts";
 import { useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -76,7 +77,7 @@ export default function Budgets() {
     return list;
   }, [budgets, statusFilter, search]);
 
-  const publicUrl = (b: Budget) => `${window.location.origin}${tenant?.slug ? `/p/${tenant.slug}` : ''}/orcamento/${b.publicToken}`;
+  const publicUrl = (b: Budget) => `${publicBase(tenant?.slug)}/orcamento/${b.publicToken}`;
   const sendWhatsApp = (b: Budget) => {
     const digits = (b.clientPhone || '').replace(/\D/g, '');
     const first = (b.clientName || '').split(' ')[0];

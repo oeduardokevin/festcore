@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { publicBase } from "@/lib/hosts";
 import { Globe, Plus, Save, X, ExternalLink } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { normalizePublicSite, DAY_PRICE_LABELS, type PublicSiteSettings } from '@/lib/publicSite';
@@ -33,7 +34,7 @@ export default function PublicSiteSettingsCard({
 
   useEffect(() => { setForm(normalizePublicSite(tenant?.settings)); }, [tenant?.id, tenant?.settings]);
 
-  const publicUrl = tenant?.slug ? `${window.location.origin}/p/${tenant.slug}/datas-eventos` : '';
+  const publicUrl = tenant?.slug ? `${publicBase(tenant.slug)}/datas-eventos` : '';
 
   const toggleDay = (d: number) => setForm(p => {
     const days = p.event_days.includes(d) ? p.event_days.filter(x => x !== d) : [...p.event_days, d].sort();

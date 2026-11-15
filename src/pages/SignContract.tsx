@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import { publicPath } from "@/lib/hosts";
 import { useSearchParams, useParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
 import { PublicPageHeader } from "@/components/public/PublicPageHeader";
@@ -536,7 +537,7 @@ export default function SignContract() {
                 const tenantSlug = data.tenant?.slug;
                 window.location.href = slug
                   ? tenantSlug
-                    ? `/p/${tenantSlug}/contrato/${slug}`
+                    ? `${publicPath(tenantSlug)}/contrato/${slug}`
                     : `/contrato/${slug}`
                   : `/contrato/acesso?token=${data.token}`;
               }}

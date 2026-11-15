@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { publicBase } from "@/lib/hosts";
 import { LogOut, Settings, ChevronDown, Lock, Sparkles, ExternalLink, Sun, Moon } from "lucide-react";
 import { activateAppTheme, useTheme } from "@/lib/theme";
 import { useEffect, useRef, useState } from "react";
@@ -178,7 +179,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 </div>
                 <div className="flex items-center gap-2">
                   {tenantSlug && (
-                    <a href={`/p/${tenantSlug}/datas-eventos`} target="_blank" rel="noopener noreferrer"
+                    <a href={publicBase(tenantSlug)} target="_blank" rel="noopener noreferrer"
                        className="hidden lg:flex items-center gap-1.5 h-9 px-3 rounded-xl text-[12.5px] font-semibold whitespace-nowrap hover:bg-black/[0.04]"
                        style={{ color: "var(--fc-text-700)" }} title="Abrir o site de reservas do seu espaço">
                       <ExternalLink size={14} /> Ver meu site

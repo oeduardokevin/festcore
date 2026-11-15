@@ -1,4 +1,5 @@
 import { Instagram, Globe, MessageCircle } from 'lucide-react';
+import { publicPath } from "@/lib/hosts";
 import type { TenantPublicData } from '@/hooks/useTenantPublic';
 import type { PublicBranding } from '@/hooks/useCompanyBranding';
 
@@ -20,7 +21,7 @@ export function PublicPageFooter({ tenant, branding, showPoweredBy = true }: Pub
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs" style={{ color: '#98A2B3' }}>
             © {new Date().getFullYear()} {name}.{' '}
-            <a href={`/p/${tenant.slug}/privacidade`} className="underline-offset-2 hover:underline">Privacidade</a>
+            <a href={`${publicPath(tenant.slug)}/privacidade`} className="underline-offset-2 hover:underline">Privacidade</a>
           </p>
 
           {/* Social links */}

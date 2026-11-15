@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { publicPath } from "@/lib/hosts";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
 import { PublicGallery } from "@/components/public/PublicGallery";
@@ -184,7 +185,7 @@ export default function EventDates() {
 
   const handleScheduleVisit = () => {
     persistPrefill();
-    navigate(tenantSlug ? `/p/${tenantSlug}/agendar-visita` : "/agendar-visita");
+    navigate(tenantSlug ? `${publicPath(tenantSlug)}/agendar-visita` : "/agendar-visita");
   };
 
   const whatsappNumber = tenantBranding?.whatsapp || "";
@@ -689,7 +690,7 @@ export default function EventDates() {
       {tenantSlug && (
         <p className="pb-24 text-center text-[11px] text-stone-400">
           © {new Date().getFullYear()} {tenantBranding?.name || ""} ·{" "}
-          <a href={`/p/${tenantSlug}/privacidade`} className="underline-offset-2 hover:underline">Privacidade</a>
+          <a href={`${publicPath(tenantSlug)}/privacidade`} className="underline-offset-2 hover:underline">Privacidade</a>
         </p>
       )}
 

@@ -1,3 +1,4 @@
+import { hostKind } from '@/lib/hosts';
 // App instalável (PWA): tela de abertura, service worker, aviso de nova versão
 // e o convite "Instalar app" (Android/computador pelo botão nativo; iPhone com passo a passo).
 
@@ -74,6 +75,15 @@ export function setupPWA() {
     try { localStorage.setItem('fc-app-installed', '1'); } catch { /* sem armazenamento */ }
     notify();
   });
+
+  // O app instalável mora em app.festcore.com.br. No site principal (apresentação e sites dos
+  // espaços) não há instalação nem cache offline: remove o manifesto e desliga o service worker antigo.
+  if (hostKind() === 'site') {
+    document.querySelector('link[rel="manifest"]')?.remove();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => undefined);
+    if ('caches' in window) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => undefined);
+    return;
+  }
 
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
 

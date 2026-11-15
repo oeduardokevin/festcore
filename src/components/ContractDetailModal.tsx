@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, lazy, Suspense } from "react";
+import { publicBase } from "@/lib/hosts";
 import { formatDateBR, todayLocalStr } from "@/lib/dateUtils";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -111,8 +112,7 @@ export default function ContractDetailModal({ contractId, onClose, onEdit }: Pro
       if (sigData?.slug) {
         const isSigned = sigData.status === "signed" || !!sigData.signed_at;
         const path = isSigned ? "contrato" : "assinar";
-        const _p = tenant?.slug ? `/p/${tenant.slug}` : '';
-        setSigningLink(`${window.location.origin}${_p}/${path}/${sigData.slug}`);
+        setSigningLink(`${publicBase(tenant?.slug)}/${path}/${sigData.slug}`);
         setIsContractSigned(isSigned);
       } else {
         setSigningLink(null);

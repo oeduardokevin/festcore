@@ -1,6 +1,7 @@
 // Site de reservas: tela própria (não faz parte das Configurações).
 // Links públicos, fotos e vídeos, valores e o que está incluso, dias e horários de visita.
 import { toast } from 'sonner';
+import { publicBase } from "@/lib/hosts";
 import { ExternalLink } from 'lucide-react';
 import { useTenant } from '@/contexts/TenantContext';
 import SiteLinksCard from '@/components/settings/SiteLinksCard';
@@ -11,7 +12,7 @@ import { BookingTab } from '@/pages/Settings';
 export default function SiteBuilder() {
   const { tenant, refreshTenant } = useTenant();
   const showToast = (m: string, t?: 'success' | 'error') => (t === 'error' ? toast.error(m) : toast.success(m));
-  const siteUrl = tenant?.slug ? `/p/${tenant.slug}/datas-eventos` : null;
+  const siteUrl = tenant?.slug ? publicBase(tenant.slug) : null;
 
   return (
     <div className="space-y-4">

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { publicBase } from "@/lib/hosts";
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft, ArrowRight, Bell, Check, Download, Eye, ImagePlus, Loader2, PartyPopper, Share, Smartphone, SquarePlus, X,
@@ -361,7 +362,7 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
             {ctl.row && CORE_STEPS.some((s) => !ctl.row!.completed_steps.includes(s)) && ' Os passos que você pulou ficam na lista "Primeiros passos" do Início.'}
           </p>
           {t?.slug && (
-            <a href={`/p/${t.slug}/datas-eventos`} target="_blank" rel="noreferrer"
+            <a href={publicBase(t.slug)} target="_blank" rel="noreferrer"
                className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl border px-4 text-[15px] font-bold" style={{ borderColor: '#C7C3FF', color: '#5B50F0' }}>
               <ExternalLink size={16} /> Abrir meu site
             </a>

@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { publicPath } from "@/lib/hosts";
 import { tenantWhatsapp } from "@/lib/publicSite";
 import { useSearchParams, useParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
@@ -148,7 +149,7 @@ export default function ClientContractView() {
           window.history.replaceState(
             null,
             "",
-            nextTenantSlug ? `/p/${nextTenantSlug}/contrato/${json.slug}` : `/contrato/${json.slug}`
+            nextTenantSlug ? `${publicPath(nextTenantSlug)}/contrato/${json.slug}` : `/contrato/${json.slug}`
           );
         }
       } catch (e: any) {

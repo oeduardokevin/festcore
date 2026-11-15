@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { publicPath } from "@/lib/hosts";
 import { useParams } from 'react-router-dom';
 import { useTenantPublic } from '@/hooks/useTenantPublic';
 import { PublicPageHeader } from '@/components/public/PublicPageHeader';
@@ -175,7 +176,7 @@ export default function PublicVisitBooking() {
               </button>
               <p className="text-[11px] text-center leading-relaxed" style={{ color: '#98A2B3' }}>
                 Ao confirmar, você concorda com a{' '}
-                <a href={`/p/${tenant.slug}/privacidade`} target="_blank" rel="noopener noreferrer" className="underline">política de privacidade</a> de {tenant.name}.
+                <a href={`${publicPath(tenant.slug)}/privacidade`} target="_blank" rel="noopener noreferrer" className="underline">política de privacidade</a> de {tenant.name}.
               </p>
             </div>
           </div>

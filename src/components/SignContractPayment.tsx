@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from "react";
+import { publicPath } from "@/lib/hosts";
 import { tenantWhatsapp } from "@/lib/publicSite";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -113,7 +114,7 @@ export default function SignContractPayment({
 }: Props) {
   const clientSlug = generateSlug(clientName);
   const clientAreaUrl = tenantSlug && clientSlug
-    ? `/p/${tenantSlug}/contrato/${clientSlug}`
+    ? `${publicPath(tenantSlug)}/contrato/${clientSlug}`
     : `/contrato/${clientSlug}`;
   const [method, setMethod] = useState<PaymentMethod>(null);
   const [copied, setCopied] = useState(false);

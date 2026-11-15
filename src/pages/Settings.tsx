@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { publicBase } from "@/lib/hosts";
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Building2, Link2, CreditCard, Users,
@@ -687,7 +688,7 @@ export function BookingTab({
   }, [tenant?.id, tenant?.settings]);
 
   const publicUrl = tenant?.slug
-    ? `${window.location.origin}/p/${tenant.slug}/agendar-visita`
+    ? `${publicBase(tenant.slug)}/agendar-visita`
     : '';
 
   const selectedDaysText = DAY_OPTIONS

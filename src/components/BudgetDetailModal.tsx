@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { publicBase } from "@/lib/hosts";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -60,8 +61,7 @@ export default function BudgetDetailModal({ budgetId, open, onClose, onUpdated }
       if (sig) {
         setSignatureStatus((sig as any).status);
         if ((sig as any).slug) {
-          const _p = tenant?.slug ? `/p/${tenant.slug}` : '';
-          setSigningLink(`${window.location.origin}${_p}/assinar/${(sig as any).slug}`);
+          setSigningLink(`${publicBase(tenant?.slug)}/assinar/${(sig as any).slug}`);
         }
         // Check for signed PDF
         if ((sig as any).status === "signed" && b.pdfUrl) {
@@ -88,8 +88,7 @@ export default function BudgetDetailModal({ budgetId, open, onClose, onUpdated }
   };
 
   const getPublicUrl = () => {
-    const p = tenant?.slug ? `/p/${tenant.slug}` : '';
-    return `${window.location.origin}${p}/orcamento/${budget?.publicToken}`;
+    return `${publicBase(tenant?.slug)}/orcamento/${budget?.publicToken}`;
   };
 
   const copyLink = () => {
@@ -166,9 +165,7 @@ export default function BudgetDetailModal({ budgetId, open, onClose, onUpdated }
         .single();
 
       if (sigError) throw sigError;
-
-      const _tp = tenant?.slug ? `/p/${tenant.slug}` : '';
-      const link = `${window.location.origin}${_tp}/assinar/${finalSlug}`;
+      const link = `${publicBase(tenant?.slug)}/assinar/${finalSlug}`;
       setSigningLink(link);
       setSignatureStatus("pending");
       toast.success("Link de assinatura gerado com sucesso!");

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { publicBase } from "@/lib/hosts";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -243,8 +244,7 @@ export default function GenerateContractModal({ contract, client, open, onOpenCh
         } as any).select().single();
 
         if (sigData) {
-          const tenantPrefix = tenant?.slug ? `/p/${tenant.slug}` : '';
-          const baseUrl = window.location.origin + tenantPrefix;
+          const baseUrl = publicBase(tenant?.slug);
           const clientSlug = client.name
             .toLowerCase()
             .normalize("NFD").replace(/[\u0300-\u036f]/g, "")

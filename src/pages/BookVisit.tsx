@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { publicPath } from "@/lib/hosts";
 import { tenantWhatsapp } from "@/lib/publicSite";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
@@ -265,7 +266,7 @@ export default function BookVisit() {
       try { sessionStorage.removeItem(EVENT_PREFILL_KEY); } catch {}
 
       if (data?.visit?.confirmationSlug) {
-        navigate(tenantSlug ? `/p/${tenantSlug}/visita/${data.visit.confirmationSlug}` : `/visita/${data.visit.confirmationSlug}`);
+        navigate(tenantSlug ? `${publicPath(tenantSlug)}/visita/${data.visit.confirmationSlug}` : `/visita/${data.visit.confirmationSlug}`);
         return;
       }
 
@@ -687,7 +688,7 @@ export default function BookVisit() {
                 {tenantSlug && (
                   <p className="px-5 pb-5 -mt-2 text-[11px] text-center text-stone-400 leading-relaxed">
                     Ao confirmar, você concorda com a{" "}
-                    <a href={`/p/${tenantSlug}/privacidade`} target="_blank" rel="noopener noreferrer" className="underline">política de privacidade</a>
+                    <a href={`${publicPath(tenantSlug)}/privacidade`} target="_blank" rel="noopener noreferrer" className="underline">política de privacidade</a>
                     {publicTenant?.name ? ` de ${publicTenant.name}` : ""}.
                   </p>
                 )}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { publicBase } from "@/lib/hosts";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -33,8 +34,7 @@ export default function KeyDeliveryModal({ open, onOpenChange, contract, client,
       .limit(1);
     if (data && data.length > 0) {
       setExistingTerm(data[0]);
-      const _p = tenant?.slug ? `/p/${tenant.slug}` : '';
-      setTermLink(`${window.location.origin}${_p}/termo-chaves?token=${data[0].token}`);
+      setTermLink(`${publicBase(tenant?.slug)}/termo-chaves?token=${data[0].token}`);
     }
   };
 
@@ -66,8 +66,7 @@ export default function KeyDeliveryModal({ open, onOpenChange, contract, client,
 
       if (error) throw error;
 
-      const _p = tenant?.slug ? `/p/${tenant.slug}` : '';
-      const link = `${window.location.origin}${_p}/termo-chaves?token=${data.token}`;
+      const link = `${publicBase(tenant?.slug)}/termo-chaves?token=${data.token}`;
       setTermLink(link);
       setExistingTerm(data);
       toast.success("Termo gerado com sucesso!");
