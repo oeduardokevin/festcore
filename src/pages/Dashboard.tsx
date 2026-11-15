@@ -217,13 +217,15 @@ export default function Dashboard() {
             )}
           </div>
         </div>
-        <nav className="relative mt-5 grid max-w-xl grid-cols-4 gap-2 sm:gap-3" aria-label="Atalhos">
+        <div className="relative mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-6">
+        <nav className="grid grid-cols-4 gap-2 sm:gap-3" aria-label="Atalhos">
           <Shortcut i={1} label="Contrato" icon={FileText} tone="var(--fc-contract)" onClick={() => go("/contracts?new=1")} />
           <Shortcut i={2} label="Visita" icon={CalendarClock} tone="var(--fc-receivable)" onClick={() => go("/visits?new=1")} />
           <Shortcut i={3} label="Entrada" icon={DollarSign} tone="var(--fc-income)" onClick={() => go("/financial?action=new")} />
           <Shortcut i={4} label="Agenda" icon={CalendarDays} tone="var(--fc-pending)" onClick={() => go("/agenda")} />
         </nav>
-        <div className="fc-rise relative mt-4 max-w-xl" style={{ ["--i" as string]: 5 }}><AskBar /></div>
+        <div className="fc-rise relative" style={{ ["--i" as string]: 5 }}><AskBar className="lg:!min-h-[3.75rem] lg:text-[1rem]" /></div>
+        </div>
       </section>
 
       <GettingStarted />

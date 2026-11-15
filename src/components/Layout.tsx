@@ -164,7 +164,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <main className="relative z-10 flex-1 min-w-0 flex flex-col overflow-x-clip">
           {!isMobile && (
             <header className="sticky top-0 z-20 px-6 lg:px-8 pt-3">
-              <div className="glass flex items-center justify-between gap-4 h-[60px] px-4 rounded-2xl">
+              <div className="glass mx-auto flex w-full max-w-7xl items-center justify-between gap-4 h-[60px] px-4 rounded-2xl">
                 <div className="min-w-0">
                   <h2 className="text-[15px] font-extrabold leading-tight truncate" style={{ color: "var(--fc-text-900)" }}>
                     {current?.label || ""}
@@ -216,7 +216,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
           <div
             key={location.pathname}
-            className={`page-enter w-full max-w-[1440px] min-w-0 ${
+            className={`page-enter mx-auto w-full max-w-[83rem] lg:max-w-[84rem] min-w-0 ${
               isMobile
                 ? "px-4 pt-[calc(var(--safe-top)+var(--mobile-header-h)+12px)] pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+24px)]"
                 : "px-6 lg:px-8 py-6"
