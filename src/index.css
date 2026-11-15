@@ -719,3 +719,28 @@ input[type="datetime-local"] {
 .fc-chat-composer:focus-within { border-color: color-mix(in oklab, var(--fc-primary) 55%, transparent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--fc-primary) 14%, transparent), 0 10px 30px -12px rgba(0,0,0,.25); }
 .fc-chat-composer textarea:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { .fc-shimmer-text, .fc-skel, .fc-ask-icon svg, .fc-ask-content { animation: none; } .fc-shimmer-text { color: var(--fc-text-500); background: none; } }
+
+/* ── Menu lateral do computador: ícones; abre ao passar o mouse (por cima do conteúdo) ── */
+.fc-rail { width: 88px; }
+.fc-rail-panel {
+  position: absolute; top: .75rem; bottom: .75rem; left: .75rem; width: 64px;
+  transition: width .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease;
+}
+.fc-rail-panel[data-open="true"] { width: 236px; box-shadow: 0 24px 60px -18px rgba(16,24,40,.35); }
+.fc-rail-label { opacity: 0; transition: opacity .14s ease; }
+.fc-rail-panel[data-open="true"] .fc-rail-label { opacity: 1; transition: opacity .2s ease .08s; }
+.fc-rail-panel:not([data-open="true"]) .fc-rail-title { position: relative; }
+.fc-rail-panel:not([data-open="true"]) .fc-rail-title::after { content: ""; position: absolute; left: 12px; right: 12px; top: 50%; height: 1px; background: var(--fc-line); }
+.fc-rail-panel[data-open="true"] .fc-rail-dot { display: none; }
+.fc-rail-logo { overflow: hidden; white-space: nowrap; }
+.fc-rail-logo span { transition: opacity .14s ease; }
+.fc-rail-panel:not([data-open="true"]) .fc-rail-logo span { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .fc-rail-panel, .fc-rail-label { transition: none; } }
+/* Caixa do consultor na tela própria: fundo transparente; o que rola por trás só fica desfocado
+   (sem bloco branco por cima do fundo com cor) */
+.fc-chat-dock { position: sticky; isolation: isolate; }
+.fc-chat-dock::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to top, #000 55%, transparent); mask-image: linear-gradient(to top, #000 55%, transparent);
+}

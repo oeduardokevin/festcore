@@ -24,13 +24,20 @@ export function AppTour({ onClose }: { onClose: () => void }) {
   const item = i >= 0 ? items[i] : null;
   const locked = !!item?.feature && !canAccess(item.feature);
 
+  // Menu lateral recolhido: abre durante o tour para mostrar os nomes das abas
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('fc:tour', { detail: true }));
+    return () => { window.dispatchEvent(new CustomEvent('fc:tour', { detail: false })); };
+  }, []);
+
   useLayoutEffect(() => {
     if (!item) { setRect(null); return; }
     const measure = () => setRect(visibleRect(`[data-tour="${item.to}"]`));
     document.querySelector(`[data-tour="${item.to}"]`)?.scrollIntoView({ block: 'nearest' });
     measure();
+    const t = window.setTimeout(measure, 340); // espera o menu terminar de abrir
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    return () => { window.clearTimeout(t); window.removeEventListener('resize', measure); };
   }, [item]);
 
   useEffect(() => {

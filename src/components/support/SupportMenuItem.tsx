@@ -24,11 +24,12 @@ export function SupportMenuItem({ variant, onClick }: { variant: 'sheet' | 'side
   if (variant === 'sidebar') {
     return (
       <button type="button" onClick={go}
-              className="relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium transition hover:bg-black/[0.035] dark:hover:bg-white/[0.04]"
-              style={{ color: 'var(--fc-text-700)' }}>
-        <Headphones size={18} strokeWidth={1.8} />
-        <span className="flex-1 text-left">Ajuda e suporte</span>
-        {badge}
+              className="relative flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-[14px] font-medium transition hover:bg-black/[0.035] dark:hover:bg-white/[0.04]"
+              style={{ color: 'var(--fc-text-700)' }} title="Ajuda e suporte" aria-label="Ajuda e suporte">
+        <Headphones size={18} strokeWidth={1.8} className="shrink-0" />
+        <span className="fc-rail-label flex-1 text-left">Ajuda e suporte</span>
+        {isOpen && <span className="fc-rail-dot absolute left-[30px] top-2 h-2 w-2 rounded-full" style={{ background: '#12B76A' }} aria-hidden />}
+        <span className="fc-rail-label">{badge}</span>
       </button>
     );
   }

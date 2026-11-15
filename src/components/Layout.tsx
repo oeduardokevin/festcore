@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, Settings, ChevronDown, Lock, Sparkles, ExternalLink } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useContractNotifications } from "@/hooks/useContractNotifications";
 import NotificationCenter from "@/components/NotificationCenter";
@@ -36,27 +36,27 @@ function SidebarLink({ item, href, active, locked, onLockedClick }: {
   item: NavItem; href: string; active: boolean; locked: boolean; onLockedClick: () => void;
 }) {
   const Icon = item.icon;
-  const base = "group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] w-full";
+  const base = "group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] w-full overflow-hidden whitespace-nowrap";
   if (locked) {
     return (
-      <button type="button" data-tour={item.to} onClick={onLockedClick} title={`${item.hint} — disponível em um plano superior`}
+      <button type="button" data-tour={item.to} onClick={onLockedClick} title={item.label} aria-label={`${item.label} — disponível em um plano superior`}
               className={`${base} font-medium cursor-pointer hover:bg-black/[0.03]`} style={{ color: "var(--fc-text-300)" }}>
-        <Icon size={18} strokeWidth={1.8} />
-        <span className="flex-1 text-left">{item.label}</span>
-        <Lock size={12} />
+        <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+        <span className="fc-rail-label flex-1 text-left">{item.label}</span>
+        <Lock size={12} className="fc-rail-label shrink-0" />
       </button>
     );
   }
   return (
-    <Link to={href} data-tour={item.to} title={item.hint} aria-current={active ? "page" : undefined}
+    <Link to={href} data-tour={item.to} title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined}
           className={`${base} ${active ? "fc-nav-active font-bold" : "font-medium hover:bg-black/[0.035] dark:hover:bg-white/[0.04]"}`}
           style={active ? undefined : { color: "var(--fc-text-700)" }}>
       {active && (
         <motion.span layoutId="fc-nav-indicator" className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full"
                      style={{ background: "var(--fc-primary)" }} transition={{ type: "spring", stiffness: 500, damping: 40 }} />
       )}
-      <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
-      <span className="flex-1">{item.label}</span>
+      <Icon size={18} strokeWidth={active ? 2.2 : 1.8} className="shrink-0" />
+      <span className="fc-rail-label flex-1">{item.label}</span>
     </Link>
   );
 }
@@ -65,6 +65,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  // Menu lateral do computador: recolhido em ícones; abre ao passar o mouse e fecha ao tirar
+  const [railHover, setRailHover] = useState(false);
+  const [railFocus, setRailFocus] = useState(false);
+  const [railTour, setRailTour] = useState(false);
+  const railTimer = useRef<number | null>(null);
+  const railEnter = () => { if (railTimer.current) window.clearTimeout(railTimer.current); railTimer.current = window.setTimeout(() => setRailHover(true), 60); };
+  const railLeave = () => { if (railTimer.current) window.clearTimeout(railTimer.current); railTimer.current = window.setTimeout(() => setRailHover(false), 120); };
+  useEffect(() => {
+    const onTour = (e: Event) => setRailTour(!!(e as CustomEvent).detail);
+    window.addEventListener("fc:tour", onTour);
+    return () => { window.removeEventListener("fc:tour", onTour); if (railTimer.current) window.clearTimeout(railTimer.current); };
+  }, []);
+  const railOpen = railHover || railFocus || railTour;
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
   const { tenant, isTrialing, trialDaysLeft } = useTenant();
@@ -101,17 +114,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
         {/* ─── Menu lateral (computador) ─── */}
         {!isMobile && (
-          <aside className="relative z-30 hidden md:flex sticky top-0 h-screen w-[248px] shrink-0 p-3">
-            <div className="glass-strong flex flex-col w-full rounded-[22px] overflow-hidden">
-              <div className="px-4 pt-5 pb-4">
+          <aside className="fc-rail relative z-40 hidden md:block sticky top-0 h-screen shrink-0" aria-label="Menu lateral">
+            <div className="fc-rail-panel glass-strong flex flex-col rounded-[22px] overflow-hidden" data-open={railOpen}
+                 onMouseEnter={railEnter} onMouseLeave={railLeave}
+                 onFocus={() => setRailFocus(true)}
+                 onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setRailFocus(false); }}>
+              <div className="fc-rail-logo px-[15px] pt-5 pb-4">
                 <FestCoreLogo />
               </div>
 
               <nav className="flex-1 overflow-y-auto px-2.5 pb-3 space-y-5 min-h-0" aria-label="Menu principal">
                 {NAV_GROUPS.map((group) => (
                   <div key={group.title}>
-                    <p className="px-3 mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em]" style={{ color: "var(--fc-text-300)" }}>
-                      {group.title}
+                    <p className="fc-rail-title px-3 mb-1.5 h-4 text-[10.5px] font-bold uppercase tracking-[0.12em] whitespace-nowrap" style={{ color: "var(--fc-text-300)" }}>
+                      <span className="fc-rail-label">{group.title}</span>
                     </p>
                     <div className="space-y-0.5">
                       {group.items.map((item) => (
@@ -126,12 +142,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <div className="px-2.5 pb-3 pt-2 space-y-1.5" style={{ borderTop: "1px solid var(--fc-glass-edge)" }}>
                 {isTrialing && (
                   <button type="button" onClick={() => navigate(tenantPath("/settings?tab=plan"))}
-                          className="w-full rounded-xl px-3 py-2.5 text-left transition-transform hover:scale-[1.01]"
+                          className="w-full overflow-hidden rounded-xl px-3 py-2.5 text-left transition-transform hover:scale-[1.01]" title="Teste grátis · ver planos"
                           style={{ background: "linear-gradient(135deg, rgb(91 80 240 / 0.12), rgb(251 146 60 / 0.12))" }}>
-                    <span className="flex items-center gap-1.5 text-[12px] font-bold" style={{ color: "var(--fc-primary)" }}>
-                      <Sparkles size={13} /> Teste grátis
+                    <span className="flex items-center gap-1.5 text-[12px] font-bold whitespace-nowrap" style={{ color: "var(--fc-primary)" }}>
+                      <Sparkles size={13} className="shrink-0" /> <span className="fc-rail-label">Teste grátis</span>
                     </span>
-                    <span className="block text-[11.5px] mt-0.5" style={{ color: "var(--fc-text-500)" }}>
+                    <span className="fc-rail-label block text-[11.5px] mt-0.5 whitespace-nowrap" style={{ color: "var(--fc-text-500)" }}>
                       {trialDaysLeft > 0 ? `Faltam ${trialDaysLeft} dia${trialDaysLeft !== 1 ? "s" : ""} · ver planos` : "Termina hoje · ver planos"}
                     </span>
                   </button>

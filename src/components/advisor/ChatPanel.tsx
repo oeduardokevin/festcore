@@ -276,8 +276,7 @@ export function ChatPanel({ variant = 'page', onClose, autoFocus = false }: { va
         </div>
       </main>
 
-      <form className={overlay ? 'fc-chat-bottom shrink-0 pt-2' : 'sticky bottom-[calc(var(--mobile-bottom-h,0px)+var(--safe-bottom,0px)+8px)] z-10 shrink-0 pb-2 pt-4 md:bottom-4'}
-            style={overlay ? undefined : { background: 'linear-gradient(to top, var(--fc-bg) 60%, transparent)' }}
+      <form className={overlay ? 'fc-chat-bottom shrink-0 pt-2' : 'fc-chat-dock sticky bottom-[calc(var(--mobile-bottom-h,0px)+var(--safe-bottom,0px)+8px)] z-10 shrink-0 pb-2 pt-4 md:bottom-4'}
             onSubmit={(e) => { e.preventDefault(); void send(input); }}>
         <div className="mx-auto flex max-w-3xl items-end gap-2 px-3">
           <div className="fc-chat-composer flex min-h-14 flex-1 items-end rounded-[1.75rem] border pl-5 pr-1.5 shadow-lg" style={{ borderColor: 'var(--fc-line)', background: 'var(--fc-surface)' }}>
