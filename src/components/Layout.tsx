@@ -12,6 +12,7 @@ import MobileMoreMenu from "@/components/MobileMoreMenu";
 import InstallAppPrompt from "@/components/pwa/InstallAppPrompt";
 import GlobalSearch from "@/components/GlobalSearch";
 import { QuickActionButton } from "@/components/QuickActionButton";
+import { SupportWidget } from "@/components/support/SupportWidget";
 import { TrialExpiringModal } from "@/components/TrialExpiringModal";
 import { useTenant } from "@/contexts/TenantContext";
 import { FestCoreLogo } from "@/components/ui/fc-components";
@@ -211,6 +212,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {isMobile && <MobileMoreMenu open={mobileMoreOpen} onClose={() => setMobileMoreOpen(false)} />}
         <InstallAppPrompt />
         <QuickActionButton />
+        <SupportWidget />
         <TrialExpiringModal />
         <OnboardingHost />
       </div>

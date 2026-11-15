@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import StripeSetupCard from '@/components/admin/StripeSetupCard';
 import Payments from './admin/Payments';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTenant } from '@/contexts/TenantContext';
 import { supabase } from '@/integrations/supabase/client';
 import {
@@ -12,6 +12,8 @@ import {
   Edit2, Eye, X, Save, ArrowLeft
 } from 'lucide-react';
 import { FestCoreLogo } from '@/components/ui/fc-components';
+import { AdminSupportDock, AdminSupportInbox, SupportIcon, SupportNavBadge, useAdminTickets } from '@/components/support/AdminSupport';
+import type { SupportTicket } from '@/lib/support';
 
 // ── Tipos ─────────────────────────────────────────────────
 interface Tenant {
@@ -65,13 +67,29 @@ type AdminTab =
   | 'companies'
   | 'plans'
   | 'payments'
+  | 'support'
   | 'settings';
 
 // ── Componente principal ───────────────────────────────────
 export default function AdminPanel() {
   const { isPlatformAdmin, loading: tenantLoading } = useTenant();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<AdminTab>((searchParams.get('tab') as AdminTab) || 'overview');
+  // Suporte: conversas em tempo real + janela flutuante que fica minimizada até encerrar
+  const support = useAdminTickets();
+  const [chat, setChat] = useState<SupportTicket | null>(null);
+  const [chatMin, setChatMin] = useState(false);
+  const openChat = (t: SupportTicket) => { setChat(t); setChatMin(false); };
+  // Link da notificação: /admin?tab=support&ticket=<id>
+  useEffect(() => {
+    const id = searchParams.get('ticket');
+    if (!id || support.loading) return;
+    const t = support.tickets.find((x) => x.id === id);
+    if (t) openChat(t);
+    const next = new URLSearchParams(searchParams); next.delete('ticket'); setSearchParams(next, { replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, support.loading]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [features, setFeatures] = useState<SystemFeature[]>([]);
@@ -179,6 +197,12 @@ const navItems: {
   },
 
   {
+    id: 'support',
+    label: 'Suporte',
+    icon: SupportIcon,
+  },
+
+  {
     id: 'settings',
     label: 'Configurações',
     icon: Settings,
@@ -212,6 +236,7 @@ const navItems: {
                       }}>
                 <item.icon size={17} />
                 {item.label}
+                {item.id === 'support' && <SupportNavBadge count={support.unread} />}
               </button>
             );
           })}
@@ -247,10 +272,13 @@ const navItems: {
             {activeTab === 'companies' && <AdminCompanies tenants={tenants} plans={plans} onRefresh={refreshData} />}
             {activeTab === 'plans'     && <AdminPlans plans={plans} features={features} onRefresh={refreshData} />}
             {activeTab === 'payments' && <Payments />}
+            {activeTab === 'support'   && <AdminSupportInbox data={support} onOpen={openChat} />}
             {activeTab === 'settings'  && <AdminSettings />}
           </>
         )}
       </main>
+      <AdminSupportDock ticket={chat} tickets={support.tickets} minimized={chatMin}
+                        onMinimize={() => setChatMin(true)} onRestore={() => setChatMin(false)} onClose={() => { setChat(null); setChatMin(false); }} />
     </div>
   );
 }

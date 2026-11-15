@@ -277,6 +277,51 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
+    // ─── Suporte: avisa o outro lado da conversa (autenticado) ───
+    if (action === 'support-notify') {
+      const token = (req.headers.get('Authorization') || '').replace('Bearer ', '');
+      const { data: { user } } = await supabase.auth.getUser(token);
+      if (!user) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
+      const { data: msg } = await supabase.from('support_messages')
+        .select('id, ticket_id, tenant_id, sender_id, sender_role, body, attachment_path, created_at').eq('id', body.message_id).maybeSingle();
+      // Só quem escreveu a mensagem pode pedir o aviso, e só logo depois de enviar
+      if (!msg || (msg as any).sender_id !== user.id || Date.now() - new Date((msg as any).created_at).getTime() > 120000) {
+        return new Response(JSON.stringify({ sent: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      const m = msg as any;
+      const preview = (m.body || '').trim().slice(0, 140) || '📷 Imagem';
+      const config = await getOrCreateVapidKeys(supabase);
+      let subs: any[] = [];
+      let payload = '';
+      if (m.sender_role === 'tenant') {
+        const { data: admins } = await supabase.from('platform_admins').select('user_id');
+        const ids = (admins || []).map((a: any) => a.user_id);
+        const { data: t } = await supabase.from('tenants').select('name').eq('id', m.tenant_id).maybeSingle();
+        if (ids.length) subs = (await supabase.from('push_subscriptions').select('*').in('user_id', ids)).data || [];
+        payload = JSON.stringify({ title: `Suporte · ${(t as any)?.name || 'Empresa'}`, body: preview, url: `/admin?tab=support&ticket=${m.ticket_id}`, tag: `support-${m.ticket_id}`, icon: '/icons/icon-192.png' });
+      } else if (m.sender_role === 'admin') {
+        // Resposta do suporte: avisa a equipe da empresa (mesmas regras de preferência das outras notificações)
+        const r = await fetch(`${SUPABASE_URL}/functions/v1/manage-push`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'send-notification', tenant_id: m.tenant_id, title: 'Suporte FestCore respondeu', body: preview, url: `/dashboard?suporte=${m.ticket_id}`, tag: `support-${m.ticket_id}` }),
+        });
+        return new Response(JSON.stringify(await r.json().catch(() => ({ sent: 0 }))), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      let sent = 0;
+      const seen = new Set<string>();
+      for (const sub of subs) {
+        if (seen.has(sub.endpoint)) continue; // mesmo aparelho inscrito em mais de uma empresa: um aviso só
+        seen.add(sub.endpoint);
+        try {
+          const r = await sendPush(sub.endpoint, sub.p256dh, sub.auth, payload, config);
+          if (r.ok) sent++;
+          if (r.status === 404 || r.status === 410) await supabase.from('push_subscriptions').delete().eq('id', sub.id);
+        } catch (e) { console.error('[manage-push] support error', e); }
+      }
+      return new Response(JSON.stringify({ sent }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     // ─── Send notification to the tenant team (internal) ───
     if (action === 'send-notification') {
       // Só o próprio servidor (outras funções) pode disparar notificações
