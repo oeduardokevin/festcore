@@ -39,25 +39,28 @@
     <meta name="twitter:image" content="https://www.festcore.com.br/images/festcore-social.png" />
 
 
+    <link rel="preload" as="image" href="/brand/festcore-mark-160.png" />
     <style>
-      /* Tela de abertura: aparece na hora, antes do app carregar */
-      #fc-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
-        background:radial-gradient(120% 80% at 20% 0%,#E9E7FF 0%,rgba(233,231,255,0) 60%),radial-gradient(90% 70% at 100% 100%,#FFEBDD 0%,rgba(255,235,221,0) 55%),#F7F7FC;
-        transition:opacity .35s ease,visibility .35s ease;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+      /* Tela de abertura: aparece na hora, antes do app carregar.
+         Fundo liso, só a marca "respirando" no centro. Entra suave e sai suave. */
+      #fc-splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#F6F5FB;
+        transition:opacity .5s cubic-bezier(.4,0,.2,1),visibility .5s}
+      #fc-splash .fc-mark{position:relative;width:64px;height:64px;display:grid;place-items:center;
+        animation:fc-enter .7s cubic-bezier(.16,1,.3,1) both}
+      #fc-splash .fc-mark::before{content:"";position:absolute;inset:-26px;border-radius:50%;
+        background:radial-gradient(closest-side,rgba(91,80,240,.22),rgba(91,80,240,0));
+        animation:fc-glow 1.8s ease-in-out .7s infinite}
+      #fc-splash .fc-mark img{position:relative;width:64px;height:64px;object-fit:contain;
+        animation:fc-breathe 1.8s ease-in-out .7s infinite}
       #fc-splash.fc-hide{opacity:0;visibility:hidden}
-      #fc-splash .fc-logo{position:relative;width:88px;height:88px;border-radius:26px;display:flex;align-items:center;justify-content:center;
-        background:rgba(255,255,255,.75);box-shadow:0 18px 40px -16px rgba(91,80,240,.45),inset 0 1px 0 rgba(255,255,255,.9);animation:fc-pop .6s cubic-bezier(.34,1.56,.64,1) both}
-      #fc-splash .fc-logo img{width:62px;height:62px;object-fit:contain}
-      #fc-splash .fc-ring{position:absolute;inset:-8px;border-radius:32px;border:2px solid rgba(91,80,240,.18);border-top-color:#5B50F0;animation:fc-spin 1s linear infinite}
-      #fc-splash .fc-name{font-weight:800;font-size:20px;letter-spacing:-.02em;color:#0F1117;animation:fc-up .5s .15s ease both}
-      #fc-splash .fc-tag{font-size:13px;color:#667085;margin-top:-12px;animation:fc-up .5s .25s ease both}
-      @keyframes fc-spin{to{transform:rotate(360deg)}}
-      @keyframes fc-pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
-      @keyframes fc-up{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
-      #fc-splash.fc-neutral .fc-name,#fc-splash.fc-neutral .fc-tag,#fc-splash.fc-neutral .fc-logo img{display:none}
-      #fc-splash.fc-neutral .fc-logo{background:transparent;box-shadow:none}
-      @media (prefers-reduced-motion:reduce){#fc-splash *{animation:none!important}}
-      @media (prefers-color-scheme:dark){#fc-splash{background:#0E1015}#fc-splash .fc-name{color:#F0F2F7}#fc-splash .fc-logo{background:rgba(255,255,255,.06)}}
+      #fc-splash.fc-hide .fc-mark{animation:fc-exit .5s cubic-bezier(.4,0,.2,1) both}
+      #fc-splash.fc-neutral .fc-mark img{display:none}
+      #fc-splash.fc-neutral .fc-mark::before{inset:12px;background:radial-gradient(closest-side,rgba(102,112,133,.28),rgba(102,112,133,0))}
+      @keyframes fc-enter{from{opacity:0;transform:scale(.82);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+      @keyframes fc-breathe{50%{opacity:.55;transform:scale(.95)}}
+      @keyframes fc-glow{50%{opacity:.35;transform:scale(.88)}}
+      @keyframes fc-exit{to{opacity:0;transform:scale(1.12);filter:blur(4px)}}
+      @media (prefers-reduced-motion:reduce){#fc-splash .fc-mark,#fc-splash .fc-mark img,#fc-splash .fc-mark::before{animation:none!important}}
     </style>
 </head>
 
@@ -65,10 +68,8 @@
     <noscript><img height="1" width="1" style="display:none"
       src="https://www.facebook.com/tr?id=870987769300767&ev=PageView&noscript=1"
     ></noscript>
-    <div id="fc-splash" role="status" aria-label="Carregando o FestCore">
-      <div class="fc-logo"><span class="fc-ring"></span><img src="/icons/icon-192.png" alt="" /></div>
-      <div class="fc-name">FestCore</div>
-      <div class="fc-tag">Preparando tudo para você…</div>
+    <div id="fc-splash" role="status" aria-label="Carregando">
+      <div class="fc-mark"><img src="/brand/festcore-mark-160.png" alt="" /></div>
     </div>
     <script>
       // Nas páginas dos clientes de cada espaço, a abertura não mostra a marca FestCore.

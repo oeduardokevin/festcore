@@ -86,18 +86,15 @@ if (import.meta.env.DEV) {
   });
 }
 
-function PageLoader({ label = "Carregando..." }: { label?: string }) {
+function PageLoader(_props: { label?: string }) {
   // Enquanto carrega, a tela de abertura (index.html) continua visível por cima.
-  // Este bloco só aparece se a abertura já tiver sumido (ex.: troca de empresa).
+  // Este bloco tem a mesma cara e só aparece se a abertura já tiver sumido (ex.: troca de empresa).
   return (
-    <div data-fc-loader className="flex min-h-screen items-center justify-center" style={{ background: "var(--fc-bg)" }}>
-      <div className="flex flex-col items-center gap-3">
-        <div className="relative h-14 w-14 rounded-2xl flex items-center justify-center glass-strong">
-          <span className="absolute -inset-1.5 rounded-[20px] border-2 border-[rgb(91_80_240/0.18)] border-t-[#5B50F0] animate-spin" />
-          <img src="/icons/icon-192.png" alt="" className="h-9 w-9 object-contain" />
-        </div>
-        <p className="text-sm font-medium" style={{ color: "var(--fc-text-500)" }}>{label}</p>
-      </div>
+    <div data-fc-loader role="status" aria-label="Carregando" className="fixed inset-0 grid place-items-center" style={{ background: "var(--fc-bg)" }}>
+      <span className="relative grid h-16 w-16 place-items-center">
+        <span className="absolute -inset-6 rounded-full fc-loader-glow" />
+        <img src="/brand/festcore-mark-160.png" alt="" className="relative h-16 w-16 object-contain fc-loader-mark" />
+      </span>
     </div>
   );
 }

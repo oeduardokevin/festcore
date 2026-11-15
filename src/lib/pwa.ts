@@ -39,15 +39,15 @@ export function isIOSSafari() {
   return isIOS() && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
 }
 
-/** Esconde a tela de abertura do index.html (fica no mínimo ~450ms para não piscar). */
+/** Esconde a tela de abertura do index.html com a animação de saída.
+ *  Espera a animação de entrada terminar (~0,7s) para não "piscar". */
 export function hideSplash() {
   const el = document.getElementById('fc-splash');
-  if (!el) return;
-  const shownFor = performance.now();
-  const wait = Math.max(0, 450 - shownFor);
+  if (!el || el.classList.contains('fc-hide')) return;
+  const wait = Math.max(0, 750 - performance.now());
   window.setTimeout(() => {
     el.classList.add('fc-hide');
-    window.setTimeout(() => el.remove(), 400);
+    window.setTimeout(() => el.remove(), 550);
   }, wait);
 }
 
