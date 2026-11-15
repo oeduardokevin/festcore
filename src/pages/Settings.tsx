@@ -923,7 +923,7 @@ export function BookingTab({
                 <Sparkles className="w-3.5 h-3.5" />
                 Agendamento online
               </div>
-              <h2 className="text-lg font-bold leading-snug">{form.headline}</h2>
+              <h2 className="text-lg font-bold leading-snug text-white">{form.headline}</h2>
               <p className="text-white/80 text-xs mt-1.5 leading-relaxed">{form.description}</p>
             </div>
           </div>
