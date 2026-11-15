@@ -3307,3 +3307,230 @@ SELECT id, name, plan_status, trial_ends_at,
   access_blocked
 FROM public.tenants WHERE plan_status = 'trial';
 ;
+
+
+-- ===== 20260515300000_festcore_signup_server_side.sql =====
+-- FestCore: cadastro do espaço feito no servidor.
+-- Antes, o navegador criava a empresa logo depois do signUp. Com a confirmação de e-mail ligada
+-- não existe sessão nesse momento, então a empresa nunca era criada (e a tela dizia que tinha sido).
+-- Agora os dados da empresa vão junto no signUp (user_metadata.pending_company) e a empresa é criada:
+--   * na hora, se já houver sessão (RPC complete_signup), ou
+--   * quando o e-mail for confirmado (gatilho em auth.users), ou
+--   * no primeiro login (o app chama complete_signup de novo, sem duplicar).
+
+CREATE OR REPLACE FUNCTION public.unique_tenant_slug(p_name text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_base text := left(coalesce(nullif(public.slugify_public(p_name), ''), 'espaco'), 40);
+  v_slug text := v_base;
+  i int := 2;
+BEGIN
+  WHILE EXISTS (SELECT 1 FROM public.tenants WHERE slug = v_slug) LOOP
+    v_slug := v_base || '-' || i;
+    i := i + 1;
+  END LOOP;
+  RETURN v_slug;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.unique_tenant_slug(text) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.create_tenant_for_user(p_user_id uuid, p_company jsonb)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_existing text;
+  v_name text;
+  v_email text;
+  v_tenant_id uuid := gen_random_uuid();
+  v_slug text;
+  c jsonb := coalesce(p_company, '{}'::jsonb);
+BEGIN
+  SELECT t.slug INTO v_existing
+  FROM public.tenant_members tm JOIN public.tenants t ON t.id = tm.tenant_id
+  WHERE tm.user_id = p_user_id AND COALESCE(tm.is_active, true)
+  ORDER BY tm.joined_at LIMIT 1;
+  IF v_existing IS NOT NULL THEN
+    RETURN v_existing;
+  END IF;
+
+  SELECT email, coalesce(c->>'name', raw_user_meta_data->>'full_name')
+    INTO v_email, v_name
+  FROM auth.users WHERE id = p_user_id;
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Usuário não encontrado';
+  END IF;
+  v_name := coalesce(nullif(trim(v_name), ''), split_part(v_email, '@', 1));
+  v_slug := public.unique_tenant_slug(v_name);
+
+  -- auth.uid() é nulo aqui (gatilho/definer), então o protect_tenant_billing deixa passar:
+  -- os campos de cobrança são definidos explicitamente como teste de 7 dias.
+  INSERT INTO public.tenants (id, name, slug, cnpj, phone, email, cep, street, number, complement,
+                              neighborhood, city, state, latitude, longitude,
+                              plan_status, trial_ends_at, plan_id, plan, is_active)
+  VALUES (v_tenant_id, v_name, v_slug,
+          nullif(regexp_replace(coalesce(c->>'cnpj', ''), '\D', '', 'g'), ''),
+          nullif(regexp_replace(coalesce(c->>'phone', ''), '\D', '', 'g'), ''),
+          coalesce(nullif(c->>'email', ''), v_email),
+          nullif(regexp_replace(coalesce(c->>'cep', ''), '\D', '', 'g'), ''),
+          nullif(c->>'street', ''), nullif(c->>'number', ''), nullif(c->>'complement', ''),
+          nullif(c->>'neighborhood', ''), nullif(c->>'city', ''), nullif(c->>'state', ''),
+          nullif(c->>'latitude', '')::numeric, nullif(c->>'longitude', '')::numeric,
+          'trial', now() + interval '7 days', NULL, NULL, true);
+
+  INSERT INTO public.tenant_members (tenant_id, user_id, role, is_active)
+  VALUES (v_tenant_id, p_user_id, 'owner', true);
+
+  INSERT INTO public.tenant_onboarding (tenant_id, completed, completed_steps)
+  VALUES (v_tenant_id, false, '{}')
+  ON CONFLICT (tenant_id) DO NOTHING;
+
+  UPDATE auth.users
+  SET raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) - 'pending_company'
+  WHERE id = p_user_id;
+
+  RETURN v_slug;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.create_tenant_for_user(uuid, jsonb) FROM PUBLIC, anon, authenticated;
+
+-- Chamado pelo app (logado). Idempotente: se a empresa já existe, só devolve o slug.
+CREATE OR REPLACE FUNCTION public.complete_signup(p_company jsonb DEFAULT NULL)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_company jsonb;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Faça login para concluir o cadastro';
+  END IF;
+  SELECT coalesce(p_company, raw_user_meta_data->'pending_company') INTO v_company
+  FROM auth.users WHERE id = v_uid;
+  IF v_company IS NULL AND NOT EXISTS (SELECT 1 FROM public.tenant_members WHERE user_id = v_uid) THEN
+    RETURN NULL; -- usuário sem empresa e sem dados pendentes (ex.: convidado da equipe)
+  END IF;
+  RETURN public.create_tenant_for_user(v_uid, v_company);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.complete_signup(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.complete_signup(jsonb) TO authenticated;
+
+-- Quando o e-mail é confirmado (ou o usuário já nasce confirmado), cria a empresa pendente.
+CREATE OR REPLACE FUNCTION public.handle_signup_confirmed()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF NEW.email_confirmed_at IS NOT NULL
+     AND (TG_OP = 'INSERT' OR OLD.email_confirmed_at IS NULL)
+     AND NEW.raw_user_meta_data ? 'pending_company' THEN
+    BEGIN
+      PERFORM public.create_tenant_for_user(NEW.id, NEW.raw_user_meta_data->'pending_company');
+    EXCEPTION WHEN OTHERS THEN
+      -- nunca impedir o login por causa disso; o app tenta de novo no primeiro acesso
+      RAISE WARNING 'create_tenant_for_user falhou para %: %', NEW.id, SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_signup_confirmed ON auth.users;
+CREATE TRIGGER trg_signup_confirmed
+  AFTER INSERT OR UPDATE OF email_confirmed_at ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_signup_confirmed();
+
+
+-- ===== 20260515400000_festcore_expire_reservations_cron.sql =====
+-- FestCore: libera sozinha a data de reservas que não foram assinadas/pagas no prazo (reserved_until).
+-- Roda no próprio banco a cada 15 minutos (pg_cron), sem depender de chave de serviço em texto.
+-- A remoção do evento no Google Agenda continua na função expire-contracts (opcional).
+
+CREATE OR REPLACE FUNCTION public.expire_unpaid_reservations()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_count integer;
+BEGIN
+  UPDATE public.contracts
+  SET status = 'expired',
+      cancelled_at = now(),
+      cancelled_by = 'sistema_automatico'
+  WHERE reserved_until IS NOT NULL
+    AND reserved_until < now()
+    AND status NOT IN ('signed', 'confirmed', 'cancelled', 'expired')
+    AND payment_status = 'pending';
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  RETURN v_count;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.expire_unpaid_reservations() FROM PUBLIC, anon, authenticated;
+
+DO $$
+BEGIN
+  PERFORM cron.unschedule('festcore-expire-reservations');
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+SELECT cron.schedule(
+  'festcore-expire-reservations',
+  '*/15 * * * *',
+  'SELECT public.expire_unpaid_reservations();'
+);
+
+
+-- ===== 20260515500000_festcore_public_tenant_settings.sql =====
+-- FestCore: dados públicos do espaço (marca + página pública) lidos sem login.
+-- O site público tentava ler a tabela tenants direto, o que a segurança do banco bloqueia
+-- para visitantes. Agora a função pública devolve também as configurações públicas
+-- (sem nada sensível: só contato, cores, agenda de visitas e página pública).
+
+DROP FUNCTION IF EXISTS public.get_public_tenant_by_slug(text);
+
+CREATE FUNCTION public.get_public_tenant_by_slug(p_slug text)
+RETURNS TABLE (
+  id uuid, name text, slug text, logo_url text, phone text, email text,
+  street text, number text, complement text, neighborhood text, city text, state text, cep text,
+  settings jsonb
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT t.id, t.name, t.slug, t.logo_url, t.phone, t.email,
+         t.street, t.number, t.complement, t.neighborhood, t.city, t.state, t.cep,
+         jsonb_strip_nulls(jsonb_build_object(
+           'whatsapp',      t.settings->'whatsapp',
+           'instagram',     t.settings->'instagram',
+           'facebook',      t.settings->'facebook',
+           'tiktok',        t.settings->'tiktok',
+           'youtube',       t.settings->'youtube',
+           'website',       t.settings->'website',
+           'slogan',        t.settings->'slogan',
+           'description',   t.settings->'description',
+           'primary_color', t.settings->'primary_color',
+           'booking',       t.settings->'booking',
+           'public_site',   t.settings->'public_site',
+           'space_rules',   t.settings->'space_rules'
+         )) AS settings
+  FROM public.tenants t
+  WHERE t.slug = p_slug AND t.is_active = true
+  LIMIT 1;
+$$;
+GRANT EXECUTE ON FUNCTION public.get_public_tenant_by_slug(text) TO anon, authenticated;
