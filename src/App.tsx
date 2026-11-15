@@ -26,6 +26,7 @@ import { PageSkeleton } from "@/components/kit";
 import AppUpdateNotifier from "@/components/pwa/AppUpdateNotifier";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
+const Landing = lazy(() => import("@/pages/landing/Landing"));
 const Clients = lazy(() => import("@/pages/Clients"));
 const Contracts = lazy(() => import("@/pages/Contracts"));
 const Financial = lazy(() => import("@/pages/Financial"));
@@ -109,7 +110,10 @@ function SlugRedirect() {
 
   if (!slug || slug === "null" || slug === "undefined") {
     localStorage.removeItem("tenant_slug");
-    return <Navigate to="/auth" replace />;
+    // App instalado abre direto no login; visitantes do site veem a página de apresentação
+    const standalone = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as any).standalone;
+    if (standalone) return <Navigate to="/auth" replace />;
+    return <Landing />;
   }
 
   // Atalhos do app instalado (manifest "shortcuts"): /?go=agenda etc.
