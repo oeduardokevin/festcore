@@ -4,6 +4,7 @@ console.log('[MAIN] módulo carregado — v' + Date.now());
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { setupPWA, hideSplash } from "@/lib/pwa";
+import { captureAttribution } from "@/lib/attribution";
 import "./index.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
@@ -126,3 +127,5 @@ void bootstrap();
 
 // App instalável: service worker, convite de instalação e aviso de nova versão
 setupPWA();
+// Guarda a origem do visitante (UTM do anúncio) até ele criar a conta
+captureAttribution();

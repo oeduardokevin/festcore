@@ -1,605 +1,355 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { User, Mail, Lock, Building2, MessageCircle, MapPin, ArrowLeft, ArrowRight, MailCheck, Sparkles, ShieldCheck, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage } from "@/lib/errorSanitizer";
 import { LEGAL_VERSION } from "@/lib/legal";
-import { Loader2, ArrowLeft, ArrowRight, Check, AlertTriangle, CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { getAttribution } from "@/lib/attribution";
+import AuthShowcase from "@/components/auth/AuthShowcase";
+import { AuthField, PasswordField, PrimaryButton } from "@/components/auth/AuthFields";
 
-// ─── Masks ───────────────────────────────────────────────────────────────────
+// Cadastro de alta conversão: só o essencial, em 2 passos.
+// Passo 1: nome, e-mail e senha. Passo 2: nome do espaço, WhatsApp e cidade/UF.
+// CNPJ, endereço, logo e o resto ficam para o primeiro acesso (onboarding).
 
-function cnpjMask(v: string) {
-  const d = v.replace(/\D/g, "").slice(0, 14);
-  if (d.length <= 2) return d;
-  if (d.length <= 5) return `${d.slice(0, 2)}.${d.slice(2)}`;
-  if (d.length <= 8) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5)}`;
-  if (d.length <= 12) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8)}`;
-  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
-}
+const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
+const BLOCKED_DOMAINS = ["tempmail.com", "10minutemail.com", "guerrillamail.com", "mailinator.com", "trashmail.com", "yopmail.com"];
 
 function phoneMask(v: string) {
   const d = v.replace(/\D/g, "").slice(0, 11);
   if (d.length <= 2) return d.length ? `(${d}` : "";
-  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
 
-function cepMask(v: string) {
-  const d = v.replace(/\D/g, "").slice(0, 8);
-  if (d.length <= 5) return d;
-  return `${d.slice(0, 5)}-${d.slice(5)}`;
+function emailProblem(email: string): string {
+  const e = email.trim().toLowerCase();
+  if (!e) return "Digite seu e-mail.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return "Digite um e-mail válido, como nome@email.com";
+  if (BLOCKED_DOMAINS.includes(e.split("@")[1])) return "Use um e-mail que você acessa sempre (e-mails temporários não são aceitos).";
+  const typos: Record<string, string> = { "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gmail.co": "gmail.com", "hotmial.com": "hotmail.com", "hotmail.co": "hotmail.com", "outlok.com": "outlook.com" };
+  const dom = e.split("@")[1];
+  if (typos[dom]) return `Você quis dizer @${typos[dom]}?`;
+  return "";
 }
 
-async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
-  try {
-    const encoded = encodeURIComponent(address);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3000);
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${encoded}&format=json&limit=1&countrycodes=br`,
-      { signal: controller.signal }
-    );
-    clearTimeout(timeoutId);
-    const data = await res.json();
-    if (data[0]) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
-  } catch (err) {
-  console.error(
-    '[RegisterCompany] geocode error:',
-    err instanceof Error
-      ? err.message
-      : JSON.stringify(err, null, 2)
-  );
-}
-  return null;
+function signupErrorMessage(err: any): string {
+  const msg = String(err?.message || "").toLowerCase();
+  if (msg.includes("already registered") || msg.includes("already been registered")) return "Este e-mail já tem conta no FestCore. Entre pelo login ou use outro e-mail.";
+  if (msg.includes("rate limit") || err?.status === 429) return "Muitos cadastros em pouco tempo. Aguarde alguns minutos e tente de novo.";
+  if (msg.includes("password")) return "Escolha uma senha mais forte, com pelo menos 8 caracteres.";
+  if (msg.includes("failed to fetch") || msg.includes("network")) return "Sem conexão com a internet. Verifique e tente de novo.";
+  return getSafeErrorMessage(err);
 }
 
-function validateEmail(email: string): boolean {
-  const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!regex.test(email)) return false;
-  const blockedDomains = [
-    'tempmail.com', '10minutemail.com', 'guerrillamail.com',
-    'mailinator.com', 'trashmail.com', 'yopmail.com',
-  ];
-  const domain = email.split('@')[1]?.toLowerCase() ?? '';
-  return !blockedDomains.includes(domain);
-}
+const STEPS = ["Sua conta", "Seu espaço"];
 
-
-// ─── Step indicator ───────────────────────────────────────────────────────────
-
-function StepIndicator({ current, total }: { current: number; total: number }) {
-  const LABELS = ["Conta", "Empresa", "Endereço"];
-  return (
-    <div className="flex items-center mb-8">
-      {Array.from({ length: total }, (_, i) => (
-        <div key={i} className="flex items-center" style={{ flex: i < total - 1 ? "1" : "none" }}>
-          <div className="flex flex-col items-center shrink-0">
-            <div
-              className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300"
-              style={{
-                background: i < current
-                  ? "#4F46E5"
-                  : i === current
-                    ? "linear-gradient(135deg, #5B50F0, #7A5AF8)"
-                    : "#F3F4F6",
-                color: i <= current ? "#fff" : "#9CA3AF",
-                boxShadow: i === current ? "0 0 0 4px rgba(91,80,240,0.14)" : "none",
-              }}
-            >
-              {i < current ? <Check size={14} /> : i + 1}
-            </div>
-            <span
-              className="text-[10px] font-bold mt-1.5 uppercase tracking-wider transition-colors"
-              style={{ color: i <= current ? "#5B50F0" : "#9CA3AF" }}
-            >
-              {LABELS[i]}
-            </span>
-          </div>
-          {i < total - 1 && (
-            <div
-              className="flex-1 h-0.5 mx-2 mb-5 rounded-full transition-all duration-500"
-              style={{ background: i < current ? "#4F46E5" : "#E5E7EB" }}
-            />
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ─── Main component ───────────────────────────────────────────────────────────
-
-import React from "react";
 export default function RegisterCompany() {
-  const navigate = useNavigate();
-  const { toast } = useToast();
   const [step, setStep] = useState(0);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false); // BUG-018
+  const [alreadyLogged, setAlreadyLogged] = useState(false);
 
-  // Auto-skip step 0 if already logged in
-  React.useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
-        setError('');
-        setStep(1);
-      }
-      if (user?.email) setEmail(user.email);
-      if (user?.user_metadata?.full_name) setName(user.user_metadata.full_name);
-    });
-  }, []);
-
-  const [loading, setLoading] = useState(false);
-  const [loadingStep, setLoadingStep] = useState<
-  'auth' |
-  'tenant' |
-  'membership' |
-  'onboarding' |
-  null
->(null);
-  const [error, setError] = useState('');
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [cepLoading, setCepLoading] = useState(false);
-  const [lastSubmitTime, setLastSubmitTime] = useState<number>(0);
-
-  // Step 0 — Account
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
 
-  // Step 1 — Company
   const [companyName, setCompanyName] = useState("");
-  const [cnpj, setCnpj] = useState("");
-  const [phone, setPhone] = useState("");
-  const [companyEmail, setCompanyEmail] = useState("");
-
-  // Step 2 — Address
-  const [cep, setCep] = useState("");
-  const [street, setStreet] = useState("");
-  const [number, setNumber] = useState("");
-  const [complement, setComplement] = useState("");
-  const [neighborhood, setNeighborhood] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
   const [city, setCity] = useState("");
-  const [state, setState] = useState("");
+  const [uf, setUf] = useState("");
+  const [cities, setCities] = useState<string[]>([]);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
-  const handleCepChange = async (value: string) => {
-    const masked = cepMask(value);
-    setCep(masked);
-    const digits = masked.replace(/\D/g, "");
-    if (digits.length === 8) {
-      setCepLoading(true);
-      try {
-        const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
-        const data = await res.json();
-        if (!data.erro) {
-          setStreet(data.logradouro || "");
-          setNeighborhood(data.bairro || "");
-          setCity(data.localidade || "");
-          setState(data.uf || "");
-        }
-      } catch (err) {
-  console.error(
-    '[RegisterCompany] CEP lookup error:',
-    err instanceof Error
-      ? err.message
-      : JSON.stringify(err, null, 2)
-  );
-}
-      setCepLoading(false);
-    }
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [loading, setLoading] = useState(false);
+  const [loadingText, setLoadingText] = useState("");
+  const [error, setError] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle");
+  const lastSubmit = useRef(0);
+
+  // Já logado sem empresa (ex.: voltou do e-mail): pula direto para os dados do espaço
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return;
+      setAlreadyLogged(true);
+      setStep(1);
+      if (user.email) setEmail(user.email);
+      if (user.user_metadata?.full_name) setName(user.user_metadata.full_name);
+    });
+  }, []);
+
+  // Sugestões de cidade da UF escolhida (IBGE). Se falhar, o campo continua livre.
+  useEffect(() => {
+    if (!uf) { setCities([]); return; }
+    const ctrl = new AbortController();
+    fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios?orderBy=nome`, { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((list: any[]) => setCities(Array.isArray(list) ? list.map((c) => c.nome) : []))
+      .catch(() => setCities([]));
+    return () => ctrl.abort();
+  }, [uf]);
+
+  const errors = useMemo(() => ({
+    name: name.trim().length < 3 ? "Digite seu nome completo." : "",
+    email: emailProblem(email),
+    password: password.length < 8 ? "A senha precisa ter pelo menos 8 caracteres." : "",
+    companyName: companyName.trim().length < 2 ? "Digite o nome do seu espaço de festas." : "",
+    whatsapp: whatsapp.replace(/\D/g, "").length < 10 ? "Digite o WhatsApp com DDD, como (11) 91234-5678." : "",
+    city: city.trim().length < 2 ? "Digite a cidade." : "",
+    uf: !uf ? "Escolha o estado." : "",
+  }), [name, email, password, companyName, whatsapp, city, uf]);
+
+  const show = (k: keyof typeof errors) => (touched[k] ? errors[k] : "");
+  const touch = (k: string) => setTouched((t) => ({ ...t, [k]: true }));
+
+  const nextStep = (e: React.FormEvent) => {
+    e.preventDefault();
+    setTouched((t) => ({ ...t, name: true, email: true, password: true }));
+    if (errors.name || errors.email || errors.password) return;
+    setError("");
+    setStep(1);
   };
 
-  const handleNext = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (step === 0) {
-      if (!validateEmail(email)) {
-        setError('E-mail inválido. Use um e-mail profissional.');
-        return;
-      }
-      if (password !== confirmPassword) {
-        toast({ title: "Senhas não coincidem", variant: "destructive" });
-        return;
-      }
-    }
-    setError('');
-    setStep(s => s + 1);
-  };
-
-  const handleBack = () => {
-  setError('');
-  setStep(s => s - 1);
-};
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    const now = Date.now();
-    if (loading) return;
-    if (now - lastSubmitTime < 5000) {
-      setError('Aguarde alguns segundos antes de tentar novamente.');
-      return;
-    }
-    setLastSubmitTime(now);
-
-    if (!validateEmail(email)) {
-      setError('E-mail inválido. Use um e-mail profissional.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('As senhas não coincidem.');
-      return;
-    }
-    if (password.length < 6) {
-      setError('A senha deve ter pelo menos 6 caracteres.');
-      return;
-    }
-    if (!companyName && !name) {
-      setError('Informe o nome da empresa.');
-      return;
-    }
-    if (!acceptedTerms) {
-      setError('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.');
-      return;
-    }
+    setTouched((t) => ({ ...t, companyName: true, whatsapp: true, city: true, uf: true }));
+    if (errors.companyName || errors.whatsapp || errors.city || errors.uf) return;
+    if (!acceptedTerms) { setError("Para criar a conta, marque que leu e aceita os Termos de Uso e a Política de Privacidade."); return; }
+    if (loading || Date.now() - lastSubmit.current < 4000) return;
+    lastSubmit.current = Date.now();
 
     setLoading(true);
-    setError('');
-    
-    // BUG-012: safety timer with actionable message + timedOut flag to prevent ghost success-navigation
+    setError("");
     let timedOut = false;
-    const safetyTimer = setTimeout(() => {
+    const safety = window.setTimeout(() => {
       timedOut = true;
       setLoading(false);
-      setError('A operação demorou mais que o esperado. Verifique sua conexão e tente novamente. Se o problema persistir, tente recarregar a página.');
-      console.error('[RegisterCompany] Timeout de 15 segundos estourou.');
-    }, 15000);
+      setError("Demorou mais que o normal. Verifique sua internet e tente de novo.");
+    }, 20000);
+
+    const company = {
+      name: companyName.trim(),
+      phone: whatsapp,
+      email: email.trim(),
+      city: city.trim(),
+      state: uf,
+      accepted_terms_version: LEGAL_VERSION,
+      accepted_terms_at: new Date().toISOString(),
+      accepted_terms_user_agent: navigator.userAgent.slice(0, 400),
+    };
 
     try {
-      // Dados da empresa vão junto com a conta; o servidor cria a empresa (complete_signup /
-      // gatilho de confirmação de e-mail). Assim nada se perde quando o e-mail precisa ser confirmado.
-      setLoadingStep('tenant');
-      const addressStr = [street, number, neighborhood, city, state, 'Brasil'].filter(Boolean).join(', ');
-      const coords = await geocodeAddress(addressStr).catch(() => null);
-      const company = {
-        name: companyName || name,
-        cnpj, phone, email: companyEmail || email,
-        cep, street, number, complement, neighborhood, city, state,
-        latitude: coords?.lat ?? null,
-        longitude: coords?.lng ?? null,
-        accepted_terms_version: LEGAL_VERSION,
-        accepted_terms_at: new Date().toISOString(),
-        accepted_terms_user_agent: navigator.userAgent.slice(0, 400),
-      };
-
-      const { data: currentUserData } = await supabase.auth.getUser();
-      let hasSession = !!currentUserData?.user;
-
-      if (!hasSession) {
-        setLoadingStep('auth');
-        const { data: authData, error: authError } = await supabase.auth.signUp({
-          email,
+      let hasSession = alreadyLogged;
+      if (!alreadyLogged) {
+        setLoadingText("Criando sua conta...");
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: email.trim(),
           password,
           options: {
-            data: { full_name: name, pending_company: company },
+            data: { full_name: name.trim(), pending_company: company, signup_attribution: getAttribution() },
             emailRedirectTo: `${window.location.origin}/auth`,
           },
         });
-
-        if (authError) {
-          if (authError.message.includes('rate limit') || (authError as any).status === 429) {
-            setError('Muitos cadastros em pouco tempo. Aguarde alguns minutos e tente novamente.');
-          } else if (authError.message.includes('already registered')) {
-            setError('Este e-mail já está cadastrado. Tente fazer login.');
-          } else {
-            setError(getSafeErrorMessage(authError));
-          }
-          return;
+        if (authError) throw authError;
+        if (!data.user) throw new Error("Não foi possível criar a conta.");
+        // E-mail já cadastrado: o Supabase devolve um usuário sem identidades
+        if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          throw new Error("already registered");
         }
-        if (!authData.user) {
-          setError('Erro ao criar usuário. Tente novamente.');
-          return;
-        }
-        hasSession = !!authData.session;
+        hasSession = !!data.session;
       }
-
-      clearTimeout(safetyTimer);
       if (timedOut) return;
 
       if (!hasSession) {
-        // Confirmação de e-mail ligada: a empresa é criada quando o e-mail for confirmado
-        setSuccess(true);
+        // Confirmação de e-mail ligada: o espaço é criado quando o e-mail for confirmado
+        window.clearTimeout(safety);
+        setSentTo(email.trim());
         return;
       }
 
-      setLoadingStep('membership');
-      const { data: slug, error: rpcError } = await (supabase as any).rpc('complete_signup', {
-        p_company: company,
-      });
-      if (rpcError || !slug) {
-        console.error('[RegisterCompany] complete_signup:', rpcError);
-        setError(rpcError?.message || 'Não foi possível criar a empresa. Tente novamente.');
-        return;
-      }
-
+      setLoadingText("Preparando o seu espaço...");
+      const { data: slug, error: rpcError } = await (supabase as any).rpc("complete_signup", { p_company: company });
+      window.clearTimeout(safety);
+      if (rpcError || !slug) throw rpcError || new Error("Não foi possível criar o espaço.");
       localStorage.setItem("tenant_slug", slug);
       window.location.href = `/${slug}/dashboard`;
     } catch (err: any) {
-      clearTimeout(safetyTimer);
-      console.error(
-  '[RegisterCompany] erro completo:',
-  err instanceof Error
-    ? err.message
-    : JSON.stringify(err, null, 2)
-);
-      setError('Ocorreu um erro inesperado. Tente novamente.');
+      window.clearTimeout(safety);
+      if (!timedOut) setError(signupErrorMessage(err));
     } finally {
-  clearTimeout(safetyTimer);
-  setLoading(false);
-  setLoadingStep(null);
-}
+      if (!timedOut) setLoading(false);
+    }
   };
 
-  const FIELD = "w-full h-11 px-3.5 text-sm rounded-xl border border-gray-200 bg-gray-50 text-gray-900 outline-none transition-all focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 placeholder:text-gray-400";
-  const LABEL = "block text-[10px] font-bold uppercase tracking-[0.08em] text-gray-400 mb-1.5";
-  const BTN   = "linear-gradient(135deg, #4F46E5, #7C3AED)";
+  const resend = async () => {
+    if (!sentTo) return;
+    setResendState("sending");
+    await supabase.auth.resend({ type: "signup", email: sentTo, options: { emailRedirectTo: `${window.location.origin}/auth` } }).catch(() => undefined);
+    setResendState("sent");
+  };
+
+  const mailApp = sentTo?.endsWith("@gmail.com") ? { label: "Abrir o Gmail", href: "https://mail.google.com/mail/u/0/#inbox" }
+    : /@(hotmail|outlook|live)\./.test(sentTo || "") ? { label: "Abrir o Outlook", href: "https://outlook.live.com/mail/" } : null;
 
   return (
-    <>
-      <style>{`
-        @keyframes reg-enter {
-          from { opacity: 0; transform: translateY(14px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        .reg-enter { animation: reg-enter 0.36s cubic-bezier(0.16, 1, 0.3, 1) both; }
-      `}</style>
-
-    <div className="min-h-screen flex items-center justify-center px-4 py-10"
-         style={{ background: "linear-gradient(145deg, #EEF2FF 0%, #F5F0FF 55%, #FFF0F9 100%)" }}>
-      <div className="w-full max-w-[520px]">
-
-        {/* Top bar */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-md"
-                 style={{ background: "linear-gradient(135deg, #4F46E5, #7C3AED)" }}>
-              <img src="/images/festcore-logo-transparent.png" alt="FestCore" className="h-7 w-7 object-contain" />
-            </div>
-            <div>
-              <p className="text-sm font-extrabold tracking-tight" style={{ color: "#111827" }}>FestCore</p>
-              <p className="text-[11px] text-gray-400">Trial gratuito · 7 dias sem cobrança</p>
-            </div>
-          </div>
-          <button
-            onClick={async () => {
-              await supabase.auth.signOut();
-              localStorage.removeItem("tenant_slug");
-              navigate('/auth');
-            }}
-            className="text-sm font-semibold text-gray-400 hover:text-gray-700 px-3 py-2 rounded-xl hover:bg-white/70 transition-all"
-          >
-            Sair
-          </button>
+    <div className="flex min-h-[100dvh] bg-[#F7F7FC]">
+      <div className="flex flex-1 flex-col">
+        <div className="flex items-center justify-between px-5 pt-5 sm:px-8">
+          <Link to="/" className="flex items-center gap-2">
+            <img src="/brand/festcore-mark-160.png" alt="" className="h-8 w-8 object-contain" />
+            <span className="text-[17px] font-extrabold tracking-tight" style={{ color: "#101828" }}>FestCore</span>
+          </Link>
+          {!sentTo && (
+            <p className="text-[13.5px]" style={{ color: "#667085" }}>
+              Já tem conta? <Link to="/auth" className="font-bold hover:underline underline-offset-2" style={{ color: "#5B50F0" }}>Entrar</Link>
+            </p>
+          )}
         </div>
 
-        {/* Success */}
-        {success && (
-          <div className="bg-white rounded-3xl shadow-xl border border-white/80 p-10 text-center">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5"
-                 style={{ background: "#F0FDF4", border: "1.5px solid #BBF7D0" }}>
-              <CheckCircle2 size={32} className="text-green-600" />
-            </div>
-            <h2 className="text-xl font-extrabold mb-2" style={{ color: "#111827" }}>Empresa cadastrada!</h2>
-            <p className="text-sm text-gray-400 mb-7 leading-relaxed max-w-[280px] mx-auto">
-              Verifique seu e-mail para confirmar o cadastro e acessar a plataforma.
-            </p>
-            <a href="/auth"
-               className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold text-white"
-               style={{ background: BTN, boxShadow: "0 4px 16px rgba(91,80,240,0.28)" }}>
-              Ir para o login →
-            </a>
-          </div>
-        )}
-
-        {/* Main card */}
-        {!success && (
-          <div className="bg-white rounded-3xl shadow-xl border border-white/80 overflow-hidden">
-            <div className="px-8 pt-8 pb-2">
-              <StepIndicator current={step} total={3} />
-            </div>
-
-            <div className="px-8 pb-8">
-
-              {/* ── Step 0: Conta ── */}
-              {step === 0 && (
-                <form key="s0" onSubmit={handleNext} className="reg-enter space-y-4">
-                  <div className="mb-5">
-                    <h2 className="text-xl font-extrabold" style={{ color: "#111827" }}>Crie sua conta</h2>
-                    <p className="text-sm text-gray-400 mt-0.5">Acesso pessoal ao sistema</p>
-                  </div>
-
-                  <div>
-                    <label className={LABEL}>Nome completo</label>
-                    <input className={FIELD} value={name} onChange={e => setName(e.target.value)} placeholder="Seu nome" required />
-                  </div>
-                  <div>
-                    <label className={LABEL}>E-mail</label>
-                    <input type="email" className={FIELD} value={email} onChange={e => setEmail(e.target.value)} placeholder="seu@email.com" required autoComplete="email" />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className={LABEL}>Senha</label>
-                      <div className="relative">
-                        <input type={showPassword ? "text" : "password"} className={`${FIELD} pr-10`} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} autoComplete="new-password" />
-                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
-                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                        </button>
-                      </div>
-                    </div>
-                    <div>
-                      <label className={LABEL}>Confirmar</label>
-                      <div className="relative">
-                        <input type={showConfirmPassword ? "text" : "password"} className={`${FIELD} pr-10`} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="••••••••" required autoComplete="new-password" />
-                        <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
-                          {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  {password && confirmPassword && password !== confirmPassword && (
-                    <div className="flex items-center gap-1.5 text-xs font-semibold -mt-1" style={{ color: "#C01048" }}>
-                      <AlertTriangle size={13} /> As senhas digitadas não são iguais
-                    </div>
+        <div className="flex flex-1 items-center justify-center px-5 py-8">
+          <div className="w-full max-w-[420px]">
+            {sentTo ? (
+              <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: "#F4F3FF", color: "#5B50F0" }}><MailCheck size={26} /></span>
+                <h1 className="mt-5 text-[28px] font-extrabold tracking-tight" style={{ color: "#101828" }}>Falta só confirmar o e-mail</h1>
+                <p className="mt-2 text-[15px] leading-relaxed" style={{ color: "#667085" }}>
+                  Enviamos um link para <b style={{ color: "#101828" }}>{sentTo}</b>. Abra o e-mail e toque em <b>Confirmar</b>: o seu espaço fica pronto na hora e o teste grátis de 7 dias começa.
+                </p>
+                <div className="mt-6 space-y-3">
+                  {mailApp && (
+                    <a href={mailApp.href} target="_blank" rel="noopener noreferrer"
+                       className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold text-white"
+                       style={{ background: "linear-gradient(135deg, #5B50F0, #7A5AF8)" }}>
+                      <Mail size={17} /> {mailApp.label}
+                    </a>
                   )}
-
-                  <button type="submit" className="w-full h-12 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 mt-1 transition-opacity active:scale-[0.98]"
-                          style={{ background: BTN, boxShadow: "0 4px 14px rgba(91,80,240,0.28)" }}>
-                    Próximo <ArrowRight size={15} />
+                  <button type="button" onClick={resend} disabled={resendState !== "idle"}
+                          className="flex h-12 w-full items-center justify-center rounded-2xl border bg-white text-[14.5px] font-semibold disabled:opacity-60"
+                          style={{ borderColor: "#D0D5DD", color: "#344054" }}>
+                    {resendState === "sent" ? "E-mail enviado de novo" : resendState === "sending" ? "Enviando..." : "Não chegou? Enviar de novo"}
                   </button>
-                </form>
-              )}
+                </div>
+                <p className="mt-4 text-[13px]" style={{ color: "#98A2B3" }}>Dica: confira também as pastas de spam e promoções.</p>
+              </motion.div>
+            ) : (
+              <>
+                {/* Progresso */}
+                <div className="mb-7">
+                  <div className="flex items-center justify-between text-[12.5px] font-semibold" style={{ color: "#667085" }}>
+                    <span>Passo {step + 1} de 2 · {STEPS[step]}</span>
+                    <span className="inline-flex items-center gap-1" style={{ color: "#5B50F0" }}><Sparkles size={13} /> 7 dias grátis</span>
+                  </div>
+                  <div className="mt-2.5 flex gap-2">
+                    {STEPS.map((_, i) => (
+                      <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: "#EAECF0" }}>
+                        <motion.div className="h-full rounded-full" style={{ background: "linear-gradient(90deg, #5B50F0, #7A5AF8)" }}
+                                    initial={false} animate={{ width: i <= step ? "100%" : "0%" }} transition={{ duration: 0.4, ease: "easeOut" }} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
-              {/* ── Step 1: Empresa ── */}
-              {step === 1 && (
-                <form key="s1" onSubmit={handleNext} className="reg-enter space-y-4">
-                  <div className="mb-5">
-                    <h2 className="text-xl font-extrabold" style={{ color: "#111827" }}>Dados da empresa</h2>
-                    <p className="text-sm text-gray-400 mt-0.5">Informações do seu espaço</p>
-                  </div>
-
-                  <div>
-                    <label className={LABEL}>Nome da empresa</label>
-                    <input className={FIELD} value={companyName} onChange={e => setCompanyName(e.target.value)} placeholder="Espaço Festas Exemplo" required />
-                  </div>
-                  <div>
-                    <label className={LABEL}>CNPJ <span className="normal-case font-normal text-gray-300">(opcional)</span></label>
-                    <input className={FIELD} value={cnpj} onChange={e => setCnpj(cnpjMask(e.target.value))} placeholder="00.000.000/0000-00" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className={LABEL}>Telefone</label>
-                      <input className={FIELD} value={phone} onChange={e => setPhone(phoneMask(e.target.value))} placeholder="(00) 00000-0000" />
-                    </div>
-                    <div>
-                      <label className={LABEL}>E-mail comercial</label>
-                      <input type="email" className={FIELD} value={companyEmail} onChange={e => setCompanyEmail(e.target.value)} placeholder="contato@empresa.com" />
-                    </div>
-                  </div>
-
-                  <div className="flex gap-3 pt-1">
-                    <button type="button" onClick={handleBack}
-                            className="flex-1 h-12 rounded-2xl text-sm font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
-                      <ArrowLeft size={14} /> Voltar
-                    </button>
-                    <button type="submit"
-                            className="flex-1 h-12 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-opacity active:scale-[0.98]"
-                            style={{ background: BTN, boxShadow: "0 4px 14px rgba(91,80,240,0.28)" }}>
-                      Próximo <ArrowRight size={15} />
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* ── Step 2: Endereço ── */}
-              {step === 2 && (
-                <form key="s2" onSubmit={handleSubmit} className="reg-enter space-y-4">
-                  <div className="mb-5">
-                    <h2 className="text-xl font-extrabold" style={{ color: "#111827" }}>Endereço do espaço</h2>
-                    <p className="text-sm text-gray-400 mt-0.5">Para o mapa de visitas e agendamentos</p>
-                  </div>
-
-                  <div>
-                    <label className={LABEL}>CEP</label>
-                    <div className="relative">
-                      <input className={`${FIELD} pr-10`} value={cep} onChange={e => handleCepChange(e.target.value)} placeholder="00000-000" required />
-                      {cepLoading && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-gray-400" />}
-                    </div>
-                  </div>
-                  <div>
-                    <label className={LABEL}>Rua</label>
-                    <input className={FIELD} value={street} onChange={e => setStreet(e.target.value)} placeholder="Rua / Avenida" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className={LABEL}>Número</label>
-                      <input className={FIELD} value={number} onChange={e => setNumber(e.target.value)} placeholder="123" />
-                    </div>
-                    <div>
-                      <label className={LABEL}>Complemento</label>
-                      <input className={FIELD} value={complement} onChange={e => setComplement(e.target.value)} placeholder="Sala, andar…" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className={LABEL}>Bairro</label>
-                    <input className={FIELD} value={neighborhood} onChange={e => setNeighborhood(e.target.value)} placeholder="Bairro" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className={LABEL}>Cidade</label>
-                      <input className={FIELD} value={city} onChange={e => setCity(e.target.value)} placeholder="Cidade" required />
-                    </div>
-                    <div>
-                      <label className={LABEL}>Estado</label>
-                      <input className={`${FIELD} uppercase`} value={state} onChange={e => setState(e.target.value)} placeholder="UF" maxLength={2} />
-                    </div>
-                  </div>
-
-                  <label className="flex items-start gap-3 cursor-pointer select-none rounded-xl p-3.5" style={{ background: "#F7F8FA", border: "1px solid #EAECF0" }}>
-                    <input type="checkbox" checked={acceptedTerms} onChange={e => { setAcceptedTerms(e.target.checked); if (e.target.checked) setError(''); }}
-                           className="mt-0.5 h-5 w-5 rounded accent-[#5B50F0] shrink-0" />
-                    <span className="text-[13px] leading-relaxed text-gray-600">
-                      Li e aceito os{" "}
-                      <a href="/termos" target="_blank" rel="noopener noreferrer" className="font-semibold underline-offset-2 hover:underline" style={{ color: "#5B50F0" }}>Termos de Uso</a>
-                      {" "}e a{" "}
-                      <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="font-semibold underline-offset-2 hover:underline" style={{ color: "#5B50F0" }}>Política de Privacidade</a>.
-                    </span>
-                  </label>
-
-                  {error && (
-                    <div className="flex items-start gap-2.5 p-3.5 rounded-xl text-sm font-medium"
-                         style={{ background: "#FFF1F3", color: "#C01048", border: "1px solid #FECDD6" }}>
-                      <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-                      {error}
-                    </div>
-                  )}
-
-                  <div className="flex gap-3 pt-1">
-                    <button type="button" onClick={handleBack} disabled={loading}
-                            className="flex-1 h-12 rounded-2xl text-sm font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
-                      <ArrowLeft size={14} /> Voltar
-                    </button>
-                    <button type="submit" disabled={loading}
-                            className="flex-1 h-12 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-opacity disabled:opacity-70 active:scale-[0.98]"
-                            style={{ background: BTN, boxShadow: "0 4px 14px rgba(91,80,240,0.28)" }}>
-                      {loading ? (
-                        <>
-                          <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          {loadingStep === "auth" && "Criando conta..."}
-                          {loadingStep === "tenant" && "Criando empresa..."}
-                          {loadingStep === "membership" && "Vinculando..."}
-                          {loadingStep === "onboarding" && "Preparando painel..."}
-                        </>
-                      ) : (
-                        <><Check size={15} /> Finalizar cadastro</>
+                <AnimatePresence mode="wait">
+                  {step === 0 ? (
+                    <motion.form key="s1" onSubmit={nextStep} noValidate
+                                 initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.25 }}>
+                      <h1 className="text-[28px] font-extrabold leading-tight tracking-tight" style={{ color: "#101828" }}>Crie sua conta grátis</h1>
+                      <p className="mt-1.5 text-[15px]" style={{ color: "#667085" }}>Teste tudo por 7 dias. Não pedimos cartão de crédito.</p>
+                      <div className="mt-7 space-y-4">
+                        <AuthField label="Seu nome" icon={User} autoComplete="name" autoFocus placeholder="Nome e sobrenome"
+                                   value={name} onChange={(e) => setName(e.target.value)} onBlur={() => touch("name")}
+                                   error={show("name")} valid={touched.name && !errors.name} />
+                        <AuthField label="E-mail" icon={Mail} type="email" inputMode="email" autoComplete="email" placeholder="seu@email.com"
+                                   value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => touch("email")}
+                                   error={show("email")} valid={touched.email && !errors.email} hint="Você vai usar este e-mail para entrar." />
+                        <PasswordField label="Crie uma senha" icon={Lock} autoComplete="new-password" placeholder="Pelo menos 8 caracteres" showStrength
+                                       value={password} onChange={(e) => setPassword(e.target.value)} onBlur={() => touch("password")}
+                                       error={show("password")} />
+                      </div>
+                      <PrimaryButton type="submit" className="mt-7">Continuar <ArrowRight size={17} /></PrimaryButton>
+                    </motion.form>
+                  ) : (
+                    <motion.form key="s2" onSubmit={submit} noValidate
+                                 initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.25 }}>
+                      {!alreadyLogged && (
+                        <button type="button" onClick={() => { setStep(0); setError(""); }} className="mb-4 inline-flex items-center gap-1.5 text-[13.5px] font-semibold" style={{ color: "#475467" }}>
+                          <ArrowLeft size={16} /> Voltar
+                        </button>
                       )}
-                    </button>
-                  </div>
-                </form>
-              )}
+                      <h1 className="text-[28px] font-extrabold leading-tight tracking-tight" style={{ color: "#101828" }}>Agora, sobre o seu espaço</h1>
+                      <p className="mt-1.5 text-[15px]" style={{ color: "#667085" }}>Com isso já criamos o seu painel e o seu site de reservas.</p>
+                      <div className="mt-7 space-y-4">
+                        <AuthField label="Nome do espaço de festas" icon={Building2} autoComplete="organization" autoFocus placeholder="Ex.: Espaço Jardim das Flores"
+                                   value={companyName} onChange={(e) => setCompanyName(e.target.value)} onBlur={() => touch("companyName")}
+                                   error={show("companyName")} valid={touched.companyName && !errors.companyName}
+                                   hint="Aparece no seu site de reservas e nos contratos." />
+                        <AuthField label="WhatsApp do espaço" icon={MessageCircle} type="tel" inputMode="tel" autoComplete="tel" placeholder="(11) 91234-5678"
+                                   value={whatsapp} onChange={(e) => setWhatsapp(phoneMask(e.target.value))} onBlur={() => touch("whatsapp")}
+                                   error={show("whatsapp")} valid={touched.whatsapp && !errors.whatsapp}
+                                   hint="Seus clientes vão falar com você por este número." />
+                        <div className="grid grid-cols-[1fr_96px] gap-3">
+                          <AuthField label="Cidade" icon={MapPin} autoComplete="address-level2" placeholder="Sua cidade" list="fc-cities"
+                                     value={city} onChange={(e) => setCity(e.target.value)} onBlur={() => touch("city")}
+                                     error={show("city")} />
+                          <div className="space-y-1.5">
+                            <label htmlFor="fc-uf" className="block text-[13px] font-semibold" style={{ color: "#344054" }}>Estado</label>
+                            <select id="fc-uf" value={uf} onChange={(e) => { setUf(e.target.value); touch("uf"); }} autoComplete="address-level1"
+                                    className="block h-12 w-full rounded-2xl border bg-white px-3 text-[15px] font-semibold outline-none focus:border-[#5B50F0] focus:ring-4 focus:ring-[rgb(91_80_240/0.12)]"
+                                    style={{ borderColor: show("uf") ? "#FDA29B" : "#D0D5DD", color: uf ? "#101828" : "#98A2B3" }}>
+                              <option value="">UF</option>
+                              {UFS.map((u) => <option key={u} value={u}>{u}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                        <datalist id="fc-cities">{cities.map((c) => <option key={c} value={c} />)}</datalist>
 
-            </div>
+                        <label className="flex cursor-pointer select-none items-start gap-3 rounded-2xl p-3.5" style={{ background: "#FFFFFF", border: "1px solid #EAECF0" }}>
+                          <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors"
+                                style={{ borderColor: acceptedTerms ? "#5B50F0" : "#D0D5DD", background: acceptedTerms ? "#5B50F0" : "#FFFFFF" }}>
+                            <input type="checkbox" className="absolute inset-0 opacity-0 cursor-pointer" checked={acceptedTerms}
+                                   onChange={(e) => { setAcceptedTerms(e.target.checked); if (e.target.checked) setError(""); }} />
+                            {acceptedTerms && <Check size={13} color="#FFFFFF" strokeWidth={3} />}
+                          </span>
+                          <span className="text-[13px] leading-relaxed" style={{ color: "#475467" }}>
+                            Li e aceito os{" "}
+                            <a href="/termos" target="_blank" rel="noopener noreferrer" className="font-semibold underline-offset-2 hover:underline" style={{ color: "#5B50F0" }}>Termos de Uso</a>
+                            {" "}e a{" "}
+                            <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="font-semibold underline-offset-2 hover:underline" style={{ color: "#5B50F0" }}>Política de Privacidade</a>.
+                          </span>
+                        </label>
+                      </div>
+
+                      {error && (
+                        <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} role="alert"
+                                  className="mt-5 rounded-2xl px-4 py-3 text-[13.5px] font-medium" style={{ background: "#FEF3F2", color: "#B42318" }}>
+                          {error}{" "}
+                          {error.includes("já tem conta") && <Link to="/auth" className="font-bold underline">Ir para o login</Link>}
+                        </motion.p>
+                      )}
+
+                      <PrimaryButton type="submit" loading={loading} className="mt-6">
+                        {loading ? loadingText || "Criando..." : "Criar minha conta grátis"}
+                      </PrimaryButton>
+                      <p className="mt-3 flex items-center justify-center gap-1.5 text-[12.5px]" style={{ color: "#667085" }}>
+                        <ShieldCheck size={14} style={{ color: "#12B76A" }} /> 7 dias grátis · sem cartão · cancele quando quiser
+                      </p>
+                    </motion.form>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
           </div>
-        )}
+        </div>
+      </div>
 
-        <p className="text-center text-xs text-gray-400 mt-5">
-          Já tem uma conta?{" "}
-          <Link to="/auth" className="font-semibold hover:underline" style={{ color: "#4F46E5" }}>
-            Fazer login
-          </Link>
-        </p>
+      {/* Painel ilustrativo (computador) */}
+      <div className="hidden lg:block lg:w-[46%] xl:w-[50%] p-3">
+        <div className="h-full overflow-hidden rounded-[28px]">
+          <AuthShowcase variant="signup" />
+        </div>
       </div>
     </div>
-    </>
   );
 }

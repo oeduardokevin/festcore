@@ -53,6 +53,7 @@ const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
 const PublicVisitBooking = lazy(() => import("@/pages/public/PublicVisitBooking"));
 const Plans = lazy(() => import("@/pages/Plans"));
 const LegalPage = lazy(() => import("@/pages/legal/LegalPage"));
+const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const TenantPrivacy = lazy(() => import("@/pages/public/TenantPrivacy"));
 
 const queryClient = new QueryClient({
@@ -320,6 +321,7 @@ function AppRoutes() {
         <Route path="/" element={<SlugRedirect />} />
         <Route path="/auth" element={<AuthRoute />} />
         <Route path="/cadastro" element={<RegisterCompany />} />
+        <Route path="/redefinir-senha" element={<ResetPassword />} />
         <Route path="/termos" element={<LegalPage kind="termos" />} />
         <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />
         <Route path="/planos" element={<Plans />} />
