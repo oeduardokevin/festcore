@@ -370,7 +370,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     if (isTrialing && trialDaysLeft > 0) return true;
 
     // Depois do teste é obrigatório ter um plano pago ativo
-    if (!plan || tenant.plan_status !== "active") return false;
+    if (!plan || !["active", "past_due"].includes(tenant.plan_status)) return false;
     if (tenant.plan_expires_at && new Date(tenant.plan_expires_at) < new Date()) return false;
 
     const featureIds: string[] = (plan as any).feature_ids ?? [];

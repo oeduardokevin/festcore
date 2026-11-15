@@ -42,7 +42,7 @@ export function FeatureGate({ feature, children, hide = false, planName }: Featu
             Faça upgrade para desbloquear esta funcionalidade
           </p>
         </div>
-        <a href="/planos"
+        <a href={`/${localStorage.getItem("tenant_slug") || ""}/settings?tab=plan`}
            className="px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"
            style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
           Ver Planos →

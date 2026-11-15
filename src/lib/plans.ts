@@ -1,0 +1,200 @@
+// Planos do FestCore: textos da tela de planos, comparação e chamadas da cobrança.
+import { supabase } from '@/integrations/supabase/client';
+
+export type PlanKey = 'essencial' | 'impulso' | 'elite';
+export type Cycle = 'monthly' | 'yearly';
+
+export interface PlanInfo {
+  key: PlanKey;
+  name: string;
+  forWho: string;
+  monthly: number;
+  yearly: number;
+  users: number;
+  highlights: string[];
+  /** Por que custa mais que o plano anterior: recurso → ganho prático */
+  whyMore?: { title: string; gain: string }[];
+  recommended?: boolean;
+}
+
+export const PLANS: PlanInfo[] = [
+  {
+    key: 'essencial',
+    name: 'Essencial',
+    forWho: 'Para organizar o espaço e parar de responder "tem data livre?" o dia todo.',
+    monthly: 97,
+    yearly: 970,
+    users: 2,
+    highlights: [
+      'Site de reservas com a sua marca',
+      'Reserva online com Pix do sinal',
+      'Contrato digital assinado no celular',
+      'Agenda, visitas, clientes e orçamentos',
+      'Financeiro: entradas, despesas e saldo',
+      'Avisos no celular de visitas e pagamentos',
+      'Até 2 usuários',
+    ],
+  },
+  {
+    key: 'impulso',
+    name: 'Impulso',
+    forWho: 'Para quem anuncia e quer saber de onde vem cada reserva e fechar mais.',
+    monthly: 197,
+    yearly: 1970,
+    users: 5,
+    recommended: true,
+    highlights: ['Tudo do Essencial, e mais:'],
+    whyMore: [
+      { title: 'Cartão de crédito no sinal', gain: 'o cliente parcela pelo Mercado Pago e você fecha mais reservas' },
+      { title: 'De onde vem cada cliente', gain: 'veja qual anúncio ou rede social trouxe cada reserva' },
+      { title: 'Funil de interessados', gain: 'nenhum contato esquecido no WhatsApp' },
+      { title: 'Pixel e API de Conversões da Meta', gain: 'anúncios otimizados para quem realmente reserva' },
+      { title: 'Relatórios em PDF', gain: 'o resultado do mês pronto em 1 clique' },
+      { title: 'Google Agenda e equipe', gain: 'eventos no seu calendário e até 5 usuários com funcionários' },
+      { title: 'Site sem a marca FestCore', gain: 'só a marca do seu espaço para o cliente' },
+    ],
+  },
+  {
+    key: 'elite',
+    name: 'Elite',
+    forWho: 'Para espaços com equipe e muito movimento que querem a IA cuidando da papelada.',
+    monthly: 297,
+    yearly: 2970,
+    users: 15,
+    highlights: ['Tudo do Impulso, e mais:'],
+    whyMore: [
+      { title: 'Consultor financeiro com IA', gain: 'dicas automáticas para lucrar mais com o seu caixa' },
+      { title: 'Leitura de comprovantes por IA', gain: 'Pix e extratos lançados sozinhos, sem digitar' },
+      { title: 'Domínio próprio', gain: 'seu site em www.seuespaco.com.br' },
+      { title: 'Suporte prioritário', gain: 'sua mensagem é atendida primeiro' },
+      { title: 'Até 15 usuários', gain: 'a equipe toda no sistema' },
+    ],
+  },
+];
+
+export const planByKey = (k?: string | null) => PLANS.find((p) => p.key === k);
+
+export const monthlyEquivalent = (p: PlanInfo) => Math.round((p.yearly / 12) * 100) / 100;
+export const yearlySavings = (p: PlanInfo) => p.monthly * 12 - p.yearly;
+
+export const brl = (v: number, decimals?: boolean) =>
+  v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: decimals ? 2 : 0 });
+
+type Cell = boolean | string;
+export const COMPARISON: { group: string; rows: { label: string; hint?: string; values: [Cell, Cell, Cell] }[] }[] = [
+  {
+    group: 'Site de reservas',
+    rows: [
+      { label: 'Site com a marca do seu espaço', values: [true, true, true] },
+      { label: 'Datas livres e reserva online', values: [true, true, true] },
+      { label: 'Pix do sinal na reserva', values: [true, true, true] },
+      { label: 'Agendamento de visitas', values: [true, true, true] },
+      { label: 'Cartão de crédito no sinal (Mercado Pago)', values: [false, true, true] },
+      { label: 'Site sem a marca FestCore', values: [false, true, true] },
+      { label: 'Domínio próprio (www.seuespaco.com.br)', values: [false, false, true] },
+    ],
+  },
+  {
+    group: 'Contratos e clientes',
+    rows: [
+      { label: 'Contrato digital assinado no celular', values: [true, true, true] },
+      { label: 'Modelo de contrato personalizado', values: [true, true, true] },
+      { label: 'Clientes com histórico completo', values: [true, true, true] },
+      { label: 'Orçamentos', values: [true, true, true] },
+    ],
+  },
+  {
+    group: 'Agenda e equipe',
+    rows: [
+      { label: 'Agenda de eventos e visitas', values: [true, true, true] },
+      { label: 'Usuários', values: ['2', '5', '15'] },
+      { label: 'Funcionários e escalas', values: [false, true, true] },
+      { label: 'Sincronizar com o Google Agenda', values: [false, true, true] },
+    ],
+  },
+  {
+    group: 'Financeiro',
+    rows: [
+      { label: 'Entradas, despesas e saldo', values: [true, true, true] },
+      { label: 'Relatórios em PDF', values: [false, true, true] },
+      { label: 'Consultor financeiro com IA', values: [false, false, true] },
+      { label: 'Leitura de comprovantes e extratos por IA', values: [false, false, true] },
+    ],
+  },
+  {
+    group: 'Marketing',
+    rows: [
+      { label: 'De onde vem cada cliente (UTM)', values: [false, true, true] },
+      { label: 'Funil de interessados', values: [false, true, true] },
+      { label: 'Pixel e API de Conversões da Meta', values: [false, true, true] },
+    ],
+  },
+  {
+    group: 'Avisos e suporte',
+    rows: [
+      { label: 'App no celular com notificações', values: [true, true, true] },
+      { label: 'Avisos por e-mail', values: [true, true, true] },
+      { label: 'Suporte pelo chat (resposta em até 24h)', values: [true, true, true] },
+      { label: 'Suporte prioritário', values: [false, false, true] },
+    ],
+  },
+];
+
+export const PRICING_FAQ = [
+  { q: 'Como funciona o teste grátis?', a: 'Você usa o FestCore completo por 7 dias, com todos os recursos liberados. Não pedimos cartão de crédito para começar.' },
+  { q: 'Se eu assinar durante o teste, perco os dias que faltam?', a: 'Não. A primeira cobrança só acontece quando o teste grátis terminar.' },
+  { q: 'E se eu não gostar?', a: 'Você tem 7 dias depois do primeiro pagamento para pedir o reembolso integral, com um clique em Configurações → Plano. O dinheiro volta no mesmo cartão.' },
+  { q: 'Posso trocar de plano depois?', a: 'Pode, quando quiser. Ao subir de plano os recursos são liberados na hora e você paga só a diferença proporcional. Ao descer, a mudança vale na próxima renovação.' },
+  { q: 'Tem fidelidade ou multa para cancelar?', a: 'Não. Você cancela quando quiser e continua usando até o fim do período já pago.' },
+  { q: 'Quais as formas de pagamento?', a: 'Cartão de crédito, com renovação automática. No plano anual você paga uma vez por ano e ganha 2 meses grátis.' },
+];
+
+// ─── Cobrança (função stripe-billing no servidor) ───
+async function call<T = any>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('stripe-billing', { body });
+  if (error) {
+    let msg = 'Não foi possível concluir agora. Tente de novo em instantes.';
+    try {
+      const ctx = (error as any).context;
+      const parsed = ctx && typeof ctx.json === 'function' ? await ctx.json() : null;
+      if (parsed?.error) msg = parsed.error;
+    } catch { /* mantém a mensagem padrão */ }
+    throw new Error(msg);
+  }
+  return data as T;
+}
+
+export interface BillingStatus {
+  mode: 'test' | 'live';
+  subscription: null | {
+    status: string;
+    cancel_at_period_end: boolean;
+    current_period_end: string | null;
+    trial_end: string | null;
+    amount: number | null;
+    interval: 'month' | 'year' | null;
+    card: { brand: string; last4: string } | null;
+  };
+  refund: { created_at: string; amount: number } | null;
+  can_refund: boolean;
+  refund_deadline: string | null;
+}
+
+export const billing = {
+  status: (tenantId: string) => call<BillingStatus>({ action: 'status', tenant_id: tenantId }),
+  async subscribe(tenantId: string, plan: PlanKey, cycle: Cycle) {
+    const r = await call<{ url?: string; redirect?: string }>({ action: 'checkout', tenant_id: tenantId, plan, cycle });
+    if (r.redirect === 'change') return billing.change(tenantId, plan, cycle);
+    if (r.url) window.location.href = r.url;
+  },
+  async change(tenantId: string, plan: PlanKey, cycle: Cycle) {
+    const r = await call<{ url: string }>({ action: 'change', tenant_id: tenantId, plan, cycle });
+    if (r.url) window.location.href = r.url;
+  },
+  async portal(tenantId: string) {
+    const r = await call<{ url: string }>({ action: 'portal', tenant_id: tenantId });
+    if (r.url) window.location.href = r.url;
+  },
+  refund: (tenantId: string, reason: string) => call<{ ok: boolean; amount: number }>({ action: 'refund', tenant_id: tenantId, reason }),
+  setup: () => call<any>({ action: 'setup' }),
+};

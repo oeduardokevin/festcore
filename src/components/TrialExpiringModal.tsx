@@ -123,7 +123,7 @@ export function TrialExpiringModal() {
           {/* CTAs */}
           <div className="flex flex-col gap-2">
             <a
-              href="/planos"
+              href={`/${localStorage.getItem("tenant_slug") || ""}/settings?tab=plan`}
               className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl text-sm font-bold text-white transition-all hover:opacity-90"
               style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}
               onClick={handleDismiss}

@@ -13,7 +13,7 @@ export function usePlanFeatures() {
 
   const planIsActive =
     !!plan &&
-    tenant?.plan_status === 'active' &&
+    ['active', 'past_due'].includes(tenant?.plan_status ?? '') &&
     !(tenant?.plan_expires_at && new Date(tenant.plan_expires_at) < new Date());
 
   const canAccess = (featureId: string): boolean => {

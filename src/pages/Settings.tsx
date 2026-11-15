@@ -20,6 +20,7 @@ import { DEFAULT_CONTRACT_RULES, DEFAULT_CONTRACT_TEMPLATE, type ContractRule } 
 import CatalogSettingsTab from '@/components/CatalogSettingsTab';
 import PublicSiteSettingsCard from '@/components/PublicSiteSettingsCard';
 import NotificationSettings from '@/components/settings/NotificationSettings';
+import BillingPanel from '@/components/billing/BillingPanel';
 import MercadoPagoSettingsTab from '@/components/MercadoPagoSettingsTab';
 
 type SettingsTab = 'company' | 'branding' | 'booking' | 'contract' | 'catalog' | 'integrations' | 'team' | 'notifications' | 'plan';
@@ -162,7 +163,7 @@ export default function Settings() {
   ];
 
   return (
-    <div className="max-w-3xl mx-auto">
+    <div className={`${activeTab === 'plan' ? 'max-w-6xl' : 'max-w-3xl'} mx-auto transition-[max-width]`}>
       {/* Toast */}
       {toast && (
         <div className="fixed top-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold text-white shadow-lg"
@@ -1233,7 +1234,7 @@ function IntegrationCard({
             {connected ? connectedLabel : description}
           </p>
           {locked ? (
-            <a href="/planos"
+            <a href={`/${localStorage.getItem("tenant_slug") || ""}/settings?tab=plan`}
                className="inline-flex items-center gap-1.5 text-xs font-semibold transition-colors"
                style={{ color: '#5B50F0' }}>
               Fazer upgrade para desbloquear <ArrowRight size={13} />
@@ -1389,7 +1390,7 @@ function TeamTab({ tenant, plan, showToast }: { tenant: any; plan: any; showToas
           <p className="text-xs mb-3" style={{ color: '#98A2B3' }}>
             Faça upgrade para adicionar mais membros à equipe
           </p>
-          <a href="/planos"
+          <a href={`/${localStorage.getItem("tenant_slug") || ""}/settings?tab=plan`}
              className="inline-flex items-center gap-1.5 text-sm font-semibold transition-colors"
              style={{ color: '#5B50F0' }}>
             Ver planos <ArrowRight size={14} />
@@ -1403,91 +1404,8 @@ function TeamTab({ tenant, plan, showToast }: { tenant: any; plan: any; showToas
 // ══════════════════════════════════════════════════════════
 // ABA: PLANO
 // ══════════════════════════════════════════════════════════
-function PlanTab({ plan, isTrialing, trialDaysLeft }: {
-  plan: any; isTrialing: boolean; trialDaysLeft: number;
-}) {
-  return (
-    <div className="space-y-4">
-      {/* Status atual */}
-      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
-        <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#98A2B3' }}>
-          Plano Atual
-        </p>
-
-        {isTrialing ? (
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
-                 style={{ background: '#FFFAEB' }}>
-              <Zap size={22} color="#F79009" />
-            </div>
-            <div className="flex-1">
-              <p className="font-extrabold text-lg" style={{ color: '#0F1117' }}>Trial Gratuito</p>
-              <p className="text-sm mt-0.5" style={{ color: '#667085' }}>
-                {trialDaysLeft > 0
-                  ? `${trialDaysLeft} dia${trialDaysLeft > 1 ? 's' : ''} restante${trialDaysLeft > 1 ? 's' : ''} — acesso completo à plataforma`
-                  : 'Seu trial expirou. Escolha um plano para continuar.'
-                }
-              </p>
-              {trialDaysLeft <= 2 && trialDaysLeft > 0 && (
-                <p className="text-xs mt-1 font-semibold" style={{ color: '#E11D48' }}>
-                  ⚠️ Seu trial expira em breve!
-                </p>
-              )}
-            </div>
-          </div>
-        ) : plan ? (
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
-                 style={{ background: `${plan.color ?? '#5B50F0'}22` }}>
-              <CreditCard size={22} color={plan.color ?? '#5B50F0'} />
-            </div>
-            <div className="flex-1">
-              <p className="font-extrabold text-lg" style={{ color: '#0F1117' }}>{plan.display_name}</p>
-              <p className="text-sm mt-0.5" style={{ color: '#667085' }}>
-                {plan.price_monthly === 0 ? 'Gratuito' : `R$ ${plan.price_monthly.toLocaleString('pt-BR')}/mês`}
-                {' · '}{plan.max_users_count === 999 ? 'Usuários ilimitados' : `até ${plan.max_users_count} usuários`}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm" style={{ color: '#667085' }}>Nenhum plano ativo</p>
-        )}
-      </div>
-
-      {/* Features do plano */}
-      {plan?.features && (
-        <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
-          <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#98A2B3' }}>
-            Incluído no seu plano
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {(plan.features as string[]).map((f: string) => (
-              <div key={f} className="flex items-center gap-2 text-sm" style={{ color: '#344054' }}>
-                <CheckCircle2 size={15} color="#16A34A" className="flex-shrink-0" />
-                {f}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* CTA upgrade */}
-      <div className="rounded-2xl p-5 text-center"
-           style={{ background: 'linear-gradient(135deg, #EEF0FD, #F4F3FF)' }}>
-        <p className="font-bold mb-1" style={{ color: '#0F1117' }}>
-          {plan ? 'Fazer upgrade do plano' : 'Escolher um plano'}
-        </p>
-        <p className="text-sm mb-4" style={{ color: '#667085' }}>
-          Desbloqueie mais funcionalidades para o seu espaço
-        </p>
-        <a href="/planos"
-           className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90"
-           style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
-          Ver planos disponíveis <ArrowRight size={15} />
-        </a>
-      </div>
-    </div>
-  );
+function PlanTab(_props: { plan: any; isTrialing: boolean; trialDaysLeft: number }) {
+  return <BillingPanel />;
 }
 
 // ══════════════════════════════════════════════════════════

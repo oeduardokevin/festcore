@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import StripeSetupCard from '@/components/admin/StripeSetupCard';
 import Payments from './admin/Payments';
 import { useNavigate } from 'react-router-dom';
 import { useTenant } from '@/contexts/TenantContext';
@@ -1297,6 +1298,7 @@ function AdminSettings() {
       </div>
 
       <div className="space-y-4 max-w-lg">
+        <StripeSetupCard />
         <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
           <h3 className="font-bold text-sm mb-1" style={{ color: '#0F1117' }}>Duração do Trial</h3>
           <p className="text-xs mb-3" style={{ color: '#667085' }}>
