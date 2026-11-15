@@ -820,3 +820,9 @@ input[type="datetime-local"] {
 .dark [style*="color: rgb(15, 17, 23)"], .dark [style*="color: rgb(16, 24, 40)"], .dark [style*="color: rgb(17, 24, 39)"] { color: var(--fc-text-900) !important; }
 .dark [style*="color: rgb(52, 64, 84)"], .dark [style*="color: rgb(71, 84, 103)"] { color: var(--fc-text-700) !important; }
 .dark input, .dark select, .dark textarea { color-scheme: dark; }
+
+/* Agenda: dia bloqueado pela empresa (manutenção, uso próprio) */
+.fc-blocked {
+  background-color: color-mix(in oklab, var(--fc-text-500) 7%, transparent) !important;
+  background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--fc-text-500) 16%, transparent) 0 2px, transparent 2px 9px) !important;
+}

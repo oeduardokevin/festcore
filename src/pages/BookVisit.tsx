@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { track } from "@/lib/track";
 import { publicPath } from "@/lib/hosts";
 import { tenantWhatsapp } from "@/lib/publicSite";
 import { useNavigate, useParams } from "react-router-dom";
@@ -174,6 +175,7 @@ export default function BookVisit() {
 
   // Capture UTM params on mount
   useEffect(() => { captureUtmParams(); }, []);
+  useEffect(() => { if (tenantSlug) { track("pagina", "agendar-visita"); track("visita_aberta"); } }, [tenantSlug]);
 
   // Pre-fill from sessionStorage (when arriving from /datas-eventos)
   useEffect(() => {
@@ -200,7 +202,18 @@ export default function BookVisit() {
     setSelectedTime(null);
     try {
       const dateStr = format(date, "yyyy-MM-dd");
-      const data = await callBooking("get-available-slots", { date: dateStr, tenantSlug });
+      const [data, blocked] = await Promise.all([
+        callBooking("get-available-slots", { date: dateStr, tenantSlug }),
+        tenantSlug
+          ? (supabase as any).rpc("get_public_blocked_dates", { p_slug: tenantSlug, p_from: dateStr, p_to: dateStr })
+              .then((r: { data: { block_visits: boolean }[] | null }) => r.data || [], () => [])
+          : Promise.resolve([]),
+      ]);
+      // Dia bloqueado pela empresa sem visitas: nenhum horário livre
+      if (blocked.some((b: { block_visits: boolean }) => b.block_visits)) {
+        setSlots(bookingSettings.available_hours.map((time: string) => ({ time, available: false })));
+        return;
+      }
       const remoteSlots = new Map<string, boolean>(
         (data.slots || []).map((slot: Slot) => [slot.time.slice(0, 5), slot.available])
       );
@@ -266,6 +279,7 @@ export default function BookVisit() {
       try { sessionStorage.removeItem(EVENT_PREFILL_KEY); } catch {}
 
       if (data?.visit?.confirmationSlug) {
+        track("visita_agendada");
         navigate(tenantSlug ? `${publicPath(tenantSlug)}/visita/${data.visit.confirmationSlug}` : `/visita/${data.visit.confirmationSlug}`);
         return;
       }

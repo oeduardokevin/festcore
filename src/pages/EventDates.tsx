@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { track } from "@/lib/track";
+import { designVars, ensureFont, normalizeDesign, publishedDesign, type SiteDesign } from "@/lib/siteDesign";
+import { SiteAbout, SiteFaq, SiteHero, SiteHighlights } from "@/components/site/SiteSections";
 import { publicPath } from "@/lib/hosts";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
 import { PublicGallery } from "@/components/public/PublicGallery";
 import { normalizeGallery } from "@/lib/publicSite";
@@ -86,6 +90,28 @@ export default function EventDates() {
   const [galleryOpen, setGalleryOpen] = useState(false);
   const { tenant: publicTenant } = useTenantPublic(tenantSlug || undefined);
   const site = useMemo(() => normalizePublicSite(publicTenant?.settings), [publicTenant?.settings]);
+
+  // Prévia ao vivo: o editor (Site de reservas) manda o desenho em edição por mensagem
+  const isPreview = searchParams.get("preview") === "1";
+  const [previewDesign, setPreviewDesign] = useState<SiteDesign | null>(null);
+  const [previewInfo, setPreviewInfo] = useState<{ name?: string; logo_url?: string | null } | null>(null);
+  useEffect(() => {
+    if (!isPreview || window.parent === window) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type !== "fc-site-design") return;
+      setPreviewDesign(e.data.design ? normalizeDesign(e.data.design, e.data.name) : null);
+      setPreviewInfo({ name: e.data.name, logo_url: e.data.logo_url });
+    };
+    window.addEventListener("message", onMsg);
+    window.parent.postMessage({ type: "fc-preview-ready" }, "*");
+    return () => window.removeEventListener("message", onMsg);
+  }, [isPreview]);
+  const design = previewDesign ?? publishedDesign(publicTenant?.settings, publicTenant?.name);
+  useEffect(() => { if (design) ensureFont(design.font); }, [design?.font]);
+  const themeVars = designVars(design, publicTenant?.settings?.primary_color);
+  const galleryItems = normalizeGallery(publicTenant?.settings);
+  const firstPhoto = galleryItems.find((g) => g.type === "image")?.url || null;
+  const scrollToDates = () => document.getElementById("datas-livres")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const eventDays = site.event_days;
   const eventHours = site.event_hours.length
     ? site.event_hours.map((h) => ({ label: h, value: h }))
@@ -107,12 +133,13 @@ export default function EventDates() {
       const endMonth = addMonths(month, 1);
       const endDate = format(endMonth, "yyyy-MM-01");
       if (!tenantSlug) { setBusyDates(new Set()); return; }
-      const data = await callBooking("get-busy-event-dates", {
-        start_date: startDate,
-        end_date: endDate,
-        tenantSlug,
-      });
-      setBusyDates(new Set(data.busy_dates || []));
+      const [data, blocked] = await Promise.all([
+        callBooking("get-busy-event-dates", { start_date: startDate, end_date: endDate, tenantSlug }),
+        (supabase as any).rpc("get_public_blocked_dates", { p_slug: tenantSlug, p_from: startDate, p_to: endDate })
+          .then((r: { data: { day: string }[] | null }) => r.data || [], () => []),
+      ]);
+      // Datas bloqueadas pela empresa (manutenção, uso próprio) aparecem como ocupadas
+      setBusyDates(new Set([...(data.busy_dates || []), ...blocked.map((b: { day: string }) => b.day)]));
     } catch (e) {
       console.error("Error fetching busy dates:", e);
     } finally {
@@ -156,8 +183,11 @@ export default function EventDates() {
     [busyDates, eventDays]
   );
 
+  useEffect(() => { if (tenantSlug) track("pagina", "datas"); }, [tenantSlug]);
+
   const handleDateSelect = (date: Date | undefined) => {
     if (!date) return;
+    track("data", undefined, { mes: format(date, "yyyy-MM"), dia: date.getDay() });
     setSelectedDate(date);
     setSelectedTime(null);
     setStep("time");
@@ -217,22 +247,22 @@ export default function EventDates() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7]">
-      <div className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[#5B50F0]/5 to-transparent pointer-events-none" />
+    <div className="min-h-screen bg-[color:var(--sbg)]" style={themeVars as React.CSSProperties}>
+      <div className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[color:color-mix(in_oklab,var(--sp)_7%,transparent)] to-transparent pointer-events-none" />
 
       {/* Header */}
       <header className="relative bg-white/90 backdrop-blur-md border-b border-stone-100 sticky top-0 z-20">
         <div className="max-w-md mx-auto px-5 py-4 flex items-center gap-3.5">
-          {tenantBranding?.logo_url && (
+          {(tenantBranding?.logo_url || previewInfo?.logo_url) && (
             <img
-              src={tenantBranding.logo_url}
-              alt={tenantBranding?.name || "Espaço para eventos"}
+              src={(tenantBranding?.logo_url || previewInfo?.logo_url) as string}
+              alt={tenantBranding?.name || previewInfo?.name || "Espaço para eventos"}
               className="h-11 w-11 rounded-2xl object-cover shadow-sm ring-1 ring-stone-100"
             />
           )}
           <div>
-            <h1 className="text-base font-bold tracking-tight text-[#5B50F0]">
-              {tenantBranding?.name || "Espaço para Eventos"}
+            <h1 className="text-base font-bold tracking-tight text-[color:var(--sp)]" style={{ fontFamily: "var(--sfont)" }}>
+              {tenantBranding?.name || previewInfo?.name || "Espaço para Eventos"}
             </h1>
             <p className="text-[11px] text-stone-400 font-medium tracking-wide uppercase">
               Datas para eventos
@@ -243,11 +273,24 @@ export default function EventDates() {
 
       <div className="relative max-w-md mx-auto px-5 pt-6 pb-10 space-y-5">
 
-        {step === "date" && <PublicGallery items={normalizeGallery(publicTenant?.settings)} name={publicTenant?.name} color={publicTenant?.settings?.primary_color || "#5B50F0"} />}
+        {step === "date" && design && (
+          <SiteHero design={design} name={tenantBranding?.name || previewInfo?.name || "espaço"} logo={tenantBranding?.logo_url || previewInfo?.logo_url}
+                    cover={firstPhoto} priceFrom={site.price_from ? formatBRL(site.price_from) : null} capacity={site.capacity}
+                    eventDaysText={eventDays.length < 7 ? `Eventos: ${formatEventDays(eventDays, "short")}` : null} onCta={scrollToDates} />
+        )}
 
-        {/* Hero (visible on date step only) */}
-        {step === "date" && (
-          <div className="bg-gradient-to-br from-[#5B50F0] to-[#7A5AF8] rounded-3xl p-5 text-white relative overflow-hidden">
+        {step === "date" && <PublicGallery items={galleryItems} name={publicTenant?.name} color={themeVars["--sp"]} />}
+
+        {step === "date" && design && (
+          <>
+            <SiteHighlights design={design} />
+            <SiteAbout design={design} name={tenantBranding?.name || previewInfo?.name || "espaço"} />
+          </>
+        )}
+
+        {/* Hero padrão (sem site montado) */}
+        {step === "date" && !design && (
+          <div className="bg-gradient-to-br from-[color:var(--sp)] to-[color:var(--sp2)] rounded-3xl p-5 text-white relative overflow-hidden">
             <div className="absolute -right-6 -top-6 w-28 h-28 bg-white/5 rounded-full" />
             <div className="absolute -right-2 -bottom-8 w-20 h-20 bg-white/5 rounded-full" />
             <div className="relative">
@@ -278,7 +321,7 @@ export default function EventDates() {
         {step === "date" && (
           <>
 
-            {(tenantBranding?.instagram) && (
+            {(tenantBranding?.instagram) && (!design || design.sections.instagram) && (
               <div className="bg-white rounded-2xl border border-stone-100 px-4 py-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 via-pink-500 to-orange-400 flex items-center justify-center shrink-0">
@@ -293,7 +336,7 @@ export default function EventDates() {
                   href={`https://www.instagram.com/${tenantBranding.instagram}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-[11px] font-semibold text-[#5B50F0] hover:underline shrink-0"
+                  className="flex items-center gap-1 text-[11px] font-semibold text-[color:var(--sp)] hover:underline shrink-0"
                 >
                   Ver <ExternalLink className="w-3 h-3" />
                 </a>
@@ -317,9 +360,9 @@ export default function EventDates() {
                 className={cn(
                   "w-full py-2 rounded-xl text-[11px] font-semibold transition-all flex items-center justify-center gap-1",
                   step === s
-                    ? "bg-[#5B50F0] text-white shadow-sm"
+                    ? "bg-[color:var(--sp)] text-white shadow-sm"
                     : currentStepIdx > i
-                    ? "text-[#5B50F0] bg-emerald-50 cursor-pointer"
+                    ? "text-[color:var(--sp)] bg-emerald-50 cursor-pointer"
                     : "text-stone-400 bg-transparent"
                 )}
               >
@@ -339,13 +382,13 @@ export default function EventDates() {
                 {site.amenities.length > 0 && (
                   <>
                     <h3 className="text-xs font-bold text-stone-700 uppercase tracking-wide mb-3 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#5B50F0]" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[color:var(--sp)]" />
                       O que está incluso no espaço
                     </h3>
                     <div className="grid grid-cols-2 gap-2">
                       {site.amenities.map((label) => (
                         <div key={label} className="flex items-center gap-2 text-xs text-stone-600">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#5B50F0] shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[color:var(--sp)] shrink-0" />
                           {label}
                         </div>
                       ))}
@@ -353,7 +396,7 @@ export default function EventDates() {
                   </>
                 )}
                 {site.capacity && (
-                  <div className={cn("flex items-center gap-1.5 text-xs text-[#5B50F0] font-semibold", site.amenities.length > 0 && "mt-3 pt-3 border-t border-stone-50")}>
+                  <div className={cn("flex items-center gap-1.5 text-xs text-[color:var(--sp)] font-semibold", site.amenities.length > 0 && "mt-3 pt-3 border-t border-stone-50")}>
                     <Users className="w-3.5 h-3.5" />
                     Ideal para eventos de até {site.capacity} pessoas
                   </div>
@@ -369,7 +412,7 @@ export default function EventDates() {
                   {DAY_PRICE_LABELS.filter(({ key }) => site.day_prices[key]).map(({ key, label }) => (
                     <div key={key} className="flex items-center justify-between text-sm">
                       <span className="text-stone-600">{label}</span>
-                      <span className="font-bold text-[#5B50F0]">{formatBRL(site.day_prices[key] as number)}</span>
+                      <span className="font-bold text-[color:var(--sp)]">{formatBRL(site.day_prices[key] as number)}</span>
                     </div>
                   ))}
                 </div>
@@ -377,7 +420,7 @@ export default function EventDates() {
             )}
 
             {/* Scarcity warning */}
-            <div className="bg-amber-50 border border-amber-200/60 rounded-2xl px-4 py-3 flex items-start gap-2.5">
+            {(!design || design.sections.scarcity) && <div className="bg-amber-50 border border-amber-200/60 rounded-2xl px-4 py-3 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs text-amber-800 font-semibold leading-snug">
@@ -387,7 +430,7 @@ export default function EventDates() {
                   Recomendamos reservar com antecedência para garantir sua data.
                 </p>
               </div>
-            </div>
+            </div>}
 
             {availableDatesCount !== null && availableDatesCount <= 5 && (
               <div className="bg-red-50 border border-red-200/60 rounded-2xl px-4 py-3 flex items-center gap-2.5">
@@ -400,7 +443,7 @@ export default function EventDates() {
             )}
 
             {/* Calendar card */}
-            <div className="bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
+            <div id="datas-livres" className="scroll-mt-24 bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
               <div className="px-5 pt-5 pb-2 text-center">
                 <h2 className="text-base font-bold text-stone-800">Qual data para o evento?</h2>
                 <p className="text-xs text-stone-400 mt-0.5">
@@ -409,7 +452,7 @@ export default function EventDates() {
               </div>
               {loadingDates && (
                 <div className="flex items-center justify-center gap-2 py-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#5B50F0]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[color:var(--sp)]" />
                   <span className="text-xs text-stone-400">Verificando agenda...</span>
                 </div>
               )}
@@ -443,6 +486,7 @@ export default function EventDates() {
                 </div>
               </div>
             </div>
+            {design && <SiteFaq design={design} />}
           </div>
         )}
 
@@ -473,8 +517,8 @@ export default function EventDates() {
                   className={cn(
                     "w-full py-3.5 rounded-xl text-sm font-semibold transition-all border-2 flex items-center justify-center gap-2",
                     selectedTime === h.value
-                      ? "bg-[#5B50F0] text-white border-[#5B50F0] shadow-md shadow-emerald-900/10"
-                      : "bg-white text-stone-700 border-stone-100 hover:border-[#5B50F0]/30 hover:bg-emerald-50/50 active:scale-[0.97]"
+                      ? "bg-[color:var(--sp)] text-white border-[color:var(--sp)] shadow-md shadow-emerald-900/10"
+                      : "bg-white text-stone-700 border-stone-100 hover:border-[color:color-mix(in_oklab,var(--sp)_30%,transparent)] hover:bg-emerald-50/50 active:scale-[0.97]"
                   )}
                 >
                   <Clock className="w-4 h-4" />
@@ -494,7 +538,7 @@ export default function EventDates() {
               <Button
                 onClick={() => selectedTime && setStep("form")}
                 disabled={!selectedTime}
-                className="flex-1 rounded-xl h-11 bg-[#5B50F0] hover:bg-[#1a4231] text-white shadow-md shadow-emerald-900/10"
+                className="flex-1 rounded-xl h-11 bg-[color:var(--sp)] hover:opacity-90 text-white shadow-md shadow-emerald-900/10"
               >
                 Continuar <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
@@ -506,13 +550,13 @@ export default function EventDates() {
         {step === "form" && (
           <div className="bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300">
             <div className="mx-5 mt-5 mb-4 flex items-center gap-3 bg-emerald-50/70 rounded-xl px-4 py-2.5 border border-emerald-100">
-              <CalendarHeart className="w-5 h-5 text-[#5B50F0] shrink-0" />
+              <CalendarHeart className="w-5 h-5 text-[color:var(--sp)] shrink-0" />
               <div className="text-xs">
                 <span className="font-semibold text-stone-700 capitalize">
                   {selectedDate && format(selectedDate, "EEEE, dd/MM", { locale: ptBR })}
                 </span>
                 <span className="text-stone-400 mx-1.5">•</span>
-                <span className="font-semibold text-[#5B50F0]">{selectedTime}</span>
+                <span className="font-semibold text-[color:var(--sp)]">{selectedTime}</span>
               </div>
             </div>
 
@@ -568,7 +612,7 @@ export default function EventDates() {
               <Button
                 onClick={handleContinueToSummary}
                 disabled={!eventType.trim() || !guestCount.trim()}
-                className="flex-1 rounded-xl h-12 bg-[#5B50F0] hover:bg-[#1a4231] text-white shadow-lg shadow-emerald-900/10 text-sm font-semibold"
+                className="flex-1 rounded-xl h-12 bg-[color:var(--sp)] hover:opacity-90 text-white shadow-lg shadow-emerald-900/10 text-sm font-semibold"
               >
                 Continuar <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
@@ -592,7 +636,7 @@ export default function EventDates() {
               <div className="px-6 py-5 space-y-3.5">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center shrink-0">
-                    <PartyPopper className="w-4 h-4 text-[#5B50F0]" />
+                    <PartyPopper className="w-4 h-4 text-[color:var(--sp)]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-stone-400 uppercase tracking-wide font-semibold">Tipo de evento</p>
@@ -602,7 +646,7 @@ export default function EventDates() {
 
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center shrink-0">
-                    <Users className="w-4 h-4 text-[#5B50F0]" />
+                    <Users className="w-4 h-4 text-[color:var(--sp)]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-stone-400 uppercase tracking-wide font-semibold">Quantidade de pessoas</p>
@@ -612,7 +656,7 @@ export default function EventDates() {
 
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center shrink-0">
-                    <CalendarDays className="w-4 h-4 text-[#5B50F0]" />
+                    <CalendarDays className="w-4 h-4 text-[color:var(--sp)]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-stone-400 uppercase tracking-wide font-semibold">Data desejada</p>
@@ -624,7 +668,7 @@ export default function EventDates() {
 
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center shrink-0">
-                    <Clock className="w-4 h-4 text-[#5B50F0]" />
+                    <Clock className="w-4 h-4 text-[color:var(--sp)]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-stone-400 uppercase tracking-wide font-semibold">Horário</p>
@@ -638,7 +682,7 @@ export default function EventDates() {
             <div className="space-y-2.5">
               <Button
                 onClick={handleScheduleVisit}
-                className="w-full rounded-2xl h-14 bg-[#5B50F0] hover:bg-[#1a4231] text-white shadow-lg shadow-emerald-900/15 text-sm font-bold flex items-center justify-center gap-2"
+                className="w-full rounded-2xl h-14 bg-[color:var(--sp)] hover:opacity-90 text-white shadow-lg shadow-emerald-900/15 text-sm font-bold flex items-center justify-center gap-2"
               >
                 <CalendarHeart className="w-5 h-5" />
                 Agendar visita ao espaço
@@ -647,7 +691,7 @@ export default function EventDates() {
               <Button
                 onClick={() => setGalleryOpen(true)}
                 variant="outline"
-                className="w-full rounded-2xl h-14 border-2 border-stone-200 hover:border-[#5B50F0]/30 hover:bg-emerald-50/40 text-stone-700 text-sm font-semibold flex items-center justify-center gap-2"
+                className="w-full rounded-2xl h-14 border-2 border-stone-200 hover:border-[color:color-mix(in_oklab,var(--sp)_30%,transparent)] hover:bg-emerald-50/40 text-stone-700 text-sm font-semibold flex items-center justify-center gap-2"
               >
                 <ImageIcon className="w-5 h-5" />
                 Ver mais fotos / consultar disponibilidade
@@ -699,7 +743,7 @@ export default function EventDates() {
         <DialogContent className="max-w-md rounded-3xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-stone-800 flex items-center gap-2">
-              <ImageIcon className="w-5 h-5 text-[#5B50F0]" />
+              <ImageIcon className="w-5 h-5 text-[color:var(--sp)]" />
               Fotos do espaço
             </DialogTitle>
             <DialogDescription className="text-stone-500">

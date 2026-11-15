@@ -1,4 +1,5 @@
 // Eventos de conversão. Só disparam se o Pixel da Meta (fbq) ou o gtag estiverem na página.
+import { track } from '@/lib/track';
 type W = Window & { fbq?: (...a: unknown[]) => void; gtag?: (...a: unknown[]) => void };
 
 export function trackEvent(name: string, params: Record<string, unknown> = {}) {
@@ -12,4 +13,5 @@ export function trackEvent(name: string, params: Record<string, unknown> = {}) {
 /** Clique num botão de "testar grátis" da landing. */
 export function trackLead(where: string) {
   trackEvent('CTA_TesteGratis', { local: where });
+  track('cta_teste', where.slice(0, 40));
 }

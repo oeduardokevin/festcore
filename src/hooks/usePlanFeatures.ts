@@ -6,7 +6,7 @@ const IMPULSO_FEATURES = [
   'integration_google_calendar', 'integration_mercadopago', 'integration_meta_pixel',
   'notifications_pwa', 'whitelabel', 'multi_user',
 ];
-const ELITE_FEATURES = ['tab_financial_ai', 'ai_documents', 'custom_domain', 'priority_support'];
+const ELITE_FEATURES = ['tab_financial_ai', 'ai_documents', 'custom_domain', 'priority_support', 'report_accountant', 'site_metrics'];
 
 export function usePlanFeatures() {
   const { tenant, plan, isPlatformAdmin, isTrialing, trialDaysLeft } = useTenant();

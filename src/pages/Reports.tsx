@@ -1,692 +1,199 @@
-import { useEffect, useState, useMemo } from "react";
-import { FeatureGate } from "@/components/FeatureGate";
-import { formatDateBR } from "@/lib/dateUtils";
-import { CalendarDays, DollarSign, Users, TrendingUp, Target, Percent, Globe, ArrowUpRight, ArrowDownRight, Minus, BarChart3, PieChart as PieChartIcon, LineChart as LineChartIcon } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getContracts, getClients, getActivePayments, getManualEntries, getExpenses } from "@/data/store";
-import { getVisits, type Visit } from "@/data/visitStore";
-import { formatCompactNumber } from "@/lib/formatCompactNumber";
-import type { Contract } from "@/types";
-import OriginReports from "@/components/OriginReports";
-import { format, parseISO, startOfMonth, endOfMonth, isBefore, isAfter, subMonths } from "date-fns";
-import { ptBR } from "date-fns/locale";
+// Relatórios em PDF: Financeiro do mês e Locações futuras (Impulso e Elite) e
+// Relatório para o contador (só Elite). Cada cartão mostra uma prévia dos números antes de baixar.
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CalendarRange, ChevronLeft, ChevronRight, Download, FileSpreadsheet, Landmark, Loader2, Lock, Share2, Wallet } from 'lucide-react';
+import { toast } from 'sonner';
+import { FeatureGate } from '@/components/FeatureGate';
+import { Money } from '@/components/kit/finora';
+import { useTenant } from '@/contexts/TenantContext';
+import { usePlanFeatures } from '@/hooks/usePlanFeatures';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell,
-  LineChart, Line, Area, AreaChart,
-} from "recharts";
+  accountantPdf, deliverPdf, financePdf, futurePdf, loadAccountant, loadFinance, loadFuture, monthRange,
+  type AccountantData, type FinanceData, type FutureData, type TenantForReport,
+} from '@/lib/reports';
 
-const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const pct = (curr: number, prev: number) => prev === 0 ? (curr > 0 ? 100 : 0) : Math.round(((curr - prev) / prev) * 100);
+const pad = (n: number) => String(n).padStart(2, '0');
+const ymOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+const shiftYm = (ym: string, delta: number) => { const [y, m] = ym.split('-').map(Number); return ymOf(new Date(y, m - 1 + delta, 1)); };
+const canShareFiles = () => typeof navigator !== 'undefined' && 'canShare' in navigator && /android|iphone|ipad|mobile/i.test(navigator.userAgent);
 
-function GrowthBadge({ value }: { value: number }) {
-  if (value > 0) return <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary"><ArrowUpRight size={12} />+{value}%</span>;
-  if (value < 0) return <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-destructive"><ArrowDownRight size={12} />{value}%</span>;
-  return <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-muted-foreground"><Minus size={12} />0%</span>;
-}
-
-function EvolutionTab({ contracts, payments, visits, allExpenses }: {
-  contracts: Contract[];
-  payments: { amount: number; date: string }[];
-  visits: any[];
-  allExpenses: { amount: number; date: string }[];
-  clientMap: Record<string, string>;
-}) {
-  const evolution = useMemo(() => {
-    const months: {
-      key: string; label: string;
-      contracts: number; revenue: number; expenses: number; profit: number;
-      visits: number; converted: number; conversionRate: number;
-      avgTicket: number; totalContractValue: number;
-    }[] = [];
-
-    for (let i = 11; i >= 0; i--) {
-      const ms = startOfMonth(subMonths(new Date(), i));
-      const me = endOfMonth(ms);
-      const key = format(ms, "yyyy-MM");
-      const label = format(ms, "MMM yy", { locale: ptBR });
-
-      const active = contracts.filter((c) => c.status !== "cancelled" && c.status !== "expired");
-
-      const monthContracts = active.filter((c) => {
-        const d = new Date(c.createdAt);
-        return !isBefore(d, ms) && !isAfter(d, me);
-      });
-
-      const monthVisits = visits.filter((v: any) => {
-        const d = new Date(v.visitDate + "T12:00:00");
-        return !isBefore(d, ms) && !isAfter(d, me);
-      });
-
-      const activeVisitIds = new Set(active.filter((c) => c.visitId).map((c) => c.visitId));
-      const confirmedVisits = monthVisits.filter((v: any) => v.status === "Confirmada" || v.status === "Convertida em contrato");
-      const convertedCount = confirmedVisits.filter((v: any) => activeVisitIds.has(v.id) || v.status === "Convertida em contrato").length;
-
-      const sinais = monthContracts.reduce((sum, c) => {
-        if (c.paymentStatus === "deposit_paid" || c.paymentStatus === "paid_full") return sum + c.depositValue;
-        return sum;
-      }, 0);
-      const manualEntries = payments.filter((p) => { const d = parseISO(p.date); return !isBefore(d, ms) && !isAfter(d, me); }).reduce((s, p) => s + p.amount, 0);
-      const revenue = sinais + manualEntries;
-
-      const expensesTotal = allExpenses.filter((e) => { const d = parseISO(e.date); return !isBefore(d, ms) && !isAfter(d, me); }).reduce((s, e) => s + e.amount, 0);
-
-      const totalContractValue = monthContracts.reduce((s, c) => s + c.totalValue, 0);
-
-      months.push({
-        key, label,
-        contracts: monthContracts.length,
-        revenue, expenses: expensesTotal,
-        profit: revenue - expensesTotal,
-        visits: monthVisits.length,
-        converted: convertedCount,
-        conversionRate: confirmedVisits.length > 0 ? Math.round((convertedCount / confirmedVisits.length) * 100) : 0,
-        avgTicket: monthContracts.length > 0 ? totalContractValue / monthContracts.length : 0,
-        totalContractValue,
-      });
-    }
-
-    const curr = months[months.length - 1];
-    const prev = months[months.length - 2];
-    const bestRevenue = [...months].sort((a, b) => b.revenue - a.revenue)[0];
-    const bestContracts = [...months].sort((a, b) => b.contracts - a.contracts)[0];
-
-    const eventTypeCounts: Record<string, number> = {};
-    const active = contracts.filter((c) => c.status !== "cancelled" && c.status !== "expired");
-    active.forEach((c) => { eventTypeCounts[c.eventType] = (eventTypeCounts[c.eventType] || 0) + 1; });
-    const eventTypeData = Object.entries(eventTypeCounts).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
-
-    return { months, curr, prev, bestRevenue, bestContracts, eventTypeData };
-  }, [contracts, payments, visits, allExpenses]);
-
-  const COLORS_EVO = ["hsl(153 42% 26%)", "hsl(142 71% 45%)", "hsl(38 92% 50%)", "hsl(0 84% 60%)", "hsl(42 45% 56%)", "hsl(220 9% 46%)", "hsl(280 60% 50%)", "hsl(200 80% 50%)"];
-  const { curr, prev, months } = evolution;
-
+function MonthPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const current = ymOf(new Date());
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: "Contratos", val: curr.contracts, prevVal: prev.contracts, isCurrency: false },
-          { label: "Faturamento", val: curr.revenue, prevVal: prev.revenue, isCurrency: true, color: "text-primary" },
-          { label: "Lucro", val: curr.profit, prevVal: prev.profit, isCurrency: true, color: curr.profit >= 0 ? "text-primary" : "text-destructive" },
-          { label: "Ticket médio", val: curr.avgTicket, prevVal: prev.avgTicket, isCurrency: true },
-        ].map((kpi) => (
-          <div key={kpi.label} className="stat-card">
-            <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-2">{kpi.label}</p>
-            <p className={`text-2xl font-display font-bold ${kpi.color || ""}`}>{kpi.isCurrency ? fmt(kpi.val) : kpi.val}</p>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-muted-foreground">vs {kpi.isCurrency ? fmt(kpi.prevVal) : kpi.prevVal}</span>
-              <GrowthBadge value={pct(kpi.val, kpi.prevVal)} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid gap-4 grid-cols-1 lg:grid-cols-3">
-        <div className="card-premium p-5">
-          <p className="text-xs text-muted-foreground font-semibold uppercase mb-1">Conversão este mês</p>
-          <p className="text-4xl font-display font-bold text-primary">{curr.conversionRate}%</p>
-          <p className="text-xs text-muted-foreground mt-1">{curr.converted} contratos de {curr.visits} visitas</p>
-          <div className="mt-2"><GrowthBadge value={pct(curr.conversionRate, prev.conversionRate)} /></div>
-        </div>
-        <div className="card-premium p-5">
-          <p className="text-xs text-muted-foreground font-semibold uppercase mb-1">🏆 Melhor mês (receita)</p>
-          <p className="text-2xl font-display font-bold">{fmt(evolution.bestRevenue.revenue)}</p>
-          <p className="text-xs text-muted-foreground capitalize">{evolution.bestRevenue.label}</p>
-        </div>
-        <div className="card-premium p-5">
-          <p className="text-xs text-muted-foreground font-semibold uppercase mb-1">🏆 Melhor mês (contratos)</p>
-          <p className="text-2xl font-display font-bold">{evolution.bestContracts.contracts} contratos</p>
-          <p className="text-xs text-muted-foreground capitalize">{evolution.bestContracts.label}</p>
-        </div>
-      </div>
-
-      <div className="card-premium p-6">
-        <h2 className="font-display text-lg font-semibold mb-1">Receita vs Despesas (12 meses)</h2>
-        <p className="text-xs text-muted-foreground mb-6">Evolução financeira mensal</p>
-        <div className="h-[320px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={months} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
-              <defs>
-                <linearGradient id="gradRevenue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="gradExpense" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--destructive))" stopOpacity={0.2} />
-                  <stop offset="95%" stopColor="hsl(var(--destructive))" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
-              <Tooltip formatter={(value: number) => fmt(value)} contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px", fontSize: "12px" }} />
-              <Legend wrapperStyle={{ fontSize: "11px", paddingTop: "12px" }} />
-              <Area type="monotone" dataKey="revenue" name="Receita" stroke="hsl(var(--primary))" fill="url(#gradRevenue)" strokeWidth={2} />
-              <Area type="monotone" dataKey="expenses" name="Despesas" stroke="hsl(var(--destructive))" fill="url(#gradExpense)" strokeWidth={2} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card-premium p-6">
-          <h2 className="font-display text-lg font-semibold mb-1">Contratos por mês</h2>
-          <div className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={months} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px", fontSize: "12px" }} />
-                <Bar dataKey="contracts" name="Contratos" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} barSize={22} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-        <div className="card-premium p-6">
-          <h2 className="font-display text-lg font-semibold mb-1">Taxa de conversão</h2>
-          <div className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={months} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} unit="%" />
-                <Tooltip formatter={(v: number) => `${v}%`} contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px", fontSize: "12px" }} />
-                <Line type="monotone" dataKey="conversionRate" name="Conversão" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={{ r: 3, fill: "hsl(var(--primary))" }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card-premium p-6">
-          <h2 className="font-display text-lg font-semibold mb-1">Lucro líquido mensal</h2>
-          <div className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={months} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
-                <Tooltip formatter={(value: number) => fmt(value)} contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px", fontSize: "12px" }} />
-                <Bar dataKey="profit" name="Lucro" radius={[6, 6, 0, 0]} barSize={22}>
-                  {months.map((m, i) => (
-                    <Cell key={i} fill={m.profit >= 0 ? "hsl(var(--primary))" : "hsl(var(--destructive))"} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-        <div className="card-premium p-6">
-          <h2 className="font-display text-lg font-semibold mb-1">Distribuição de eventos</h2>
-          <p className="text-xs text-muted-foreground mb-6">Por tipo (todos os períodos)</p>
-          <div className="h-[280px]">
-            {evolution.eventTypeData.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Sem dados</div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={evolution.eventTypeData} cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={3} dataKey="value" nameKey="name" label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`} labelLine={{ stroke: "hsl(var(--muted-foreground))" }} style={{ fontSize: "10px" }}>
-                    {evolution.eventTypeData.map((_, i) => (
-                      <Cell key={i} fill={COLORS_EVO[i % COLORS_EVO.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(v: number) => `${v} evento${v > 1 ? "s" : ""}`} contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px", fontSize: "12px" }} />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="card-premium overflow-hidden">
-        <div className="px-6 py-4">
-          <h2 className="font-display text-lg font-semibold">Resumo mensal (12 meses)</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-t border-b border-border bg-muted/30">
-                <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Mês</th>
-                <th className="text-right px-4 py-2.5 font-medium text-muted-foreground">Contratos</th>
-                <th className="text-right px-4 py-2.5 font-medium text-muted-foreground">Visitas</th>
-                <th className="text-right px-4 py-2.5 font-medium text-muted-foreground">Conversão</th>
-                <th className="text-right px-4 py-2.5 font-medium text-muted-foreground">Receita</th>
-                <th className="text-right px-4 py-2.5 font-medium text-muted-foreground">Despesas</th>
-                <th className="text-right px-4 py-2.5 font-medium text-muted-foreground">Lucro</th>
-                <th className="text-right px-4 py-2.5 font-medium text-muted-foreground">Ticket médio</th>
-              </tr>
-            </thead>
-            <tbody>
-              {months.slice().reverse().map((m, i) => (
-                <tr key={m.key} className={`border-b border-border/50 ${i === 0 ? "bg-primary/5 font-medium" : "hover:bg-muted/20"}`}>
-                  <td className="px-4 py-2.5 capitalize">{m.label}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{m.contracts}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{m.visits}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{m.conversionRate}%</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-primary">{fmt(m.revenue)}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-destructive">{fmt(m.expenses)}</td>
-                  <td className={`px-4 py-2.5 text-right tabular-nums ${m.profit >= 0 ? "text-primary" : "text-destructive"}`}>{fmt(m.profit)}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{fmt(m.avgTicket)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <div className="flex items-center gap-1 rounded-full border p-1" style={{ borderColor: 'var(--fc-line)', background: 'var(--fc-surface)' }}>
+      <button type="button" onClick={() => onChange(shiftYm(value, -1))} aria-label="Mês anterior" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/[0.05]"><ChevronLeft size={18} /></button>
+      <span className="min-w-[140px] flex-1 text-center text-[14px] font-extrabold" style={{ color: 'var(--fc-text-900)' }} aria-live="polite">{monthRange(value).label}</span>
+      <button type="button" onClick={() => onChange(shiftYm(value, 1))} disabled={value >= shiftYm(current, 12)} aria-label="Próximo mês" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/[0.05] disabled:opacity-30"><ChevronRight size={18} /></button>
     </div>
   );
 }
 
-export default function Reports() {
-  const [loading, setLoading] = useState(true);
-  const [contracts, setContracts] = useState<Contract[]>([]);
-  const [clientMap, setClientMap] = useState<Record<string, string>>({});
-  const [payments, setPayments] = useState<{ amount: number; date: string }[]>([]);
-  const [visits, setVisits] = useState<any[]>([]);
-  const [allExpenses, setAllExpenses] = useState<{ amount: number; date: string }[]>([]);
-  const [selectedMonth, setSelectedMonth] = useState(format(new Date(), "yyyy-MM"));
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-2xl p-3" style={{ background: 'color-mix(in oklab, var(--fc-text-900) 4%, transparent)' }}>
+      <p className="truncate text-[11.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--fc-text-500)' }}>{label}</p>
+      <div className="mt-0.5 truncate text-[18px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>{children}</div>
+    </div>
+  );
+}
 
-  const loadData = async () => {
-    try {
-      const [c, cl, ap, me, v, exp] = await Promise.all([
-        getContracts(), getClients(), getActivePayments(), getManualEntries(), getVisits(), getExpenses(),
-      ]);
-      setContracts(c);
-      setClientMap(Object.fromEntries(cl.map((x) => [x.id, x.name])));
-      setPayments([
-        ...ap.map((p) => ({ amount: p.amount, date: p.date })),
-        ...me.map((e) => ({ amount: e.amount, date: e.date })),
-      ]);
-      setVisits(v);
-      setAllExpenses(exp.map((e: any) => ({ amount: e.amount, date: e.date })));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { loadData(); }, []);
-
-  // Auto-refresh when page gains focus
-  useEffect(() => {
-    const handleFocus = () => { loadData(); };
-    window.addEventListener("focus", handleFocus);
-    const handleVisibility = () => { if (document.visibilityState === "visible") loadData(); };
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => {
-      window.removeEventListener("focus", handleFocus);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
-  }, []);
-
-  const monthOptions = useMemo(() => {
-    const opts: { value: string; label: string }[] = [];
-    for (let i = 0; i < 12; i++) {
-      const d = new Date();
-      d.setMonth(d.getMonth() - i);
-      opts.push({
-        value: format(d, "yyyy-MM"),
-        label: format(d, "MMMM yyyy", { locale: ptBR }),
-      });
-    }
-    return opts;
-  }, []);
-
-  const stats = useMemo(() => {
-    const monthStart = startOfMonth(parseISO(`${selectedMonth}-01`));
-    const monthEnd = endOfMonth(monthStart);
-
-    const active = contracts.filter((c) => c.status !== "cancelled");
-
-    // Contratos com evento no mês selecionado
-    const monthContracts = active.filter((c) => {
-      const d = parseISO(c.eventDate);
-      return !isBefore(d, monthStart) && !isAfter(d, monthEnd);
-    });
-
-    // Visitas no mês selecionado
-    const monthVisits = visits.filter((v) => {
-      const d = new Date(v.visitDate + "T12:00:00");
-      return !isBefore(d, monthStart) && !isAfter(d, monthEnd);
-    });
-
-    // Conversão: visitas do mês que viraram contrato (via visit_id no contrato)
-    const activeVisitIds = new Set(
-      active.filter((c) => c.visitId).map((c) => c.visitId)
-    );
-    const monthVisitsConfirmed = monthVisits.filter(
-      (v) => v.status === "Confirmada" || v.status === "Convertida em contrato"
-    );
-    const converted = monthVisitsConfirmed.filter(
-      (v) => activeVisitIds.has(v.id) || v.status === "Convertida em contrato"
-    ).length;
-    const conversionBase = monthVisitsConfirmed.length;
-    const conversionRate = conversionBase > 0
-      ? Math.round((converted / conversionBase) * 100)
-      : 0;
-
-    const totalEvents = monthContracts.length;
-
-    // Faturamento = todos os pagamentos recebidos no mês (sinais + entradas manuais)
-    const allPaymentsInMonth = payments
-      .filter((p) => {
-        const d = parseISO(p.date);
-        return !isBefore(d, monthStart) && !isAfter(d, monthEnd);
-      })
-      .reduce((s, p) => s + p.amount, 0);
-
-    // Sinais de contratos criados no mês com pagamento confirmado
-    const contractsCreatedThisMonth = active.filter((c) => {
-      const d = new Date(c.createdAt);
-      return !isBefore(d, monthStart) && !isAfter(d, monthEnd);
-    });
-    const sinaisRecebidos = contractsCreatedThisMonth.reduce((sum, c) => {
-      if (c.paymentStatus === "deposit_paid" || c.paymentStatus === "paid_full") {
-        return sum + c.depositValue;
-      }
-      return sum;
-    }, 0);
-
-    const totalRevenue = sinaisRecebidos + allPaymentsInMonth;
-
-    // Ticket médio baseado no valor TOTAL dos contratos do mês
-    const avgTicket = totalEvents > 0
-      ? monthContracts.reduce((s, c) => s + c.totalValue, 0) / totalEvents
-      : 0;
-
-    const eventTypeCount: Record<string, number> = {};
-    monthContracts.forEach((c) => {
-      eventTypeCount[c.eventType] = (eventTypeCount[c.eventType] || 0) + 1;
-    });
-    const eventTypes = Object.entries(eventTypeCount)
-      .map(([type, count]) => ({ type, count }))
-      .sort((a, b) => b.count - a.count);
-
-    const dayCount: Record<number, number> = {};
-    monthContracts.forEach((c) => {
-      const day = parseISO(c.eventDate).getDay();
-      dayCount[day] = (dayCount[day] || 0) + 1;
-    });
-    const dayNames = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-    const topDays = Object.entries(dayCount)
-      .sort(([, a], [, b]) => b - a)
-      .slice(0, 3)
-      .map(([d, count]) => ({ day: dayNames[Number(d)], count }));
-
-    return {
-      totalEvents, totalRevenue, avgTicket, topDays, monthContracts,
-      monthVisits: monthVisits.length, conversionRate, confirmedVisits: conversionBase,
-      converted, eventTypes,
-    };
-  }, [selectedMonth, contracts, payments, visits]);
-
-  const chartData = useMemo(() => {
-    const now = new Date();
-    const data: { label: string; receita: number; contratos: number; visitas: number }[] = [];
-    for (let i = 5; i >= 0; i--) {
-      const ms = startOfMonth(subMonths(now, i));
-      const me = endOfMonth(ms);
-      const label = format(ms, "MMM yy", { locale: ptBR });
-
-      // Sinais dos contratos criados nesse mês
-      const contractsCreated = contracts.filter((c) => {
-        const d = new Date(c.createdAt);
-        return !isBefore(d, ms) && !isAfter(d, me) && c.status !== "cancelled";
-      });
-      const sinais = contractsCreated.reduce((sum, c) => {
-        if (c.paymentStatus === "deposit_paid" || c.paymentStatus === "paid_full") {
-          return sum + c.depositValue;
-        }
-        return sum;
-      }, 0);
-      const manualEntries = payments
-        .filter((p) => { const d = parseISO(p.date); return !isBefore(d, ms) && !isAfter(d, me); })
-        .reduce((s, p) => s + p.amount, 0);
-      const receita = sinais + manualEntries;
-
-      const contratos = contracts.filter((c) => {
-        const d = parseISO(c.eventDate);
-        return !isBefore(d, ms) && !isAfter(d, me) && c.status !== "cancelled";
-      }).length;
-
-      const visitas = visits.filter((v) => {
-        const d = new Date(v.visitDate + "T12:00:00");
-        return !isBefore(d, ms) && !isAfter(d, me);
-      }).length;
-
-      data.push({ label, receita, contratos, visitas });
-    }
-    return data;
-  }, [payments, contracts, visits]);
-
-  const COLORS = [
-    "hsl(153 42% 26%)", "hsl(142 71% 45%)", "hsl(38 92% 50%)",
-    "hsl(0 84% 60%)", "hsl(42 45% 56%)", "hsl(220 9% 46%)",
-  ];
-
-  if (loading) {
-    return (
-      <div className="animate-fade-in space-y-6">
-        <Skeleton className="h-9 w-48" />
-        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
+function ReportCard({ icon, tone, title, description, stats, loading, error, onDownload, busy, locked, picker, children, i }: {
+  icon: ReactNode; tone: string; title: string; description: string; stats?: ReactNode; loading?: boolean; error?: string | null;
+  onDownload: (share: boolean) => void; busy: boolean; locked?: ReactNode; picker?: ReactNode; children?: ReactNode; i: number;
+}) {
+  return (
+    <section className="fc-tile fc-rise flex flex-col gap-4" style={{ ['--i' as string]: i }} aria-label={title}>
+      <div className="flex items-start gap-3">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: `color-mix(in oklab, ${tone} 13%, transparent)`, color: tone }}>{icon}</span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] font-extrabold leading-tight" style={{ color: 'var(--fc-text-900)' }}>{title}</h2>
+          <p className="mt-0.5 text-[13px]" style={{ color: 'var(--fc-text-500)' }}>{description}</p>
         </div>
-        <Skeleton className="h-[300px] rounded-2xl" />
       </div>
-    );
-  }
+      {picker}
+      {locked ?? (
+        <>
+          {loading ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{[0, 1, 2].map((k) => <div key={k} className="h-[68px] animate-pulse rounded-2xl bg-black/[0.05]" />)}</div>
+          ) : error ? (
+            <p className="rounded-2xl p-3 text-[13px] font-semibold" style={{ background: 'color-mix(in oklab, var(--fc-expense) 9%, transparent)', color: 'var(--fc-expense)' }}>{error}</p>
+          ) : stats}
+          {children}
+          <div className="mt-auto flex gap-2">
+            <button type="button" onClick={() => onDownload(false)} disabled={busy || loading || !!error}
+                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl text-[14.5px] font-bold text-white disabled:opacity-50"
+                    style={{ background: 'var(--fc-text-900)' }}>
+              {busy ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />} {busy ? 'Gerando PDF…' : 'Baixar PDF'}
+            </button>
+            {canShareFiles() && (
+              <button type="button" onClick={() => onDownload(true)} disabled={busy || loading || !!error} aria-label={`Compartilhar ${title}`}
+                      className="grid h-12 w-12 place-items-center rounded-2xl border disabled:opacity-50" style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)' }}>
+                <Share2 size={18} />
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function useReport<T>(loader: () => Promise<T>, deps: unknown[]) {
+  const [data, setData] = useState<T | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const run = useCallback(loader, deps);
+  useEffect(() => {
+    let alive = true;
+    setLoading(true); setError(null);
+    run().then((d) => { if (alive) setData(d); }).catch((e) => { if (alive) setError(e?.message || 'Não foi possível carregar.'); }).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [run]);
+  return { data, loading, error };
+}
+
+export default function Reports() {
+  const { tenant } = useTenant();
+  const { canAccess } = usePlanFeatures();
+  const navigate = useNavigate();
+  const [finYm, setFinYm] = useState(ymOf(new Date()));
+  const [accYm, setAccYm] = useState(ymOf(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)));
+  const [busy, setBusy] = useState<string | null>(null);
+  const hasAccountant = canAccess('report_accountant');
+  const tid = tenant?.id;
+
+  const rt = useMemo<TenantForReport | null>(() => tenant ? ({ id: tenant.id, name: tenant.name, cnpj: (tenant as any).cnpj, logo_url: tenant.logo_url, settings: (tenant as any).settings }) : null, [tenant]);
+
+  const fin = useReport<FinanceData | null>(() => (tid ? loadFinance(tid, finYm) : Promise.resolve(null)), [tid, finYm]);
+  const fut = useReport<FutureData | null>(() => (tid ? loadFuture(tid) : Promise.resolve(null)), [tid]);
+  const acc = useReport<AccountantData | null>(() => (tid && hasAccountant ? loadAccountant(tid, accYm) : Promise.resolve(null)), [tid, accYm, hasAccountant]);
+
+  const run = async (key: string, make: () => Promise<{ blob: Blob; fileName: string }>, share: boolean) => {
+    setBusy(key);
+    try {
+      const file = await make();
+      const how = await deliverPdf(file, share);
+      if (how === 'downloaded') toast.success('PDF baixado');
+    } catch (e: any) {
+      toast.error(e?.message || 'Não foi possível gerar o PDF agora.');
+    } finally { setBusy(null); }
+  };
 
   return (
     <FeatureGate feature="tab_reports">
-    <div className="animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Relatórios</h1>
-        <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Indicadores de desempenho do espaço</p>
-      </div>
+      <div className="min-w-0 space-y-4">
+        <div>
+          <h1 className="text-[26px] font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Relatórios</h1>
+          <p className="text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Confira os números e baixe o PDF pronto para guardar, imprimir ou mandar pelo WhatsApp.</p>
+        </div>
 
-      <Tabs defaultValue="geral" className="space-y-6">
-        <TabsList className="grid w-full max-w-md grid-cols-3">
-          <TabsTrigger value="geral">Geral</TabsTrigger>
-          <TabsTrigger value="evolucao" className="gap-1.5"><TrendingUp size={14} /> Evolução</TabsTrigger>
-          <TabsTrigger value="origem" className="gap-1.5"><Globe size={14} /> Origem</TabsTrigger>
-        </TabsList>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <ReportCard i={0} icon={<Wallet size={22} />} tone="var(--fc-income)" title="Financeiro do mês"
+                      description="Entradas, despesas por categoria e saldo do mês escolhido."
+                      picker={<MonthPicker value={finYm} onChange={setFinYm} />}
+                      loading={fin.loading} error={fin.error} busy={busy === 'fin'}
+                      onDownload={(s) => rt && run('fin', () => financePdf(rt, finYm, fin.data || undefined), s)}
+                      stats={fin.data && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <Stat label="Entradas"><Money value={fin.data.totalEntradas} tone="income" /></Stat>
+                          <Stat label="Despesas pagas"><Money value={fin.data.totalPagas} tone="expense" /></Stat>
+                          <div className="col-span-2"><Stat label="Saldo do mês"><Money value={fin.data.saldo} tone="auto" /></Stat></div>
+                        </div>
+                      )}>
+            {fin.data && <p className="text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>{fin.data.entradas.length} {fin.data.entradas.length === 1 ? 'entrada' : 'entradas'} e {fin.data.despesas.length} {fin.data.despesas.length === 1 ? 'despesa' : 'despesas'} no mês.</p>}
+          </ReportCard>
 
-        {/* ══════ ABA GERAL ══════ */}
-        <TabsContent value="geral" className="space-y-6">
-          <div className="flex justify-stretch md:justify-end">
-            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="h-9 w-full text-sm rounded-lg md:w-[200px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {monthOptions.map((o) => (
-                  <SelectItem key={o.value} value={o.value} className="capitalize">{o.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* KPI Cards */}
-          <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 stagger-fade-in">
-            <div className="stat-card">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="rounded-full bg-primary/10 p-2"><CalendarDays size={14} className="text-primary" /></div>
-                <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Visitas no mês</p>
-              </div>
-              <p className="text-3xl font-display font-bold tracking-tight">{formatCompactNumber(stats.monthVisits)}</p>
-            </div>
-            <div className="stat-card">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="rounded-full bg-success/10 p-2"><Percent size={14} className="text-success" /></div>
-                <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Conversão</p>
-              </div>
-              <p className="text-3xl font-display font-bold text-success tracking-tight">{stats.conversionRate}%</p>
-              <p className="text-[10px] text-muted-foreground mt-1">
-                {formatCompactNumber(stats.converted)} de {formatCompactNumber(stats.confirmedVisits)} visitas
+          <ReportCard i={1} icon={<CalendarRange size={22} />} tone="var(--fc-contract)" title="Locações futuras"
+                      description="Todas as datas já reservadas a partir de hoje, com o que já foi pago e o que falta."
+                      loading={fut.loading} error={fut.error} busy={busy === 'fut'}
+                      onDownload={(s) => rt && run('fut', () => futurePdf(rt, fut.data || undefined), s)}
+                      stats={fut.data && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <Stat label="Reservas">{fut.data.rows.length}</Stat>
+                          <Stat label="Valor total"><Money value={fut.data.total} /></Stat>
+                          <Stat label="Já recebido"><Money value={fut.data.paid} tone="income" /></Stat>
+                          <Stat label="Falta receber"><Money value={fut.data.due} tone="expense" /></Stat>
+                        </div>
+                      )}>
+            {fut.data && fut.data.rows[0] && (
+              <p className="text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
+                Próxima: {new Date(fut.data.rows[0].date + 'T12:00:00').toLocaleDateString('pt-BR')} · {fut.data.rows[0].client}
               </p>
-            </div>
-            <div className="stat-card">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="rounded-full bg-success/10 p-2"><DollarSign size={14} className="text-success" /></div>
-                <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Faturamento</p>
-              </div>
-              <p className="text-2xl font-display font-bold text-success tracking-tight">{fmt(stats.totalRevenue)}</p>
-            </div>
-            <div className="stat-card">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="rounded-full bg-accent p-2"><TrendingUp size={14} className="text-foreground" /></div>
-                <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Ticket médio</p>
-              </div>
-              <p className="text-2xl font-display font-bold tracking-tight">{fmt(stats.avgTicket)}</p>
-            </div>
-          </div>
+            )}
+          </ReportCard>
 
-          {/* Charts */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="card-premium p-6">
-              <h2 className="font-display text-lg font-semibold mb-1">Receita mensal</h2>
-              <p className="text-xs text-muted-foreground mb-6">Últimos 6 meses</p>
-              <div className="h-[280px]">
-                {chartData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={chartData} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
-                      <Tooltip formatter={(value: number) => fmt(value)} contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px", fontSize: "12px" }} />
-                      <Bar dataKey="receita" name="Receita" fill="hsl(var(--success))" radius={[8, 8, 0, 0]} barSize={28} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Sem dados</div>
-                )}
-              </div>
-            </div>
-
-            <div className="card-premium p-6">
-              <h2 className="font-display text-lg font-semibold mb-1">Visitas vs Contratos</h2>
-              <p className="text-xs text-muted-foreground mb-6">Últimos 6 meses</p>
-              <div className="h-[280px]">
-                {chartData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={chartData} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                      <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px", fontSize: "12px" }} />
-                      <Legend wrapperStyle={{ fontSize: "11px", paddingTop: "12px" }} />
-                      <Bar dataKey="visitas" name="Visitas" fill="hsl(var(--primary))" radius={[8, 8, 0, 0]} barSize={20} />
-                      <Bar dataKey="contratos" name="Contratos" fill="hsl(var(--success))" radius={[8, 8, 0, 0]} barSize={20} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Sem dados</div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Events by type + Top days */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="card-premium p-6">
-              <h2 className="font-display text-lg font-semibold mb-5">Eventos por tipo</h2>
-              {stats.eventTypes.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-8 text-center">Nenhum evento neste mês</p>
-              ) : (
-                <div className="space-y-3">
-                  {stats.eventTypes.map((et, i) => (
-                    <div key={et.type} className="flex items-center gap-3">
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-sm font-medium">{et.type}</span>
-                          <span className="text-xs text-muted-foreground">{et.count} evento{et.count > 1 ? "s" : ""}</span>
+          <ReportCard i={2} icon={<Landmark size={22} />} tone="var(--fc-receivable)" title="Relatório para o contador"
+                      description="Recebido no mês (caixa), festas do mês (competência), clientes com CPF e despesas — o que a contabilidade pede."
+                      picker={hasAccountant ? <MonthPicker value={accYm} onChange={setAccYm} /> : undefined}
+                      loading={acc.loading} error={acc.error} busy={busy === 'acc'}
+                      onDownload={(s) => rt && run('acc', () => accountantPdf(rt, accYm, acc.data || undefined), s)}
+                      locked={hasAccountant ? undefined : (
+                        <div className="mt-auto rounded-2xl p-4 text-center" style={{ background: 'color-mix(in oklab, var(--fc-text-900) 4%, transparent)' }}>
+                          <Lock size={20} className="mx-auto mb-2" style={{ color: 'var(--fc-text-500)' }} />
+                          <p className="text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>Disponível no plano Elite</p>
+                          <p className="mt-1 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>O relatório mensal pronto para mandar ao contador, com os dois regimes de receita.</p>
+                          <button type="button" onClick={() => navigate(`/${tenant?.slug}/settings?tab=plan`)}
+                                  className="mt-3 h-11 rounded-full px-5 text-[14px] font-bold text-white" style={{ background: 'var(--fc-primary)' }}>Conhecer o Elite</button>
                         </div>
-                        <div className="h-2 rounded-full bg-secondary overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{
-                              width: `${Math.min(100, (et.count / stats.totalEvents) * 100)}%`,
-                              backgroundColor: COLORS[i % COLORS.length],
-                            }}
-                          />
+                      )}
+                      stats={acc.data && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <Stat label="Recebido (caixa)"><Money value={acc.data.caixa} tone="income" /></Stat>
+                          <Stat label="Festas (competência)"><Money value={acc.data.competencia} /></Stat>
+                          <Stat label="Outras entradas"><Money value={acc.data.outrasTotal} /></Stat>
+                          <Stat label="Despesas pagas"><Money value={acc.data.despesasTotal} tone="expense" /></Stat>
                         </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                      )}>
+            {acc.data && <p className="text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>{acc.data.festas.length} {acc.data.festas.length === 1 ? 'festa' : 'festas'} e {acc.data.recebimentos.length} {acc.data.recebimentos.length === 1 ? 'recebimento' : 'recebimentos'} no mês.</p>}
+          </ReportCard>
+        </div>
 
-            <div className="card-premium p-6">
-              <h2 className="font-display text-lg font-semibold mb-5">Dias mais utilizados</h2>
-              {stats.topDays.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-8 text-center">Nenhum evento neste mês</p>
-              ) : (
-                <div className="space-y-4">
-                  {stats.topDays.map((d) => (
-                    <div key={d.day} className="flex items-center gap-3">
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-sm font-medium">{d.day}</span>
-                          <span className="text-xs text-muted-foreground">{d.count} evento{d.count > 1 ? "s" : ""}</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-secondary overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-primary transition-all duration-500"
-                            style={{ width: `${Math.min(100, (d.count / stats.totalEvents) * 100)}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Events list */}
-          <div className="card-premium">
-            <div className="px-6 py-4">
-              <h2 className="font-display text-lg font-semibold">Eventos do mês</h2>
-            </div>
-            <div className="border-t border-border">
-              {stats.monthContracts.length === 0 ? (
-                <p className="px-6 py-12 text-center text-sm text-muted-foreground">Nenhum evento agendado neste mês</p>
-              ) : (
-                <div className="divide-y divide-border/60">
-                  {stats.monthContracts.map((c) => (
-                    <div key={c.id} className="flex items-center gap-4 px-6 py-4 hover:bg-secondary/30 transition-colors">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{clientMap[c.clientId] || "—"}</p>
-                        <p className="text-xs text-muted-foreground">{c.eventType}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-sm font-medium tabular-nums">{formatDateBR(c.eventDate)}</p>
-                        <p className="text-xs text-muted-foreground tabular-nums">{fmt(c.totalValue)}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </TabsContent>
-
-        {/* ══════ ABA EVOLUÇÃO ══════ */}
-        <TabsContent value="evolucao" className="space-y-6">
-          <EvolutionTab contracts={contracts} payments={payments} visits={visits} allExpenses={allExpenses} clientMap={clientMap} />
-        </TabsContent>
-
-        {/* ══════ ABA ORIGEM ══════ */}
-        <TabsContent value="origem">
-          <OriginReports visits={visits as Visit[]} contracts={contracts} />
-        </TabsContent>
-
-      </Tabs>
-    </div>
+        <p className="flex items-center gap-2 px-1 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
+          <FileSpreadsheet size={14} /> Os PDFs saem com a logo e a cor do seu espaço. O CNPJ entra no rodapé quando está preenchido em Configurações → Seu espaço.
+        </p>
+      </div>
     </FeatureGate>
   );
 }

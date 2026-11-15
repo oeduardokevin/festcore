@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Home, Calendar, CalendarClock, Users, Receipt, FileText, Wallet, Sparkles,
-  BarChart3, Globe, Settings,
+  BarChart3, Globe, Settings, Activity,
 } from 'lucide-react';
 
 // Menu do sistema: nome simples + uma frase dizendo para que serve cada tela.
@@ -42,13 +42,14 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Crescer',
     items: [
-      { to: '/reports', label: 'Relatórios', hint: 'Resultados do período, prontos para baixar em PDF', icon: BarChart3, feature: 'tab_reports' },
+      { to: '/reports', label: 'Relatórios', hint: 'Financeiro do mês, locações futuras e relatório do contador em PDF', icon: BarChart3, feature: 'tab_reports' },
     ],
   },
   {
     title: 'Seu site',
     items: [
-      { to: '/site', label: 'Site de reservas', hint: 'Seu link público: datas, valores, fotos, vídeos e visitas', icon: Globe },
+      { to: '/site', label: 'Site de reservas', hint: 'Monte seu site com modelos ou com a IA, com prévia ao vivo', icon: Globe },
+      { to: '/site-metrics', label: 'Métricas do site', hint: 'Quantas pessoas visitam seu site, de onde vêm e o que fazem', icon: Activity, feature: 'site_metrics' },
     ],
   },
 ];

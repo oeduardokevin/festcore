@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import { track } from "@/lib/track";
 import { publicPath } from "@/lib/hosts";
 import { useSearchParams, useParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
@@ -509,6 +510,7 @@ export default function SignContract() {
                 }).catch(() => {});
               }
               setSigned(true);
+              track("contrato_assinado");
             }}
           />
         )}

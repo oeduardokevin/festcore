@@ -7,6 +7,8 @@ import {
   QrCode, Users, Bell, BarChart3, Globe, Check, ShieldCheck, Smartphone, Menu, X, ChevronDown, ScanLine, Camera,
 } from 'lucide-react';
 import PhoneMock from './PhoneMock';
+import AiSiteShowcase from './AiSiteShowcase';
+import { track } from '@/lib/track';
 import { type Cycle, type PlanInfo } from '@/lib/plans';
 import { ComparisonTable, CycleToggle, Guarantees, PlanCards, type PlanAction } from '@/components/billing/PricingTable';
 import { trackLead } from '@/lib/tracking';
@@ -78,6 +80,7 @@ export default function Landing() {
   const heroStep = useAutoStep(4);
   const [cycle, setCycle] = useState<Cycle>('monthly');
   const [menu, setMenu] = useState(false);
+  useEffect(() => { track('pagina', 'inicio'); }, []);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [scrolled, setScrolled] = useState(false);
 
@@ -132,6 +135,7 @@ export default function Landing() {
 
   const nav = [
     { href: '#como-funciona', label: 'Como funciona' },
+    { href: '#site-com-ia', label: 'Site com IA' },
     { href: '#recursos', label: 'Recursos' },
     { href: '#planos', label: 'Planos' },
     { href: '#duvidas', label: 'Dúvidas' },
@@ -262,6 +266,9 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ─── Diferencial: site montado pela IA ─── */}
+      <AiSiteShowcase cta={<CTA where="site-ia">Quero meu site com IA</CTA>} />
+
       {/* ─── Recursos ─── */}
       <section id="recursos" className="px-5 py-24">
         <div className="mx-auto max-w-6xl">
@@ -302,7 +309,7 @@ export default function Landing() {
           <div data-stagger className="mt-12 grid gap-6 md:grid-cols-3">
             {[
               { n: '1', t: 'Crie sua conta grátis', d: 'Nome, e-mail, o nome do espaço e o WhatsApp. Leva 1 minuto e não pede cartão.' },
-              { n: '2', t: 'Coloque a cara do seu espaço', d: 'Logo, cores, valores e dias de festa. O site de reservas fica pronto na hora.' },
+              { n: '2', t: 'Deixe a IA montar seu site', d: 'Envie a logo, as fotos e os valores. A IA monta o site de reservas com a cara do seu espaço, e você ajusta o que quiser.' },
               { n: '3', t: 'Mande o link aos clientes', d: 'No WhatsApp, no Instagram e nos anúncios. As reservas chegam com contrato e sinal.' },
             ].map((s) => (
               <div key={s.n} className="relative rounded-3xl p-7" style={{ background: '#F9F9FF', border: '1px solid #EEF0FD' }}>

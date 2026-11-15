@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { track } from "@/lib/track";
 import { tenantWhatsapp } from "@/lib/publicSite";
 import { useParams } from "react-router-dom";
 import { MessageCircle, Users, Calendar, Sparkles, PartyPopper } from "lucide-react";
@@ -30,6 +31,7 @@ export default function BudgetPublicView() {
       const b = await getBudgetByToken(token);
       if (!b) { setNotFound(true); setLoading(false); return; }
       setBudget(b);
+      track("orcamento_aberto");
       setItems(await getBudgetItemsByToken(token));
       setLoading(false);
     };

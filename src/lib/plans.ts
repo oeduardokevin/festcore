@@ -26,7 +26,7 @@ export const PLANS: PlanInfo[] = [
     yearly: 890,
     users: 2,
     highlights: [
-      'Site de reservas com a sua marca',
+      'Site de reservas montado pela IA, com modelos prontos',
       'Reserva online com Pix do sinal',
       'Contrato digital assinado no celular',
       'Agenda, visitas e clientes',
@@ -47,7 +47,7 @@ export const PLANS: PlanInfo[] = [
     highlights: ['Tudo do Essencial, e mais:'],
     whyMore: [
       { title: 'Orçamentos', gain: 'envie propostas com link para o cliente aprovar' },
-      { title: 'Relatórios em PDF', gain: 'o resultado do mês pronto em 1 clique' },
+      { title: 'Relatórios em PDF', gain: 'financeiro do mês e locações futuras prontos em 1 clique' },
       { title: 'Até 5 usuários', gain: 'sua equipe trabalhando junto no sistema' },
       { title: 'Site sem a marca FestCore', gain: 'só a marca do seu espaço para o cliente' },
       { title: 'Cartão de crédito no sinal', gain: 'o cliente parcela pelo Mercado Pago', soon: true },
@@ -64,6 +64,8 @@ export const PLANS: PlanInfo[] = [
     users: 15,
     highlights: ['Tudo do Impulso, e mais:'],
     whyMore: [
+      { title: 'Relatório para o contador', gain: 'caixa, competência e clientes com CPF do mês, pronto para enviar' },
+      { title: 'Métricas do site', gain: 'veja quantas pessoas visitam seu site, de onde vêm e quantas agendam' },
       { title: 'Consultor financeiro com IA', gain: 'pergunte sobre caixa, agenda e clientes e receba dicas com os seus números' },
       { title: 'Suporte prioritário', gain: 'sua mensagem é atendida primeiro' },
       { title: 'Até 15 usuários', gain: 'a equipe toda no sistema' },
@@ -87,6 +89,8 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
     group: 'Site de reservas',
     rows: [
       { label: 'Site com a marca do seu espaço', values: [true, true, true] },
+      { label: 'Site montado pela IA, modelos prontos e prévia ao vivo', values: [true, true, true] },
+      { label: 'Métricas do site (visitas, origem, funil)', values: [false, false, true] },
       { label: 'Datas livres e reserva online', values: [true, true, true] },
       { label: 'Pix do sinal na reserva', values: [true, true, true] },
       { label: 'Agendamento de visitas', values: [true, true, true] },
@@ -108,6 +112,7 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
     group: 'Agenda e equipe',
     rows: [
       { label: 'Agenda de eventos e visitas', values: [true, true, true] },
+      { label: 'Bloquear datas (manutenção, uso próprio)', values: [true, true, true] },
       { label: 'Usuários', values: ['2', '5', '15'] },
       { label: 'Funcionários e pagamentos', hint: 'Em breve', values: [false, true, true] },
       { label: 'Sincronizar com o Google Agenda', hint: 'Em breve', values: [false, true, true] },
@@ -117,7 +122,8 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
     group: 'Financeiro',
     rows: [
       { label: 'Entradas, despesas e saldo', values: [true, true, true] },
-      { label: 'Relatórios em PDF', values: [false, true, true] },
+      { label: 'Relatórios em PDF (financeiro do mês e locações futuras)', values: [false, true, true] },
+      { label: 'Relatório para o contador', values: [false, false, true] },
       { label: 'Leitura de comprovantes por IA', values: [true, true, true] },
       { label: 'Consultor financeiro com IA', values: [false, false, true] },
       { label: 'Extratos e contratos em PDF por IA', hint: 'Em breve', values: [false, false, true] },

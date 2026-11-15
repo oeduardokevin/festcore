@@ -3,8 +3,9 @@ import {
   ChevronLeft, ChevronRight, Plus, X,
   Calendar, Clock, Users, Phone,
   FileText, MapPin, CheckCircle2,
-  CalendarClock, Tag, PartyPopper
+  CalendarClock, Tag, PartyPopper, Ban
 } from 'lucide-react';
+import { BlockDateSheet, blockLabel, type DateBlock } from '@/components/agenda/BlockDateSheet';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Money, PillTabs, Tile } from '@/components/kit/finora';
@@ -54,6 +55,8 @@ export default function Agenda() {
   const [selectedEvent, setSelectedEvent] = useState<AgendaEvent | null>(null);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [view, setView] = useState<'month' | 'list'>('month');
+  const [blocks, setBlocks] = useState<DateBlock[]>([]);
+  const [blockSheet, setBlockSheet] = useState<{ open: boolean; date?: string | null; editing?: DateBlock | null }>({ open: false });
 
   const year  = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -65,7 +68,7 @@ export default function Agenda() {
     const startDate = new Date(year, month, 1).toISOString().split('T')[0];
     const endDate   = new Date(year, month + 1, 0).toISOString().split('T')[0];
 
-    const [{ data: visits }, { data: contracts }] = await Promise.all([
+    const [{ data: visits }, { data: contracts }, { data: blockRows }] = await Promise.all([
       supabase.from('visits')
         .select('*, clients(name, phone)')
         .eq('tenant_id', tenant.id)
@@ -78,7 +81,15 @@ export default function Agenda() {
         .gte('event_date', startDate)
         .lte('event_date', endDate)
         .not('event_date', 'is', null),
+
+      (supabase as any).from('date_blocks')
+        .select('id, start_date, end_date, kind, note, block_visits')
+        .eq('tenant_id', tenant.id)
+        .lte('start_date', endDate)
+        .gte('end_date', startDate)
+        .order('start_date'),
     ]);
+    setBlocks((blockRows as DateBlock[] | null) ?? []);
 
     const allEvents: AgendaEvent[] = [
       ...(visits ?? []).filter((v: any) => !isCancelledStatus(v.status)).map((v: any) => ({
@@ -146,7 +157,10 @@ export default function Agenda() {
     return Array.isArray(d) && d.length ? d.map(Number) : [5, 6, 0];
   })();
   const contractDays = new Set(events.filter(e => e.type === 'contract').map(e => new Date(e.date + 'T12:00:00').getDate()));
-  const isFreeDay = (day: number) => eventDays.includes(new Date(year, month, day).getDay()) && !contractDays.has(day) && !isPast(day);
+  const isoOf = (day: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const blockOf = (day: number) => { const iso = isoOf(day); return blocks.find(b => b.start_date <= iso && b.end_date >= iso) || null; };
+  const isFreeDay = (day: number) => eventDays.includes(new Date(year, month, day).getDay()) && !contractDays.has(day) && !isPast(day) && !blockOf(day);
+  const openBlock = (date?: string | null, editing?: DateBlock | null) => setBlockSheet({ open: true, date, editing: editing ?? null });
   const freeDays = Array.from({ length: daysCount }, (_, i) => i + 1).filter(isFreeDay);
   const festas = events.filter(e => e.type === 'contract');
   const visitas = events.filter(e => e.type === 'visit');
@@ -212,6 +226,9 @@ export default function Agenda() {
             <button onClick={nextMonth} aria-label="Próximo mês" className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-black/[0.05]"><ChevronRight size={18} /></button>
           </div>
           <button onClick={() => { setSelectedDay(null); setCurrentDate(new Date()); }} className="fc-chip-btn h-12" style={{ color: 'var(--fc-primary)' }}>Hoje</button>
+          <button onClick={() => openBlock(selectedDay ? isoOf(selectedDay) : null)} className="fc-chip-btn h-12 gap-1.5" style={{ color: 'var(--fc-text-700)' }} aria-label="Bloquear data">
+            <Ban size={16} /> <span className="hidden sm:inline">Bloquear data</span>
+          </button>
         </div>
       </div>
 
@@ -237,6 +254,7 @@ export default function Agenda() {
           <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'var(--fc-contract)' }} />Festa</span>
           <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'var(--fc-receivable)' }} />Visita</span>
           <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full border-2 border-dashed" style={{ borderColor: 'var(--fc-income)' }} />Dia livre</span>
+          <span className="flex items-center gap-1.5"><i className="fc-blocked h-2.5 w-2.5 rounded-full" />Bloqueado</span>
         </div>
       </div>
 
@@ -273,10 +291,11 @@ export default function Agenda() {
                   const td = isToday(day);
                   const free = isFreeDay(day);
                   const hasFesta = dayEvts.some(e => e.type === 'contract');
+                  const blk = blockOf(day);
                   return (
                     <button key={day} type="button" onClick={() => selectDay(day)} aria-pressed={sel}
-                            aria-label={`${day} de ${MONTH_NAMES[month]}: ${dayEvts.length ? `${dayEvts.length} compromisso(s)` : free ? 'dia de festa livre' : 'sem compromissos'}`}
-                            className="relative flex aspect-square min-w-0 flex-col items-stretch rounded-2xl p-1 text-left transition md:aspect-auto md:h-24 md:p-1.5"
+                            aria-label={`${day} de ${MONTH_NAMES[month]}: ${dayEvts.length ? `${dayEvts.length} compromisso(s)` : blk ? `bloqueado (${blockLabel(blk.kind)})` : free ? 'dia de festa livre' : 'sem compromissos'}`}
+                            className={`relative flex aspect-square min-w-0 flex-col items-stretch rounded-2xl p-1 text-left transition md:aspect-auto md:h-24 md:p-1.5 ${blk ? 'fc-blocked' : ''}`}
                             style={{
                               background: sel ? 'color-mix(in oklab, var(--fc-primary) 12%, transparent)' : hasFesta ? 'color-mix(in oklab, var(--fc-contract) 6%, transparent)' : 'transparent',
                               outline: free && !sel ? '1.5px dashed color-mix(in oklab, var(--fc-income) 55%, transparent)' : sel ? '2px solid var(--fc-primary)' : 'none',
@@ -288,6 +307,7 @@ export default function Agenda() {
                       {/* celular: bolinhas · computador: nomes */}
                       <span className="mt-auto flex justify-center gap-0.5 pb-0.5 md:hidden">
                         {dayEvts.slice(0, 3).map(e => <i key={e.id} className="h-1.5 w-1.5 rounded-full" style={{ background: tone(e.type).fg }} />)}
+                        {blk && !dayEvts.length && <Ban size={10} style={{ color: 'var(--fc-text-500)' }} aria-hidden />}
                       </span>
                       <span className="hidden min-w-0 space-y-0.5 md:block">
                         {dayEvts.slice(0, 2).map(e => (
@@ -297,6 +317,7 @@ export default function Agenda() {
                         ))}
                         {dayEvts.length > 2 && <span className="block px-1 text-[10.5px] font-semibold" style={{ color: 'var(--fc-text-300)' }}>+{dayEvts.length - 2}</span>}
                         {!dayEvts.length && free && <span className="block px-1 text-[10.5px] font-bold" style={{ color: 'var(--fc-income)' }}>livre</span>}
+                        {blk && <span className="block truncate px-1 text-[10.5px] font-bold" style={{ color: 'var(--fc-text-500)' }}>{blockLabel(blk.kind)}</span>}
                       </span>
                     </button>
                   );
@@ -317,15 +338,35 @@ export default function Agenda() {
                     </div>
                     <button onClick={() => setSelectedDay(null)} aria-label="Fechar dia" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/[0.05]"><X size={17} /></button>
                   </div>
+                  {blockOf(selectedDay) && (() => { const b = blockOf(selectedDay)!; return (
+                    <button type="button" onClick={() => openBlock(null, b)}
+                            className="fc-blocked mb-2 flex w-full items-center gap-3 rounded-2xl p-3 text-left">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: 'var(--fc-surface)', color: 'var(--fc-text-700)' }}><Ban size={18} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>Bloqueado · {blockLabel(b.kind)}</span>
+                        <span className="block truncate text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
+                          {b.start_date === b.end_date ? 'Só este dia' : `${new Date(b.start_date + 'T12:00:00').toLocaleDateString('pt-BR')} a ${new Date(b.end_date + 'T12:00:00').toLocaleDateString('pt-BR')}`}{b.note ? ` · ${b.note}` : ''}
+                        </span>
+                      </span>
+                      <ChevronRight size={16} style={{ color: 'var(--fc-text-300)' }} />
+                    </button>
+                  ); })()}
                   {dayEvents.length ? (
                     <div className="-mx-1">{dayEvents.map(evt => <EventRow key={evt.id} evt={evt} />)}</div>
-                  ) : (
+                  ) : blockOf(selectedDay) ? null : (
                     <div className="py-6 text-center">
                       <p className="text-[14px] font-semibold" style={{ color: isFreeDay(selectedDay) ? 'var(--fc-income)' : 'var(--fc-text-500)' }}>
                         {isFreeDay(selectedDay) ? 'Dia de festa livre 🎈' : 'Nenhum compromisso neste dia.'}
                       </p>
                       {isFreeDay(selectedDay) && <p className="mt-1 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>Ótimo para oferecer a quem está procurando data.</p>}
                     </div>
+                  )}
+                  {!blockOf(selectedDay) && !isPast(selectedDay) && (
+                    <button type="button" onClick={() => openBlock(isoOf(selectedDay))}
+                            className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl border text-[13.5px] font-bold"
+                            style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)' }}>
+                      <Ban size={15} /> Bloquear este dia
+                    </button>
                   )}
                 </>
               ) : (
@@ -351,6 +392,8 @@ export default function Agenda() {
       <AnimatePresence>
         {selectedEvent && <EventDetailModal key="evt" event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
       </AnimatePresence>
+      <BlockDateSheet open={blockSheet.open} initialDate={blockSheet.date} editing={blockSheet.editing}
+                      onClose={() => setBlockSheet({ open: false })} onSaved={loadEvents} />
     </div>
   );
 }
