@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { parseLocalDate, formatDateBR } from "@/lib/dateUtils";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Eye, Pencil, Upload, Trash2, CalendarDays, FileText, CalendarCheck, Activity, Check, ChevronsUpDown, MapPin, Filter } from "lucide-react";
+import { Plus, Search, Eye, Pencil, Upload, Trash2, CalendarDays, FileText, CalendarCheck, Activity, Check, ChevronsUpDown, MapPin, Filter, X, AlertTriangle } from "lucide-react";
+import { Money, Tile } from "@/components/kit/finora";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 import { Badge } from "@/components/ui/badge";
@@ -176,9 +177,12 @@ export default function Contracts() {
 
   const filtered = contracts.filter((c) => {
     const client = clientMap[c.clientId];
-    const matchSearch = !search ||
-      (client?.name || "").toLowerCase().includes(search.toLowerCase()) ||
-      (client?.cpf || "").includes(search);
+    const nq = (t: string) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const digits = search.replace(/\D/g, "");
+    const matchSearch = !search.trim() ||
+      nq(client?.name || "").includes(nq(search.trim())) ||
+      nq(c.eventType || "").includes(nq(search.trim())) ||
+      (digits.length >= 2 && ((client?.cpf || "").replace(/\D/g, "").includes(digits) || (client?.phone || "").replace(/\D/g, "").includes(digits)));
 
     let matchStatus = true;
     if (statusFilter === "created_today") {
@@ -358,269 +362,181 @@ export default function Contracts() {
 
   const activeContracts = contracts.filter((c) => c.status !== "cancelled" && c.status !== "expired").length;
 
+  const live = contracts.filter((c) => c.status !== "cancelled" && c.status !== "expired");
+  const totals = {
+    contracted: live.reduce((s, c) => s + (Number(c.totalValue) || 0), 0),
+    received: live.reduce((s, c) => s + Math.max(0, (Number(c.totalValue) || 0) - (Number(c.remainingValue) || 0)), 0),
+    remaining: live.reduce((s, c) => s + Math.max(0, Number(c.remainingValue) || 0), 0),
+    awaiting: contracts.filter((c) => c.status === "awaiting_signature" || c.status === "awaiting_documents").length,
+  };
+  const statusChips = [
+    { value: "all", label: "Todos" },
+    { value: "active_only", label: `Ativos (${activeContracts})` },
+    { value: "awaiting_signature", label: "Aguardando assinatura" },
+    { value: "signed", label: "Assinados" },
+    { value: "confirmed", label: "Confirmados" },
+    { value: "created_month", label: `Fechados este mês (${contractsThisMonth})` },
+    { value: "cancelled", label: "Cancelados" },
+  ];
+  const paymentChips = [
+    { value: "all", label: "Todos os pagamentos" },
+    { value: "sinal_pendente", label: "Sinal pendente" },
+    { value: "pending_urgent", label: "Festa em 7 dias sem quitar" },
+    { value: "paid_full", label: "Quitados" },
+  ];
+  const statusTone = (st: string) =>
+    st === "cancelled" || st === "expired" ? { bg: "#FEF3F2", fg: "#B42318" }
+    : st === "signed" || st === "confirmed" ? { bg: "#ECFDF3", fg: "#027A48" }
+    : { bg: "#FFFAEB", fg: "#B54708" };
+
   return (
-    <div className="animate-fade-in space-y-6">
-      {!isMobile && (
-        <div className="fc-reveal flex items-start justify-between">
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Contratos</h1>
-            <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>Gestão de contratos e eventos</p>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={() => setImportOpen(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border transition-colors"
-                    style={{ color: 'var(--fc-text-700)', background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
-              <Upload size={15} /> Importar PDF
-            </button>
-            <button onClick={openNew}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#5B50F0] hover:bg-[#4F46E5] shadow-sm transition-colors">
-              <Plus size={15} /> Novo contrato
-            </button>
-          </div>
+    <div className="space-y-4">
+      {/* Topo */}
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-extrabold tracking-tight" style={{ color: "var(--fc-text-900)" }}>Contratos</h1>
+          <p className="text-[13.5px]" style={{ color: "var(--fc-text-500)" }}>Contratos, assinaturas e pagamentos de cada festa.</p>
         </div>
-      )}
-
-      {/* Stats cards */}
-      <div className="fc-stagger grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          { key: "created_today", value: contractsToday, label: "Hoje", iconBg: 'var(--fc-blue-bg)', iconColor: 'var(--fc-blue)', Icon: CalendarCheck },
-          { key: "created_month", value: contractsThisMonth, label: "Este mês", iconBg: 'var(--fc-green-bg)', iconColor: 'var(--fc-green)', Icon: FileText },
-          { key: "created_last_month", value: contractsLastMonth, label: "Mês anterior", iconBg: 'var(--fc-orange-bg)', iconColor: 'var(--fc-orange)', Icon: CalendarDays },
-          { key: "active_only", value: activeContracts, label: "Ativos", iconBg: 'var(--fc-purple-bg)', iconColor: 'var(--fc-purple)', Icon: Activity },
-        ].map(({ key, value, label, iconBg, iconColor, Icon }) => (
-          <div key={key}
-               className="bg-white rounded-2xl border p-4 cursor-pointer transition-all"
-               style={{
-                 borderColor: statusFilter === key ? '#5B50F0' : '#EAECF0',
-                 boxShadow: statusFilter === key ? '0 0 0 2px #EEF0FD' : 'none',
-               }}
-               onClick={() => setStatusFilter(statusFilter === key ? "all" : key)}>
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: iconBg }}>
-                <Icon size={13} style={{ color: iconColor }} />
-              </div>
-              <span className="text-xs font-medium truncate" style={{ color: 'var(--fc-text-500)' }}>{label}</span>
-              {statusFilter === key && <Badge variant="outline" className="text-[9px] px-1.5 py-0 ml-auto shrink-0">✓</Badge>}
-            </div>
-            <p className="text-2xl font-bold tabular-nums" style={{ color: 'var(--fc-text-900)' }}>{formatCompactNumber(value)}</p>
-          </div>
-        ))}
+        <div className="flex gap-2">
+          <button onClick={() => setImportOpen(true)} aria-label="Importar contrato em PDF"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border px-3.5 text-[14px] font-semibold transition hover:bg-black/[0.03] sm:px-4"
+                  style={{ borderColor: "var(--fc-line)", color: "var(--fc-text-700)", background: "var(--fc-surface)" }}>
+            <Upload size={16} /> <span className="hidden sm:inline">Importar PDF</span>
+          </button>
+          <button onClick={openNew} className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14px] font-bold text-white transition active:scale-[0.97]"
+                  style={{ background: "var(--fc-primary)", boxShadow: "0 10px 24px -12px var(--fc-primary)" }}>
+            <Plus size={17} /> <span className="hidden sm:inline">Novo contrato</span><span className="sm:hidden">Novo</span>
+          </button>
+        </div>
       </div>
 
-      <div className={isMobile ? "flex items-center gap-3" : "flex flex-wrap gap-3"}>
-        <div className={isMobile ? "relative min-w-0 flex-1" : "relative flex-1 min-w-[200px] max-w-sm"}>
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder={isMobile ? "Buscar..." : "Buscar por nome ou CPF"} className="pl-9 h-9 text-sm rounded-lg" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
-        {isMobile ? (
-          <>
-            <Filter size={13} className="shrink-0 text-muted-foreground" />
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-9 w-40 rounded-lg text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {Object.entries(CONTRACT_STATUS_LABELS).map(([k, v]) => (
-                  <SelectItem key={k} value={k}>{v}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </>
-        ) : (
-          <>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[180px] h-9 text-sm rounded-lg">
-                <SelectValue placeholder="Todos os status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os status</SelectItem>
-                {Object.entries(CONTRACT_STATUS_LABELS).map(([k, v]) => (
-                  <SelectItem key={k} value={k}>{v}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={paymentFilter} onValueChange={setPaymentFilter}>
-              <SelectTrigger className={`w-[220px] h-9 text-sm rounded-lg ${paymentFilter !== "all" ? "border-danger/50 bg-danger/5" : ""}`}>
-                <SelectValue placeholder="Todos os pagamentos" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os pagamentos</SelectItem>
-                <SelectItem value="pending_urgent">⚠ Pendentes (próx. 7 dias)</SelectItem>
-                <SelectItem value="sinal_pendente">💰 Sinal pendente</SelectItem>
-                {Object.entries(PAYMENT_STATUS_LABELS).map(([k, v]) => (
-                  <SelectItem key={k} value={k}>{v}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </>
-        )}
+      {/* Dinheiro dos contratos */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <Tile i={0} title="Valor contratado"><Money value={totals.contracted} className="text-[22px] font-extrabold sm:text-[26px]" /></Tile>
+        <Tile i={1} title="Já recebido">
+          <Money value={totals.received} className="text-[22px] font-extrabold sm:text-[26px]" tone="income" />
+          <div className="fc-track mt-2 !h-1.5"><i style={{ width: `${totals.contracted ? (totals.received / totals.contracted) * 100 : 0}%`, background: "var(--fc-income)" }} /></div>
+        </Tile>
+        <Tile i={2} title="Falta receber" onClick={() => { setPaymentFilter("sinal_pendente"); setStatusFilter("all"); }} label="Ver contratos com sinal pendente">
+          <Money value={totals.remaining} className="text-[22px] font-extrabold sm:text-[26px]" />
+        </Tile>
+        <Tile i={3} title="Aguardando assinatura" onClick={() => { setStatusFilter("awaiting_signature"); setPaymentFilter("all"); }} label="Ver contratos aguardando assinatura">
+          <span className="text-[26px] font-extrabold fc-num" style={{ color: totals.awaiting ? "var(--fc-pending)" : "var(--fc-text-900)" }}>{formatCompactNumber(totals.awaiting)}</span>
+        </Tile>
       </div>
 
+      {/* Busca e filtros */}
+      <div className="space-y-2.5">
+        <label className="relative block sm:max-w-md">
+          <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "var(--fc-text-300)" }} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por cliente, telefone, CPF ou tipo de festa" aria-label="Buscar contratos"
+                 className="h-11 w-full rounded-full border bg-white pl-10 pr-10 text-[15px] outline-none transition focus:border-[#5B50F0] focus:ring-4 focus:ring-[#5B50F0]/10 dark:bg-white/5"
+                 style={{ borderColor: "var(--fc-line)", color: "var(--fc-text-900)" }} />
+          {search && (
+            <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full hover:bg-black/[0.05]" style={{ color: "var(--fc-text-500)" }}>
+              <X size={16} />
+            </button>
+          )}
+        </label>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:px-0" style={{ scrollbarWidth: "none" }} role="group" aria-label="Filtrar por situação">
+          {statusChips.map((o) => <button key={o.value} type="button" aria-pressed={statusFilter === o.value} onClick={() => setStatusFilter(o.value)} className="fc-chip-btn">{o.label}</button>)}
+        </div>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:px-0" style={{ scrollbarWidth: "none" }} role="group" aria-label="Filtrar por pagamento">
+          {paymentChips.map((o) => (
+            <button key={o.value} type="button" aria-pressed={paymentFilter === o.value} onClick={() => setPaymentFilter(o.value)} className="fc-chip-btn !min-h-9 !text-[13px]">
+              {o.value === "pending_urgent" && <AlertTriangle size={13} />} {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Lista */}
       {pageLoading ? (
         <TableSkeleton rows={6} cols={5} />
-      ) : isMobile ? (
-        <div className="space-y-3 stagger-fade-in">
-          {filtered.length === 0 ? (
-            <div className="text-center text-muted-foreground py-16 text-sm">
-              <FileText size={40} className="mx-auto mb-3 text-muted-foreground/30" />
-              <p>Nenhum contrato encontrado</p>
-            </div>
+      ) : filtered.length === 0 ? (
+        <div className="fc-tile py-14 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: "var(--fc-primary-lt)", color: "var(--fc-primary)" }}><FileText size={24} /></span>
+          <p className="mt-3 text-[16px] font-extrabold" style={{ color: "var(--fc-text-900)" }}>{contracts.length ? "Nenhum contrato encontrado" : "Nenhum contrato ainda"}</p>
+          <p className="mx-auto mt-1 max-w-sm text-[13.5px]" style={{ color: "var(--fc-text-500)" }}>
+            {contracts.length ? "Tente outra busca ou tire os filtros." : "Crie o primeiro contrato ou receba uma reserva pelo seu site — ele aparece aqui pronto para assinar."}
+          </p>
+          {contracts.length ? (
+            <button type="button" onClick={() => { setSearch(""); setStatusFilter("all"); setPaymentFilter("all"); }} className="mt-4 text-[14px] font-bold" style={{ color: "var(--fc-primary)" }}>Limpar filtros</button>
           ) : (
-            filtered.map((c) => {
-              const isCancelled = c.status === "cancelled" || c.status === "expired";
-              const statusLabel = CONTRACT_STATUS_LABELS[c.status] || c.status;
-              const statusColor = CONTRACT_STATUS_COLORS[c.status] || "";
-              const paymentLabel = PAYMENT_STATUS_LABELS[c.paymentStatus] || c.paymentStatus;
-              const paymentColor = PAYMENT_STATUS_COLORS[c.paymentStatus] || "";
-              const isGuaranteed = (c.status === "signed" || c.status === "confirmed") && c.paymentStatus !== "pending";
-              return (
-                <div key={c.id} className={`rounded-2xl border bg-card shadow-sm transition-all duration-200 overflow-hidden ${isCancelled ? "opacity-50" : ""}`}>
-                  <div className="p-4">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-display font-semibold text-base truncate">{clientMap[c.clientId]?.name || "—"}</p>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <p className="text-xs text-muted-foreground">{c.eventType}</p>
-                          <AttributionBadge origin={c.source} compact />
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <Badge className={`text-[10px] font-semibold border rounded-full px-3 py-1 ${statusColor}`}>
-                          {statusLabel}
-                        </Badge>
-                        <Badge className={`text-[10px] font-medium border rounded-full px-2.5 py-0.5 ${paymentColor}`}>
-                          {paymentLabel}
-                        </Badge>
-                      </div>
-                    </div>
-
-                    {/* Reservation countdown */}
-                    {c.reservedUntil && !isCancelled && (
-                      <div className="mb-3">
-                        <ReservationCountdown reservedUntil={c.reservedUntil} isGuaranteed={isGuaranteed} variant="compact" />
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-2 mb-3">
-                      <div className="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2">
-                        <CalendarDays size={14} className="text-muted-foreground shrink-0" />
-                        <span className="text-sm font-medium">
-                          {formatDateBR(c.eventDate)}
-                          {c.eventDateEnd && <span className="text-xs text-muted-foreground"> – {formatDateBR(c.eventDateEnd)}</span>}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-center rounded-xl bg-primary/8 px-3 py-2">
-                        <span className="text-sm font-display font-bold text-primary">{fmt(c.totalValue)}</span>
-                      </div>
-                    </div>
-
-                    {!isCancelled && (
-                      <div className="grid grid-cols-2 gap-2 mb-3">
-                        <div className="rounded-xl bg-success/8 px-3 py-2 text-center">
-                          <p className="text-[10px] text-muted-foreground uppercase font-medium tracking-wider">Sinal</p>
-                          <p className="text-sm font-bold text-success">{fmt(c.depositValue)}</p>
-                        </div>
-                        <div className="rounded-xl bg-warning/8 px-3 py-2 text-center">
-                          <p className="text-[10px] text-muted-foreground uppercase font-medium tracking-wider">Restante</p>
-                          <p className="text-sm font-bold text-warning">{fmt(c.remainingValue)}</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex border-t border-border">
-                    <button
-                      className="flex-1 flex items-center justify-center gap-1.5 py-3 text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
-                      onClick={() => setDetailId(c.id)}
-                    >
-                      <Eye size={15} /> Detalhes
-                    </button>
-                    {!isCancelled && (
-                      <button
-                        className="flex-1 flex items-center justify-center gap-1.5 py-3 text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors border-l border-border"
-                        onClick={() => openEdit(c)}
-                      >
-                        <Pencil size={15} /> Editar
-                      </button>
-                    )}
-                    <button
-                      className="flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium text-destructive hover:bg-destructive/5 transition-colors border-l border-border"
-                      onClick={() => setDeleteTarget(c)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })
+            <button type="button" onClick={openNew} className="mt-4 inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-bold text-white" style={{ background: "var(--fc-primary)" }}><Plus size={16} /> Novo contrato</button>
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <FcTable>
-            <FcThead>
-              <FcTh>Cliente</FcTh>
-              <FcTh className="hidden sm:table-cell">Data</FcTh>
-              <FcTh className="hidden lg:table-cell text-right">Valor</FcTh>
-              <FcTh>Contrato</FcTh>
-              <FcTh className="hidden md:table-cell">Pagamento</FcTh>
-              <FcTh className="text-center">Ações</FcTh>
-            </FcThead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <FcTr>
-                  <FcTd colSpan={6 as any} className="text-center py-12" style={{ color: 'var(--fc-text-500)' }}>Nenhum contrato encontrado</FcTd>
-                </FcTr>
-              ) : (
-                filtered.map((c) => {
-                  const isCancelled = c.status === "cancelled" || c.status === "expired";
-                  return (
-                    <FcTr key={c.id} className={isCancelled ? "opacity-50" : ""}>
-                      <FcTd>
-                        <div>
-                          <p className="font-semibold" style={{ color: 'var(--fc-text-900)' }}>{clientMap[c.clientId]?.name || "—"}</p>
-                          <div className="flex items-center gap-1.5">
-                            <p className="text-xs" style={{ color: 'var(--fc-text-500)' }}>{c.eventType}</p>
-                            <AttributionBadge origin={c.source} compact />
-                          </div>
-                          {c.visitId && <p className="text-[10px] mt-0.5" style={{ color: 'var(--fc-text-500)' }}>📋 Veio de visita</p>}
-                        </div>
-                      </FcTd>
-                      <FcTd className="hidden sm:table-cell tabular-nums" style={{ color: 'var(--fc-text-500)' }}>
-                        {formatDateBR(c.eventDate)}{c.eventDateEnd && ` – ${formatDateBR(c.eventDateEnd)}`}
-                      </FcTd>
-                      <FcTd className="hidden lg:table-cell text-right font-bold tabular-nums" style={{ color: isCancelled ? 'var(--fc-text-500)' : '#5B50F0' }}>
-                        {isCancelled ? <span className="line-through">{fmt(c.totalValue)}</span> : fmt(c.totalValue)}
-                      </FcTd>
-                      <FcTd>
-                        <ContractStatusSelect contractId={c.id} value={c.status} onChanged={load} />
-                      </FcTd>
-                      <FcTd className="hidden md:table-cell">
-                        <PaymentStatusSelect contractId={c.id} value={c.paymentStatus} isCancelled={isCancelled} onChanged={load} />
-                      </FcTd>
-                      <FcTd>
-                        <div className="flex items-center justify-center gap-1">
-                          <button className="h-8 w-8 rounded-lg flex items-center justify-center transition-colors" style={{ color: 'var(--fc-text-500)' }} onClick={() => setDetailId(c.id)} title="Ver">
-                            <Eye size={15} />
-                          </button>
-                          {!isCancelled && (
-                            <button className="h-8 w-8 rounded-lg flex items-center justify-center transition-colors" style={{ color: 'var(--fc-text-500)' }} onClick={() => openEdit(c)} title="Editar">
-                              <Pencil size={15} />
-                            </button>
-                          )}
-                          <button className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-[#FFF1F3] transition-colors" style={{ color: '#C01048' }} onClick={() => setDeleteTarget(c)} title="Excluir">
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </FcTd>
-                    </FcTr>
-                  );
-                })
-              )}
-            </tbody>
-          </FcTable>
-        </div>
+        <ul className="space-y-2.5" aria-label="Lista de contratos">
+          {filtered.map((c, i) => {
+            const isCancelled = c.status === "cancelled" || c.status === "expired";
+            const total = Number(c.totalValue) || 0;
+            const paid = Math.max(0, total - (Number(c.remainingValue) || 0));
+            const pct = total ? Math.min(100, (paid / total) * 100) : 0;
+            const depositPct = Number(c.depositPercent) || 0;
+            const isGuaranteed = (c.status === "signed" || c.status === "confirmed") && c.paymentStatus !== "pending";
+            const st = statusTone(c.status);
+            const ev = parseLocalDate(c.eventDate);
+            const client = clientMap[c.clientId];
+            return (
+              <li key={c.id} className={`fc-tile fc-rise !p-0 ${isCancelled ? "opacity-60" : ""}`} style={{ ["--i" as string]: Math.min(i, 12) }}>
+                <div className="grid gap-3 p-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-center">
+                  {/* Cliente e festa */}
+                  <button type="button" onClick={() => setDetailId(c.id)} className="flex min-w-0 items-center gap-3 text-left">
+                    <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl" style={{ background: "color-mix(in oklab, var(--fc-contract) 10%, transparent)" }}>
+                      <span className="text-[9.5px] font-extrabold uppercase" style={{ color: "var(--fc-contract)" }}>{ev.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span>
+                      <span className="text-[17px] font-extrabold leading-none" style={{ color: "var(--fc-text-900)" }}>{String(ev.getDate()).padStart(2, "0")}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[15.5px] font-extrabold" style={{ color: "var(--fc-text-900)" }}>{client?.name || "—"}</span>
+                        <AttributionBadge origin={c.source} compact />
+                      </span>
+                      <span className="block truncate text-[12.5px]" style={{ color: "var(--fc-text-500)" }}>
+                        {c.eventType || "Festa"} · {formatDateBR(c.eventDate)}{c.eventDateEnd ? ` – ${formatDateBR(c.eventDateEnd)}` : ""}{c.guestCount ? ` · ${c.guestCount} convidados` : ""}
+                      </span>
+                    </span>
+                  </button>
+
+                  {/* Pagamento */}
+                  <div className="min-w-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <Money value={total} className={`text-[16px] font-extrabold ${isCancelled ? "line-through" : ""}`} />
+                      <span className="text-[12px] font-semibold" style={{ color: pct >= 100 ? "var(--fc-income)" : "var(--fc-text-500)" }}>
+                        {pct >= 100 ? "Quitado" : <>Pago <Money value={paid} className="font-bold" /></>}
+                      </span>
+                    </div>
+                    <div className="relative mt-1.5 h-2 overflow-hidden rounded-full" style={{ background: "rgba(16,24,40,.08)" }} role="img" aria-label={`Pago ${Math.round(pct)}% do contrato`}>
+                      <i className="absolute inset-y-0 left-0 rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: pct >= 100 ? "var(--fc-income)" : pct >= depositPct ? "var(--fc-primary)" : "var(--fc-pending)" }} />
+                      {depositPct > 0 && depositPct < 100 && <span className="absolute inset-y-0 w-0.5 bg-white/90" style={{ left: `${depositPct}%` }} title={`Sinal: ${depositPct}%`} />}
+                    </div>
+                    {!isCancelled && pct < depositPct && <p className="mt-1 text-[11.5px] font-semibold" style={{ color: "var(--fc-pending)" }}>Sinal de <Money value={(total * depositPct) / 100} className="font-bold" /> ainda não foi pago</p>}
+                  </div>
+
+                  {/* Situação e ações */}
+                  <div className="-mb-2 -mt-1 flex items-center gap-2 md:m-0 md:justify-end">
+                    <span className="inline-flex rounded-full px-2.5 py-1 text-[11.5px] font-bold md:hidden" style={{ background: st.bg, color: st.fg }}>{CONTRACT_STATUS_LABELS[c.status] || c.status}</span>
+                    <div className="hidden gap-2 lg:flex">
+                      <ContractStatusSelect contractId={c.id} value={c.status} onChanged={load} />
+                      <PaymentStatusSelect contractId={c.id} value={c.paymentStatus} isCancelled={isCancelled} onChanged={load} />
+                    </div>
+                    <span className="hidden rounded-full px-2.5 py-1 text-[12px] font-bold md:inline-flex lg:hidden" style={{ background: st.bg, color: st.fg }}>{CONTRACT_STATUS_LABELS[c.status] || c.status}</span>
+                    <div className="ml-auto flex items-center md:ml-0">
+                      <button className="grid h-11 w-11 place-items-center rounded-full transition hover:bg-black/[0.05]" style={{ color: "var(--fc-text-500)" }} onClick={() => setDetailId(c.id)} aria-label="Ver detalhes"><Eye size={17} /></button>
+                      {!isCancelled && <button className="grid h-11 w-11 place-items-center rounded-full transition hover:bg-black/[0.05]" style={{ color: "var(--fc-text-500)" }} onClick={() => openEdit(c)} aria-label="Editar"><Pencil size={16} /></button>}
+                      <button className="grid h-11 w-11 place-items-center rounded-full transition hover:bg-[#FFF1F3]" style={{ color: "#C01048" }} onClick={() => setDeleteTarget(c)} aria-label="Excluir"><Trash2 size={16} /></button>
+                    </div>
+                  </div>
+                </div>
+                {c.reservedUntil && !isCancelled && (
+                  <div className="border-t px-4 py-2.5" style={{ borderColor: "var(--fc-line)" }}>
+                    <ReservationCountdown reservedUntil={c.reservedUntil} isGuaranteed={isGuaranteed} variant="compact" />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>

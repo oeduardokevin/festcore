@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Pencil, Trash2, Loader2, Phone, Users, UserPlus, Megaphone, Filter } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2, Phone, Users, UserPlus, Megaphone, Filter, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -140,21 +140,27 @@ export default function Clients() {
 
   const todayKey = saoPauloDay.format(new Date());
 
+  const norm = (t: string) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const monthKey = todayKey.slice(0, 7);
   const filtered = clients.filter((c) => {
-    const query = search.trim().toLowerCase();
+    const raw = search.trim();
+    const query = norm(raw);
+    const digits = raw.replace(/\D/g, "");
     const matchesSearch =
       !query ||
-      c.name.toLowerCase().includes(query) ||
-      c.cpf.includes(query) ||
-      c.phone.includes(query);
+      norm(c.name).includes(query) ||
+      norm(c.email || "").includes(query) ||
+      (digits.length >= 2 && ((c.cpf || "").replace(/\D/g, "").includes(digits) || (c.phone || "").replace(/\D/g, "").includes(digits)));
 
     const matchesOrigin =
       originFilter === "all" ||
       (originFilter === "empty" ? !c.utmSource : c.utmSource === originFilter);
 
+    const created = c.createdAt ? saoPauloDay.format(new Date(c.createdAt)) : "";
     const matchesPeriod =
       periodFilter === "all" ||
-      (periodFilter === "today" && c.createdAt && saoPauloDay.format(new Date(c.createdAt)) === todayKey);
+      (periodFilter === "today" && created === todayKey) ||
+      (periodFilter === "month" && created.startsWith(monthKey));
 
     return matchesSearch && matchesOrigin && matchesPeriod;
   });
@@ -247,223 +253,138 @@ export default function Clients() {
     return c.address || "—";
   };
 
-  const clientStats = useMemo(() => {
-    const spDayMonth = new Intl.DateTimeFormat("pt-BR", {
-      timeZone: "America/Sao_Paulo",
-      day: "2-digit",
-      month: "2-digit",
-    }).format(new Date());
+  const clientStats = useMemo(() => ({
+    total: clients.length,
+    createdToday: clients.filter((c) => c.createdAt && saoPauloDay.format(new Date(c.createdAt)) === todayKey).length,
+    createdMonth: clients.filter((c) => c.createdAt && saoPauloDay.format(new Date(c.createdAt)).startsWith(todayKey.slice(0, 7))).length,
+    fromAds: clients.filter((c) => c.utmSource === "Tráfego Pago").length,
+  }), [clients, saoPauloDay, todayKey]);
 
-    return {
-      total: clients.length,
-      createdToday: clients.filter((client) => {
-        if (!client.createdAt) return false;
-        return saoPauloDay.format(new Date(client.createdAt)) === todayKey;
-      }).length,
-      spDayMonth,
-    };
-  }, [clients, saoPauloDay, todayKey]);
+  const AVATAR = ["#5B50F0", "#12B76A", "#F79009", "#EC4899", "#2E90FA", "#7A5AF8", "#0BA5EC", "#EF6820"];
+  const avatarColor = (name: string) => AVATAR[[...name].reduce((s, ch) => s + ch.charCodeAt(0), 0) % AVATAR.length];
+  const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+  const originChips = [
+    { value: "all", label: "Todos" },
+    ...ORIGIN_OPTIONS.map((o) => ({ value: o, label: o === "Tráfego Pago" ? "Anúncios" : o })),
+    { value: "empty", label: "Sem origem" },
+  ];
+  const periodTiles = [
+    { key: "all", label: "Cadastrados", short: "Total", value: clientStats.total, icon: Users, tone: "var(--fc-primary)" },
+    { key: "month", label: "Novos este mês", short: "Este mês", value: clientStats.createdMonth, icon: UserPlus, tone: "var(--fc-income)" },
+    { key: "today", label: "Novos hoje", short: "Hoje", value: clientStats.createdToday, icon: UserPlus, tone: "var(--fc-receivable)" },
+  ];
 
   return (
-    <div className="animate-fade-in space-y-6">
-      {!isMobile && (
-        <div className="fc-reveal flex items-start justify-between">
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Clientes</h1>
-            <p className="text-sm mt-0.5" style={{ color: 'var(--fc-text-500)' }}>
-              {clients.length} cliente{clients.length !== 1 ? "s" : ""} cadastrado{clients.length !== 1 ? "s" : ""}
-            </p>
-          </div>
-          <button onClick={openNew}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#5B50F0] hover:bg-[#4F46E5] shadow-sm transition-colors">
-            <Plus size={15} /> Novo cliente
-          </button>
+    <div className="space-y-4">
+      {/* Topo */}
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-extrabold tracking-tight" style={{ color: "var(--fc-text-900)" }}>Clientes</h1>
+          <p className="text-[13.5px]" style={{ color: "var(--fc-text-500)" }}>
+            {clients.length} cliente{clients.length !== 1 ? "s" : ""} cadastrado{clients.length !== 1 ? "s" : ""}
+            {clientStats.fromAds > 0 && <> · {clientStats.fromAds} vieram de anúncios</>}
+          </p>
         </div>
-      )}
+        <button onClick={openNew} className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14px] font-bold text-white shadow-sm transition active:scale-[0.97]"
+                style={{ background: "var(--fc-primary)", boxShadow: "0 10px 24px -12px var(--fc-primary)" }}>
+          <Plus size={17} /> <span className="hidden sm:inline">Novo cliente</span><span className="sm:hidden">Novo</span>
+        </button>
+      </div>
 
-      <div className="fc-stagger grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          {
-            key: "total",
-            label: "Clientes cadastrados",
-            value: clientStats.total,
-            icon: Users,
-            iconBg: "var(--fc-green-bg)",
-            iconColor: "var(--fc-green)",
-          },
-          {
-            key: "today",
-            label: `Novos ${clientStats.spDayMonth}`,
-            value: clientStats.createdToday,
-            icon: UserPlus,
-            iconBg: "var(--fc-blue-bg)",
-            iconColor: "var(--fc-blue)",
-          },
-        ].map(({ key, label, value, icon: Icon, iconBg, iconColor }) => {
-          const isActive = periodFilter === key || (key === "total" && periodFilter === "all");
+      {/* Resumo (toca para filtrar) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {periodTiles.map((t, i) => {
+          const on = periodFilter === t.key;
           return (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setPeriodFilter(key === "total" ? "all" : key)}
-            className="bg-white rounded-2xl border p-4 transition-all text-left hover:-translate-y-0.5 hover:shadow-sm"
-            style={{
-              borderColor: isActive ? "#5B50F0" : "#EAECF0",
-              boxShadow: isActive ? "0 0 0 3px rgba(91,80,240,0.08)" : undefined,
-            }}
-          >
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: iconBg }}>
-                <Icon size={13} style={{ color: iconColor }} />
-              </div>
-              <span className="text-xs font-medium truncate" style={{ color: "var(--fc-text-500)" }}>{label}</span>
-            </div>
-            <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--fc-text-900)" }}>{formatCompactNumber(value)}</p>
-          </button>
-        )})}
+            <button key={t.key} type="button" onClick={() => setPeriodFilter(t.key)} aria-pressed={on}
+                    className="fc-tile fc-tile-link fc-rise !p-3 sm:!p-4" style={{ ["--i" as string]: i, ...(on ? { borderColor: t.tone, boxShadow: `0 0 0 3px color-mix(in oklab, ${t.tone} 14%, transparent)` } : {}) }}>
+              <span className="flex items-center gap-1.5 text-[12px] font-semibold sm:text-[13px]" style={{ color: "var(--fc-text-500)" }}>
+                <t.icon size={14} style={{ color: t.tone }} /> <span className="truncate sm:hidden">{t.short}</span><span className="hidden truncate sm:inline">{t.label}</span>
+              </span>
+              <span className="mt-1 block text-[24px] font-extrabold leading-none fc-num sm:text-[28px]" style={{ color: "var(--fc-text-900)" }}>{formatCompactNumber(t.value)}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className={isMobile ? "flex items-center gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-[minmax(260px,1fr)_180px_180px]"}>
-        <div className={isMobile ? "relative min-w-0 flex-1" : "relative"}>
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--fc-text-300)' }} />
-          <Input placeholder="Buscar por nome, CPF ou telefone"
-                 className={isMobile ? "pl-9 h-9 text-sm rounded-lg border-[#EAECF0] bg-white focus:border-[#5B50F0]" : "pl-9 h-10 text-sm rounded-xl border-[#EAECF0] bg-white focus:border-[#5B50F0]"}
-                 value={search} onChange={(e) => setSearch(e.target.value)} />
+      {/* Busca e origem */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <label className="relative block sm:max-w-sm sm:flex-1">
+          <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "var(--fc-text-300)" }} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome, telefone ou CPF" aria-label="Buscar clientes"
+                 className="h-11 w-full rounded-full border bg-white pl-10 pr-10 text-[15px] outline-none transition focus:border-[#5B50F0] focus:ring-4 focus:ring-[#5B50F0]/10 dark:bg-white/5"
+                 style={{ borderColor: "var(--fc-line)", color: "var(--fc-text-900)" }} />
+          {search && (
+            <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full hover:bg-black/[0.05]" style={{ color: "var(--fc-text-500)" }}>
+              <X size={16} />
+            </button>
+          )}
+        </label>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:px-0" style={{ scrollbarWidth: "none" }} role="group" aria-label="Filtrar por origem">
+          {originChips.map((o) => (
+            <button key={o.value} type="button" aria-pressed={originFilter === o.value} onClick={() => setOriginFilter(o.value)} className="fc-chip-btn">
+              {o.value !== "all" && o.value !== "empty" && <Megaphone size={14} />} {o.label}
+            </button>
+          ))}
         </div>
-        {isMobile && <Filter size={13} className="shrink-0 text-muted-foreground" />}
-        <Select value={originFilter} onValueChange={setOriginFilter}>
-          <SelectTrigger className={isMobile ? "h-9 w-40 rounded-lg border-[#EAECF0] bg-white text-xs" : "h-10 rounded-xl border-[#EAECF0] bg-white text-sm"}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{isMobile ? "Todos" : "Todas as origens"}</SelectItem>
-            {ORIGIN_OPTIONS.map((origin) => (
-              <SelectItem key={origin} value={origin}>{origin}</SelectItem>
-            ))}
-            <SelectItem value="empty">Sem origem</SelectItem>
-          </SelectContent>
-        </Select>
-        {!isMobile && (
-          <Select value={periodFilter} onValueChange={setPeriodFilter}>
-            <SelectTrigger className="h-10 rounded-xl border-[#EAECF0] bg-white text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os clientes</SelectItem>
-              <SelectItem value="today">Clientes de hoje</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
       </div>
 
+      {/* Lista */}
       {pageLoading ? (
         <TableSkeleton rows={6} cols={isMobile ? 2 : 5} />
-      ) : isMobile ? (
-        <div className="space-y-3 stagger-fade-in">
-          {filtered.length === 0 ? (
-            <div className="text-center text-muted-foreground py-16 text-sm">
-              <Users size={40} className="mx-auto mb-3 text-muted-foreground/30" />
-              <p>Nenhum cliente encontrado</p>
-            </div>
+      ) : filtered.length === 0 ? (
+        <div className="fc-tile py-14 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: "var(--fc-primary-lt)", color: "var(--fc-primary)" }}><Users size={24} /></span>
+          <p className="mt-3 text-[16px] font-extrabold" style={{ color: "var(--fc-text-900)" }}>
+            {clients.length ? "Nenhum cliente encontrado" : "Nenhum cliente ainda"}
+          </p>
+          <p className="mx-auto mt-1 max-w-sm text-[13.5px]" style={{ color: "var(--fc-text-500)" }}>
+            {clients.length ? "Tente outro nome, telefone ou tire os filtros." : "Cadastre o primeiro ou receba uma reserva pelo seu site — o cliente entra aqui sozinho."}
+          </p>
+          {clients.length ? (
+            <button type="button" onClick={() => { setSearch(""); setOriginFilter("all"); setPeriodFilter("all"); }} className="mt-4 text-[14px] font-bold" style={{ color: "var(--fc-primary)" }}>Limpar filtros</button>
           ) : (
-            filtered.map((c) => (
-              <div key={c.id} className="rounded-2xl border bg-card shadow-sm overflow-hidden transition-all duration-200">
-                <div className="p-4">
-                  <div className="flex items-start justify-between mb-2">
-                     <div className="flex-1 min-w-0">
-                       <p className="font-display font-semibold text-base truncate">{c.name}</p>
-                       {c.cpf && <p className="text-xs text-muted-foreground tabular-nums mt-0.5">CPF: {cpfMask(c.cpf)}</p>}
-                     </div>
-                     {c.utmSource && (
-                       <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${c.utmSource === "Tráfego Pago" ? "bg-primary/15 text-primary" : "bg-success/15 text-success"}`}>
-                         <Megaphone size={10} /> {c.utmSource}
-                       </span>
-                     )}
-                   </div>
-                   {c.phone && (
-                     <a href={`tel:${c.phone.replace(/\D/g, "")}`} className="text-sm text-primary flex items-center gap-1.5 mb-2">
-                       <Phone size={14} /> {phoneMask(c.phone)}
-                     </a>
-                   )}
-                   {(c.addressStreet || c.address) && (
-                     <p className="text-xs text-muted-foreground line-clamp-1">{getDisplayAddress(c)}</p>
-                   )}
-                </div>
-                <div className="flex border-t border-border">
-                  <button
-                    className="flex-1 flex items-center justify-center gap-1.5 py-3 text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
-                    onClick={() => openEdit(c)}
-                  >
-                    <Pencil size={15} /> Editar
-                  </button>
-                  <button
-                    className="flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium text-destructive hover:bg-destructive/5 transition-colors border-l border-border"
-                    onClick={() => handleDeleteRequest(c)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              </div>
-            ))
+            <button type="button" onClick={openNew} className="mt-4 inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-bold text-white" style={{ background: "var(--fc-primary)" }}><Plus size={16} /> Novo cliente</button>
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <FcTable>
-            <FcThead>
-              <FcTh>Nome</FcTh>
-              <FcTh className="hidden sm:table-cell">CPF</FcTh>
-              <FcTh className="hidden md:table-cell">Telefone</FcTh>
-              <FcTh className="hidden lg:table-cell">Origem</FcTh>
-              <FcTh className="hidden xl:table-cell">Endereço</FcTh>
-              <FcTh className="text-right">Ações</FcTh>
-            </FcThead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <FcTr>
-                  <FcTd className="py-12 text-center" colSpan={6 as any}>
-                    Nenhum cliente encontrado
-                  </FcTd>
-                </FcTr>
-              ) : (
-                filtered.map((c) => (
-                  <FcTr key={c.id}>
-                    <FcTd><span className="font-semibold" style={{ color: 'var(--fc-text-900)' }}>{c.name}</span></FcTd>
-                    <FcTd className="hidden sm:table-cell tabular-nums">{c.cpf ? cpfMask(c.cpf) : "—"}</FcTd>
-                    <FcTd className="hidden md:table-cell">{c.phone ? phoneMask(c.phone) : "—"}</FcTd>
-                    <FcTd className="hidden lg:table-cell">
-                      {c.utmSource ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
-                              style={c.utmSource === "Tráfego Pago"
-                                ? { background: 'var(--fc-blue-bg)', color: 'var(--fc-blue-dk)' }
-                                : { background: 'var(--fc-green-bg)', color: 'var(--fc-green-dk)' }}>
-                          {c.utmSource}
-                        </span>
-                      ) : (
-                        <span className="text-xs" style={{ color: 'var(--fc-text-300)' }}>Não definido</span>
-                      )}
-                    </FcTd>
-                    <FcTd className="hidden xl:table-cell max-w-[250px] truncate">{getDisplayAddress(c)}</FcTd>
-                    <FcTd className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => openEdit(c)}
-                                className="h-8 w-8 rounded-lg flex items-center justify-center transition-colors"
-                                style={{ color: 'var(--fc-text-500)' }}>
-                          <Pencil size={14} />
-                        </button>
-                        <button onClick={() => handleDeleteRequest(c)}
-                                className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-[#FFF1F3] transition-colors"
-                                style={{ color: '#C01048' }}>
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </FcTd>
-                  </FcTr>
-                ))
-              )}
-            </tbody>
-          </FcTable>
-        </div>
+        <ul className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3" aria-label="Lista de clientes">
+          {filtered.map((c, i) => {
+            const phone = (c.phone || "").replace(/\D/g, "");
+            const color = avatarColor(c.name || "?");
+            return (
+              <li key={c.id} className="fc-tile fc-rise flex flex-col !p-0" style={{ ["--i" as string]: Math.min(i, 12) }}>
+                <button type="button" onClick={() => openEdit(c)} className="flex items-start gap-3 p-4 text-left">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[14px] font-extrabold text-white" style={{ background: color }}>{initials(c.name || "")}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15.5px] font-extrabold" style={{ color: "var(--fc-text-900)" }}>{c.name}</span>
+                    <span className="block text-[13px] fc-num" style={{ color: "var(--fc-text-500)" }}>{c.phone ? phoneMask(c.phone) : "Sem telefone"}{c.cpf ? ` · CPF ${cpfMask(c.cpf)}` : ""}</span>
+                    {(c.addressStreet || c.address) && <span className="mt-0.5 block truncate text-[12px]" style={{ color: "var(--fc-text-300)" }}>{getDisplayAddress(c)}</span>}
+                  </span>
+                  {c.utmSource && (
+                    <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                          style={c.utmSource === "Tráfego Pago" ? { background: "color-mix(in oklab, var(--fc-receivable) 12%, transparent)", color: "var(--fc-receivable)" } : { background: "color-mix(in oklab, var(--fc-income) 12%, transparent)", color: "var(--fc-income)" }}>
+                      {c.utmSource === "Tráfego Pago" ? "Anúncio" : c.utmSource}
+                    </span>
+                  )}
+                </button>
+                <div className="mt-auto flex border-t" style={{ borderColor: "var(--fc-line)" }}>
+                  {phone ? (
+                    <a href={`https://wa.me/55${phone}`} target="_blank" rel="noopener noreferrer" className="flex h-11 flex-1 items-center justify-center gap-1.5 text-[13.5px] font-bold transition hover:bg-black/[0.03]" style={{ color: "#16A34A" }}>
+                      <Phone size={15} /> WhatsApp
+                    </a>
+                  ) : <span className="flex-1" />}
+                  <button type="button" onClick={() => openEdit(c)} className="flex h-11 flex-1 items-center justify-center gap-1.5 border-l text-[13.5px] font-semibold transition hover:bg-black/[0.03]" style={{ borderColor: "var(--fc-line)", color: "var(--fc-text-700)" }}>
+                    <Pencil size={15} /> Editar
+                  </button>
+                  <button type="button" onClick={() => handleDeleteRequest(c)} aria-label={`Excluir ${c.name}`} className="flex h-11 w-12 items-center justify-center border-l transition hover:bg-[#FFF1F3]" style={{ borderColor: "var(--fc-line)", color: "#C01048" }}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>

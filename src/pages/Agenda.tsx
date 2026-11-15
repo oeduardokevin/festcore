@@ -3,8 +3,11 @@ import {
   ChevronLeft, ChevronRight, Plus, X,
   Calendar, Clock, Users, Phone,
   FileText, MapPin, CheckCircle2,
-  CalendarClock, Tag
+  CalendarClock, Tag, PartyPopper
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
+import { Money, PillTabs, Tile } from '@/components/kit/finora';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { formatCompactNumber } from '@/lib/formatCompactNumber';
@@ -50,6 +53,7 @@ export default function Agenda() {
   const [loading, setLoading] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState<AgendaEvent | null>(null);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [view, setView] = useState<'month' | 'list'>('month');
 
   const year  = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -80,11 +84,11 @@ export default function Agenda() {
       ...(visits ?? []).filter((v: any) => !isCancelledStatus(v.status)).map((v: any) => ({
         id: `visit-${v.id}`,
         type: 'visit' as const,
-        title: v.clients?.name ?? 'Visita',
+        title: v.clients?.name || v.client_name || 'Visita',
         date: v.visit_date,
         time: v.visit_time,
-        clientName: v.clients?.name,
-        clientPhone: v.clients?.phone,
+        clientName: v.clients?.name || v.client_name,
+        clientPhone: v.clients?.phone || v.client_phone,
         status: v.status ?? 'agendado',
         notes: v.notes,
         visitId: v.id,
@@ -123,405 +127,292 @@ export default function Agenda() {
 
   const getEventsForDay = (day: number) =>
     events.filter(e => {
-      const d = new Date(e.date + 'T12:00:00').getDate();
-      const m = new Date(e.date + 'T12:00:00').getMonth();
-      const y = new Date(e.date + 'T12:00:00').getFullYear();
-      return d === day && m === month && y === year;
-    });
+      const d = new Date(e.date + 'T12:00:00');
+      return d.getDate() === day && d.getMonth() === month && d.getFullYear() === year;
+    }).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
   const today = new Date();
-  const isToday = (day: number) =>
-    day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+  const isToday = (day: number) => day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+  const isPast = (day: number) => new Date(year, month, day) < new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
-  const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
-  const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
+  const prevMonth = () => { setSelectedDay(null); setCurrentDate(new Date(year, month - 1, 1)); };
+  const nextMonth = () => { setSelectedDay(null); setCurrentDate(new Date(year, month + 1, 1)); };
+
+  // Dias de festa configurados no site (para mostrar o que ainda está livre)
+  const eventDays: number[] = (() => {
+    const raw = (tenant as any)?.settings;
+    const st = typeof raw === 'string' ? (() => { try { return JSON.parse(raw); } catch { return {}; } })() : raw || {};
+    const d = st?.public_site?.event_days;
+    return Array.isArray(d) && d.length ? d.map(Number) : [5, 6, 0];
+  })();
+  const contractDays = new Set(events.filter(e => e.type === 'contract').map(e => new Date(e.date + 'T12:00:00').getDate()));
+  const isFreeDay = (day: number) => eventDays.includes(new Date(year, month, day).getDay()) && !contractDays.has(day) && !isPast(day);
+  const freeDays = Array.from({ length: daysCount }, (_, i) => i + 1).filter(isFreeDay);
+  const festas = events.filter(e => e.type === 'contract');
+  const visitas = events.filter(e => e.type === 'visit');
+  const totalFestas = festas.reduce((s, e) => s + (e.value || 0), 0);
 
   const dayEvents = selectedDay ? getEventsForDay(selectedDay) : [];
+  const listEvents = [...events].sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 
-  const statusColor = (status: string) => {
-    const map: Record<string, { bg: string; text: string }> = {
-      agendado:  { bg: '#EFF8FF', text: '#2E90FA' },
-      realizado: { bg: '#ECFDF3', text: '#16A34A' },
-      cancelado: { bg: '#FFF1F3', text: '#E11D48' },
-      active:    { bg: '#EEF0FD', text: '#5B50F0' },
-      signed:    { bg: '#EEF0FD', text: '#5B50F0' },
-    };
-    return map[status?.toLowerCase()] ?? { bg: '#F7F8FA', text: '#667085' };
+  const selectDay = (day: number) => {
+    const next = selectedDay === day ? null : day;
+    setSelectedDay(next);
+    if (next && window.matchMedia('(max-width: 767px)').matches) {
+      window.setTimeout(() => document.getElementById('agenda-dia')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    }
+  };
+
+  const tone = (type: AgendaEvent['type']) => type === 'visit'
+    ? { bg: 'color-mix(in oklab, var(--fc-receivable) 12%, transparent)', fg: 'var(--fc-receivable)', label: 'Visita' }
+    : { bg: 'color-mix(in oklab, var(--fc-contract) 12%, transparent)', fg: 'var(--fc-contract)', label: 'Festa' };
+
+  const EventRow = ({ evt, showDate }: { evt: AgendaEvent; showDate?: boolean }) => {
+    const t = tone(evt.type);
+    const d = new Date(evt.date + 'T12:00:00');
+    return (
+      <button type="button" onClick={() => setSelectedEvent(evt)}
+              className="flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition hover:bg-black/[0.03] active:scale-[0.99]">
+        {showDate ? (
+          <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl" style={{ background: t.bg }}>
+            <span className="text-[9.5px] font-extrabold uppercase" style={{ color: t.fg }}>{DAY_NAMES[d.getDay()]}</span>
+            <span className="text-[17px] font-extrabold leading-none" style={{ color: 'var(--fc-text-900)' }}>{d.getDate()}</span>
+          </span>
+        ) : (
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: t.bg, color: t.fg }}>
+            {evt.type === 'visit' ? <CalendarClock size={18} /> : <PartyPopper size={18} />}
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{evt.title}</span>
+          <span className="flex items-center gap-1.5 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
+            <span className="font-bold" style={{ color: t.fg }}>{t.label}</span>
+            {evt.time && <><span aria-hidden>·</span><Clock size={11} /> {evt.time.substring(0, 5)}</>}
+            {evt.eventType && <><span aria-hidden>·</span><span className="truncate">{evt.eventType}</span></>}
+          </span>
+        </span>
+        {evt.type === 'contract' && !!evt.value && <Money value={evt.value} className="shrink-0 text-[13.5px] font-extrabold" />}
+        <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--fc-text-300)' }} />
+      </button>
+    );
   };
 
   return (
-    <div className="min-w-0 overflow-hidden">
-      {/* Header */}
-      <div className="flex flex-col gap-4 mb-5 md:flex-row md:items-center md:justify-between md:mb-6 fc-reveal">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold leading-tight" style={{ color: 'var(--fc-text-900)', letterSpacing: '-0.4px' }}>
-            Agenda
-          </h1>
-          <p className="text-sm mt-0.5 max-w-[220px] md:max-w-none" style={{ color: 'var(--fc-text-500)' }}>
-            Visitas agendadas e eventos confirmados
-          </p>
+    <div className="min-w-0">
+      {/* Topo */}
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="text-[26px] font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Agenda</h1>
+          <p className="text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Festas e visitas do mês, e os dias que ainda estão livres.</p>
         </div>
-        <div className="flex items-center justify-between gap-2 md:gap-3">
-          <div className="flex flex-1 items-center justify-between gap-2 md:flex-none">
-            <button onClick={prevMonth}
-                    className="w-9 h-9 rounded-xl flex items-center justify-center border transition-all hover:bg-gray-50"
-                    style={{ borderColor: 'var(--fc-border)' }}>
-              <ChevronLeft size={18} color="#667085" />
-            </button>
-            <span className="font-bold text-sm min-w-0 flex-1 text-center md:min-w-32" style={{ color: 'var(--fc-text-900)' }}>
-              {MONTH_NAMES[month]} {year}
-            </span>
-            <button onClick={nextMonth}
-                    className="w-9 h-9 rounded-xl flex items-center justify-center border transition-all hover:bg-gray-50"
-                    style={{ borderColor: 'var(--fc-border)' }}>
-              <ChevronRight size={18} color="#667085" />
-            </button>
+        <div className="flex items-center gap-2">
+          <div className="flex flex-1 items-center gap-1 rounded-full border p-1 md:flex-none" style={{ borderColor: 'var(--fc-line)', background: 'var(--fc-surface)' }}>
+            <button onClick={prevMonth} aria-label="Mês anterior" className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-black/[0.05]"><ChevronLeft size={18} /></button>
+            <span className="min-w-0 flex-1 text-center text-[14.5px] font-extrabold md:min-w-[150px]" style={{ color: 'var(--fc-text-900)' }} aria-live="polite">{MONTH_NAMES[month]} {year}</span>
+            <button onClick={nextMonth} aria-label="Próximo mês" className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-black/[0.05]"><ChevronRight size={18} /></button>
           </div>
-          <button onClick={() => setCurrentDate(new Date())}
-                  className="shrink-0 px-3 py-2 md:px-4 rounded-xl text-sm font-semibold border transition-all hover:bg-gray-50"
-                  style={{ borderColor: 'var(--fc-border)', color: '#5B50F0' }}>
-            Hoje
-          </button>
+          <button onClick={() => { setSelectedDay(null); setCurrentDate(new Date()); }} className="fc-chip-btn h-12" style={{ color: 'var(--fc-primary)' }}>Hoje</button>
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-4 md:flex-row md:gap-5">
-        {/* Calendário */}
-        <div className="w-full min-w-0 rounded-2xl border overflow-hidden md:flex-1"
-             style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      {/* Resumo do mês */}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile i={0} title="Festas no mês">
+          <span className="text-[26px] font-extrabold fc-num" style={{ color: 'var(--fc-contract)' }}>{formatCompactNumber(festas.length)}</span>
+        </Tile>
+        <Tile i={1} title="Visitas marcadas">
+          <span className="text-[26px] font-extrabold fc-num" style={{ color: 'var(--fc-receivable)' }}>{formatCompactNumber(visitas.length)}</span>
+        </Tile>
+        <Tile i={2} title="Dias de festa livres">
+          <span className="text-[26px] font-extrabold fc-num" style={{ color: freeDays.length ? 'var(--fc-income)' : 'var(--fc-text-500)' }}>{freeDays.length}</span>
+        </Tile>
+        <Tile i={3} title="Valor das festas">
+          <Money value={totalFestas} className="text-[22px] font-extrabold" />
+        </Tile>
+      </div>
 
-          {/* Header dos dias */}
-          <div className="grid grid-cols-7 border-b" style={{ borderColor: '#F3F4F6' }}>
-            {DAY_NAMES.map(d => (
-              <div key={d} className="py-2.5 text-center text-[10px] font-bold uppercase tracking-wide md:py-3 md:text-xs"
-                   style={{ color: 'var(--fc-text-300)' }}>
-                {d}
-              </div>
-            ))}
-          </div>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <PillTabs<'month' | 'list'> value={view} onChange={setView} options={[{ value: 'month', label: 'Calendário' }, { value: 'list', label: 'Lista do mês' }]} />
+        <div className="hidden items-center gap-4 text-[12px] font-semibold sm:flex" style={{ color: 'var(--fc-text-500)' }}>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'var(--fc-contract)' }} />Festa</span>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'var(--fc-receivable)' }} />Visita</span>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full border-2 border-dashed" style={{ borderColor: 'var(--fc-income)' }} />Dia livre</span>
+        </div>
+      </div>
 
-          {/* Células do calendário */}
+      {view === 'list' ? (
+        <section className="fc-tile fc-rise">
           {loading ? (
-            <div className="py-20 flex items-center justify-center">
-              <div className="w-7 h-7 border-2 border-t-transparent rounded-full animate-spin"
-                   style={{ borderColor: '#5B50F0', borderTopColor: 'transparent' }} />
-            </div>
+            <div className="space-y-2">{[0, 1, 2].map(i => <div key={i} className="h-14 animate-pulse rounded-2xl bg-black/[0.05]" />)}</div>
+          ) : listEvents.length ? (
+            <div className="-mx-1">{listEvents.map(evt => <EventRow key={evt.id} evt={evt} showDate />)}</div>
           ) : (
+            <div className="py-10 text-center">
+              <Calendar size={28} className="mx-auto mb-2" style={{ color: 'var(--fc-text-300)' }} />
+              <p className="text-[14px] font-semibold" style={{ color: 'var(--fc-text-700)' }}>Nada marcado em {MONTH_NAMES[month].toLowerCase()}.</p>
+            </div>
+          )}
+        </section>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-row">
+          {/* Calendário */}
+          <section className="fc-tile fc-rise min-w-0 !p-2 sm:!p-3 lg:flex-1" aria-label={`Calendário de ${MONTH_NAMES[month]}`}>
             <div className="grid grid-cols-7">
-              {cells.map((day, idx) => {
-                if (!day) return (
-                  <div key={`empty-${idx}`} className="min-h-[58px] border-b border-r md:min-h-24"
-                       style={{ borderColor: '#F7F8FA', background: '#FAFAFA' }} />
-                );
-
-                const dayEvts = getEventsForDay(day);
-                const isSelected = selectedDay === day;
-                const isTodayDay = isToday(day);
-
-                return (
-                  <div
-                    key={day}
-                    onClick={() => setSelectedDay(isSelected ? null : day)}
-                    className="min-h-[58px] min-w-0 border-b border-r p-1 cursor-pointer transition-all md:min-h-24 md:p-2"
-                    style={{
-                      borderColor: '#F3F4F6',
-                      background: isSelected ? '#EEF0FD' : isTodayDay ? '#F0F4FF' : 'white',
-                    }}
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span
-                        className="w-6 h-6 md:w-7 md:h-7 flex items-center justify-center rounded-full text-xs md:text-sm font-bold"
-                        style={{
-                          background: isTodayDay ? '#5B50F0' : 'transparent',
-                          color: isTodayDay ? 'white' : isSelected ? '#5B50F0' : '#344054',
-                        }}
-                      >
-                        {day}
+              {DAY_NAMES.map(d => (
+                <div key={d} className="py-2 text-center text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--fc-text-300)' }}>{d}</div>
+              ))}
+            </div>
+            {loading ? (
+              <div className="grid grid-cols-7 gap-1">{Array.from({ length: 35 }, (_, i) => <div key={i} className="aspect-square animate-pulse rounded-2xl bg-black/[0.04] md:aspect-auto md:h-24" />)}</div>
+            ) : (
+              <div className="grid grid-cols-7 gap-1">
+                {cells.map((day, idx) => {
+                  if (!day) return <div key={`e-${idx}`} />;
+                  const dayEvts = getEventsForDay(day);
+                  const sel = selectedDay === day;
+                  const td = isToday(day);
+                  const free = isFreeDay(day);
+                  const hasFesta = dayEvts.some(e => e.type === 'contract');
+                  return (
+                    <button key={day} type="button" onClick={() => selectDay(day)} aria-pressed={sel}
+                            aria-label={`${day} de ${MONTH_NAMES[month]}: ${dayEvts.length ? `${dayEvts.length} compromisso(s)` : free ? 'dia de festa livre' : 'sem compromissos'}`}
+                            className="relative flex aspect-square min-w-0 flex-col items-stretch rounded-2xl p-1 text-left transition md:aspect-auto md:h-24 md:p-1.5"
+                            style={{
+                              background: sel ? 'color-mix(in oklab, var(--fc-primary) 12%, transparent)' : hasFesta ? 'color-mix(in oklab, var(--fc-contract) 6%, transparent)' : 'transparent',
+                              outline: free && !sel ? '1.5px dashed color-mix(in oklab, var(--fc-income) 55%, transparent)' : sel ? '2px solid var(--fc-primary)' : 'none',
+                              outlineOffset: '-2px',
+                              opacity: isPast(day) && !dayEvts.length ? 0.45 : 1,
+                            }}>
+                      <span className="mx-auto grid h-7 w-7 place-items-center rounded-full text-[13px] font-bold md:mx-0"
+                            style={{ background: td ? 'var(--fc-primary)' : 'transparent', color: td ? '#fff' : 'var(--fc-text-700)' }}>{day}</span>
+                      {/* celular: bolinhas · computador: nomes */}
+                      <span className="mt-auto flex justify-center gap-0.5 pb-0.5 md:hidden">
+                        {dayEvts.slice(0, 3).map(e => <i key={e.id} className="h-1.5 w-1.5 rounded-full" style={{ background: tone(e.type).fg }} />)}
                       </span>
-                    </div>
+                      <span className="hidden min-w-0 space-y-0.5 md:block">
+                        {dayEvts.slice(0, 2).map(e => (
+                          <span key={e.id} className="block truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: tone(e.type).bg, color: tone(e.type).fg }}>
+                            {e.time ? `${e.time.substring(0, 5)} ` : ''}{e.title}
+                          </span>
+                        ))}
+                        {dayEvts.length > 2 && <span className="block px-1 text-[10.5px] font-semibold" style={{ color: 'var(--fc-text-300)' }}>+{dayEvts.length - 2}</span>}
+                        {!dayEvts.length && free && <span className="block px-1 text-[10.5px] font-bold" style={{ color: 'var(--fc-income)' }}>livre</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
-                    <div className="space-y-0.5">
-                      {dayEvts.slice(0, 2).map(evt => (
-                        <div
-                          key={evt.id}
-                          onClick={e => { e.stopPropagation(); setSelectedEvent(evt); }}
-                          className="h-1.5 w-1.5 rounded-full text-[0px] cursor-pointer transition-all hover:opacity-80 md:h-auto md:w-auto md:px-1.5 md:py-0.5 md:rounded-md md:text-xs md:font-semibold md:truncate"
-                          style={{
-                            background: evt.type === 'visit' ? '#EFF8FF' : '#EEF0FD',
-                            color: evt.type === 'visit' ? '#2E90FA' : '#5B50F0',
-                          }}
-                        >
-                          {evt.time ? `${evt.time.substring(0,5)} ` : ''}{evt.title}
-                        </div>
-                      ))}
-                      {dayEvts.length > 2 && (
-                        <div className="text-[9px] md:text-xs font-medium px-1"
-                             style={{ color: 'var(--fc-text-300)' }}>
-                          +{dayEvts.length - 2} mais
-                        </div>
-                      )}
+          {/* Dia escolhido */}
+          <aside id="agenda-dia" className="w-full scroll-mt-24 lg:w-80 lg:shrink-0">
+            <section className="fc-tile fc-rise lg:sticky lg:top-24" style={{ ['--i' as string]: 2 }}>
+              {selectedDay ? (
+                <>
+                  <div className="mb-2 flex items-center justify-between">
+                    <div>
+                      <p className="text-[12px] font-bold uppercase tracking-wide" style={{ color: 'var(--fc-text-300)' }}>{DAY_NAMES[new Date(year, month, selectedDay).getDay()]}</p>
+                      <p className="text-[18px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>{selectedDay} de {MONTH_NAMES[month]}</p>
                     </div>
+                    <button onClick={() => setSelectedDay(null)} aria-label="Fechar dia" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/[0.05]"><X size={17} /></button>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Painel lateral */}
-        <div className="w-full flex-shrink-0 md:w-72">
-          {/* Legenda */}
-          <div className="rounded-2xl border p-4 mb-4"
-               style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest mb-3"
-               style={{ color: 'var(--fc-text-300)' }}>Legenda</p>
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full" style={{ background: '#2E90FA' }} />
-                <span className="text-xs font-medium" style={{ color: 'var(--fc-text-500)' }}>Visita agendada</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full" style={{ background: '#5B50F0' }} />
-                <span className="text-xs font-medium" style={{ color: 'var(--fc-text-500)' }}>Evento / Contrato</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Eventos do dia */}
-          {selectedDay ? (
-            <div className="rounded-2xl border overflow-hidden"
-                 style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
-              <div className="px-4 py-3 border-b flex items-center justify-between"
-                   style={{ borderColor: '#F3F4F6' }}>
-                <p className="font-bold text-sm" style={{ color: 'var(--fc-text-900)' }}>
-                  {selectedDay} de {MONTH_NAMES[month]}
-                </p>
-                <button onClick={() => setSelectedDay(null)}>
-                  <X size={15} color="#98A2B3" />
-                </button>
-              </div>
-
-              {dayEvents.length === 0 ? (
-                <div className="py-8 text-center px-4">
-                  <Calendar size={24} color="#E5E7EB" className="mx-auto mb-2" />
-                  <p className="text-xs" style={{ color: 'var(--fc-text-300)' }}>
-                    Nenhum evento neste dia
-                  </p>
-                </div>
+                  {dayEvents.length ? (
+                    <div className="-mx-1">{dayEvents.map(evt => <EventRow key={evt.id} evt={evt} />)}</div>
+                  ) : (
+                    <div className="py-6 text-center">
+                      <p className="text-[14px] font-semibold" style={{ color: isFreeDay(selectedDay) ? 'var(--fc-income)' : 'var(--fc-text-500)' }}>
+                        {isFreeDay(selectedDay) ? 'Dia de festa livre 🎈' : 'Nenhum compromisso neste dia.'}
+                      </p>
+                      {isFreeDay(selectedDay) && <p className="mt-1 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>Ótimo para oferecer a quem está procurando data.</p>}
+                    </div>
+                  )}
+                </>
               ) : (
-                <div className="divide-y" style={{ borderColor: '#F3F4F6' }}>
-                  {dayEvents.map(evt => {
-                    const sc = statusColor(evt.status);
-                    return (
-                      <div key={evt.id}
-                           onClick={() => setSelectedEvent(evt)}
-                           className="px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors">
-                        <div className="flex items-start gap-3">
-                          <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
-                               style={{
-                                 background: evt.type === 'visit' ? '#EFF8FF' : '#EEF0FD',
-                               }}>
-                            {evt.type === 'visit'
-                              ? <CalendarClock size={15} color="#2E90FA" />
-                              : <Calendar size={15} color="#5B50F0" />
-                            }
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-bold truncate" style={{ color: 'var(--fc-text-900)' }}>
-                              {evt.title}
-                            </p>
-                            {evt.time && (
-                              <p className="text-xs flex items-center gap-1 mt-0.5"
-                                 style={{ color: 'var(--fc-text-300)' }}>
-                                <Clock size={11} /> {evt.time.substring(0,5)}
-                              </p>
-                            )}
-                            <span className="inline-flex mt-1 px-2 py-0.5 rounded-full text-xs font-semibold"
-                                  style={{ background: sc.bg, color: sc.text }}>
-                              {evt.type === 'visit' ? 'Visita' : 'Evento'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <>
+                  <p className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Próximos do mês</p>
+                  {listEvents.filter(e => new Date(e.date + 'T12:00:00') >= new Date(today.toDateString())).length ? (
+                    <div className="-mx-1 mt-1">{listEvents.filter(e => new Date(e.date + 'T12:00:00') >= new Date(today.toDateString())).slice(0, 5).map(evt => <EventRow key={evt.id} evt={evt} showDate />)}</div>
+                  ) : (
+                    <p className="py-4 text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Toque em um dia para ver os compromissos.</p>
+                  )}
+                  {freeDays.length > 0 && (
+                    <p className="mt-3 rounded-2xl p-3 text-[12.5px] font-semibold" style={{ background: 'color-mix(in oklab, var(--fc-income) 9%, transparent)', color: 'var(--fc-income)' }}>
+                      Livres para festa: {freeDays.slice(0, 8).map(d => `${d}/${String(month + 1).padStart(2, '0')}`).join(', ')}{freeDays.length > 8 ? '…' : ''}
+                    </p>
+                  )}
+                </>
               )}
-            </div>
-          ) : (
-            <div className="rounded-2xl border p-6 text-center"
-                 style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
-              <CalendarClock size={28} color="#E5E7EB" className="mx-auto mb-3" />
-              <p className="text-sm font-semibold mb-1" style={{ color: 'var(--fc-text-700)' }}>
-                Selecione um dia
-              </p>
-              <p className="text-xs" style={{ color: 'var(--fc-text-300)' }}>
-                Clique em qualquer data para ver os eventos
-              </p>
-            </div>
-          )}
-
-          {/* Resumo do mês */}
-          <div className="rounded-2xl border p-4 mt-4"
-               style={{ background: 'var(--fc-surface)', borderColor: 'var(--fc-border)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest mb-3"
-               style={{ color: 'var(--fc-text-300)' }}>Resumo do mês</p>
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-xs" style={{ color: 'var(--fc-text-500)' }}>Visitas agendadas</span>
-                <span className="text-sm font-bold" style={{ color: '#2E90FA' }}>
-                  {formatCompactNumber(events.filter(e => e.type === 'visit').length)}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-xs" style={{ color: 'var(--fc-text-500)' }}>Eventos / Contratos</span>
-                <span className="text-sm font-bold" style={{ color: '#5B50F0' }}>
-                  {formatCompactNumber(events.filter(e => e.type === 'contract').length)}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-xs" style={{ color: 'var(--fc-text-500)' }}>Total de dias com eventos</span>
-                <span className="text-sm font-bold" style={{ color: 'var(--fc-text-900)' }}>
-                  {formatCompactNumber(new Set(events.map(e => new Date(e.date + 'T12:00:00').getDate())).size)}
-                </span>
-              </div>
-            </div>
-          </div>
+            </section>
+          </aside>
         </div>
-      </div>
-
-      {/* Modal de detalhes do evento */}
-      {selectedEvent && (
-        <EventDetailModal
-          event={selectedEvent}
-          onClose={() => setSelectedEvent(null)}
-        />
       )}
+
+      <AnimatePresence>
+        {selectedEvent && <EventDetailModal key="evt" event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
+      </AnimatePresence>
     </div>
   );
 }
 
 function EventDetailModal({ event, onClose }: { event: AgendaEvent; onClose: () => void }) {
   const isVisit = event.type === 'visit';
-  const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const navigate = useNavigate();
+  const { tenant } = useTenant();
+  const go = (path: string) => { onClose(); navigate(`/${(tenant as any)?.slug || localStorage.getItem('tenant_slug') || ''}${path}`); };
+  const fg = isVisit ? 'var(--fc-receivable)' : 'var(--fc-contract)';
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: 'rgba(15,17,23,0.55)', backdropFilter: 'blur(6px)' }}>
-      <div
-        className="w-full max-w-md rounded-3xl overflow-hidden"
-        style={{
-          background: 'var(--fc-surface)',
-          boxShadow: '0 25px 60px rgba(0,0,0,0.2)',
-        }}
-      >
-
-        {/* Header colorido */}
-        <div className="px-6 pt-6 pb-5"
-             style={{ background: isVisit ? '#EFF8FF' : '#EEF0FD' }}>
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center"
-                   style={{ background: isVisit ? '#DBEAFE' : '#C7D2FE' }}>
-                {isVisit
-                  ? <CalendarClock size={24} color="#2E90FA" />
-                  : <Calendar size={24} color="#5B50F0" />
-                }
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide mb-0.5"
-                   style={{ color: isVisit ? '#2E90FA' : '#5B50F0' }}>
-                  {isVisit ? 'Visita Agendada' : 'Evento Contratado'}
-                </p>
-                <h3 className="text-lg font-extrabold" style={{ color: 'var(--fc-text-900)' }}>
-                  {event.title}
-                </h3>
-              </div>
-            </div>
-            <button onClick={onClose}
-                    className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-white/50 transition-colors">
-              <X size={18} color="#667085" />
-            </button>
+    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
+      <motion.button type="button" aria-label="Fechar" onClick={onClose} className="absolute inset-0 bg-black/45 backdrop-blur-[3px]"
+                     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+      <motion.div role="dialog" aria-modal="true" aria-label={event.title}
+                  className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] sm:rounded-[28px]"
+                  style={{ background: 'var(--fc-surface)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)' }}
+                  initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
+        <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/10 sm:hidden" />
+        <div className="flex items-start gap-3 px-6 pb-4 pt-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: `color-mix(in oklab, ${fg} 13%, transparent)`, color: fg }}>
+            {isVisit ? <CalendarClock size={22} /> : <PartyPopper size={22} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11.5px] font-extrabold uppercase tracking-wide" style={{ color: fg }}>{isVisit ? 'Visita agendada' : 'Festa contratada'}</p>
+            <h3 className="text-[19px] font-extrabold leading-tight" style={{ color: 'var(--fc-text-900)' }}>{event.title}</h3>
           </div>
+          <button onClick={onClose} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/[0.05]"><X size={18} /></button>
         </div>
 
-        {/* Detalhes */}
-        <div className="px-6 py-5 space-y-3">
+        <div className="space-y-3 px-6 pb-2">
           <div className="grid grid-cols-2 gap-3">
-            <DetailItem icon={Calendar} label="Data"
-              value={new Date(event.date + 'T12:00:00').toLocaleDateString('pt-BR', {
-                weekday: 'long', day: '2-digit', month: 'long'
-              })} />
-            {event.time && (
-              <DetailItem icon={Clock} label="Horário"
-                value={event.time.substring(0, 5)} />
-            )}
+            <DetailItem icon={Calendar} label="Data" value={new Date(event.date + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })} />
+            {event.time && <DetailItem icon={Clock} label="Horário" value={event.time.substring(0, 5)} />}
           </div>
-
-          {event.clientName && (
-            <DetailItem icon={Users} label="Cliente" value={event.clientName} />
-          )}
-
-          {event.clientPhone && (
-            <DetailItem icon={Phone} label="Telefone"
-              value={
-                <a href={`https://wa.me/55${event.clientPhone.replace(/\D/g,'')}`}
-                   target="_blank" rel="noopener noreferrer"
-                   className="hover:underline"
-                   style={{ color: '#25D366' }}>
-                  {event.clientPhone}
-                </a>
-              }
-            />
-          )}
-
-          {event.eventType && (
-            <DetailItem icon={Tag} label="Tipo de evento" value={event.eventType} />
-          )}
-
-          {event.value && event.value > 0 && (
-            <DetailItem icon={FileText} label="Valor do contrato"
-              value={<span style={{ color: '#16A34A', fontWeight: 700 }}>{fmt(event.value)}</span>} />
-          )}
-
-          {event.notes && (
-            <DetailItem icon={FileText} label="Observações" value={event.notes} />
-          )}
-
-          {/* Status */}
-          <div className="pt-1">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                  style={{
-                    background: event.status === 'realizado' || event.status === 'active' ? '#ECFDF3'
-                              : event.status === 'agendado' ? '#EFF8FF' : '#FFF1F3',
-                    color: event.status === 'realizado' || event.status === 'active' ? '#16A34A'
-                         : event.status === 'agendado' ? '#2E90FA' : '#E11D48',
-                  }}>
-              <CheckCircle2 size={12} />
-              {event.status === 'active' ? 'Contrato ativo'
-               : event.status === 'signed' ? 'Assinado'
-               : event.status}
-            </span>
-          </div>
+          {event.clientName && <DetailItem icon={Users} label="Cliente" value={event.clientName} />}
+          {event.clientPhone && <DetailItem icon={Phone} label="Telefone" value={event.clientPhone} />}
+          {event.eventType && <DetailItem icon={Tag} label="Tipo de evento" value={event.eventType} />}
+          {!!event.value && event.value > 0 && <DetailItem icon={FileText} label="Valor do contrato" value={<Money value={event.value} cents className="font-bold" tone="income" />} />}
+          {event.notes && <DetailItem icon={FileText} label="Observações" value={event.notes} />}
         </div>
 
-        {/* Footer com ações */}
-        <div className="px-6 pb-6 flex gap-3">
+        <div className="flex gap-2 px-6 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-4">
           {event.clientPhone && (
-            <a href={`https://wa.me/55${event.clientPhone.replace(/\D/g,'')}`}
-               target="_blank" rel="noopener noreferrer"
-               className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-white"
-               style={{ background: '#25D366' }}>
-              <Phone size={15} /> WhatsApp
+            <a href={`https://wa.me/55${event.clientPhone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"
+               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl text-[14px] font-bold text-white" style={{ background: '#25D366' }}>
+              <Phone size={16} /> WhatsApp
             </a>
           )}
-          <button onClick={onClose}
-                  className="flex-1 py-3 rounded-xl text-sm font-semibold border"
-                  style={{ borderColor: 'var(--fc-border)', color: 'var(--fc-text-500)' }}>
-            Fechar
+          <button onClick={() => go(isVisit ? `/visits?highlight=${event.visitId || event.id.replace('visit-', '')}` : `/contracts?highlight=${event.contractId || ''}`)}
+                  className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl text-[14px] font-bold text-white" style={{ background: 'var(--fc-text-900)' }}>
+            {isVisit ? 'Ver visita' : 'Ver contrato'} <ChevronRight size={16} />
           </button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

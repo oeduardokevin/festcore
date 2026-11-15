@@ -195,8 +195,7 @@ export default function Dashboard() {
   return (
     <div className="grid gap-3 sm:gap-4">
       {/* ─── Topo: saudação e atalhos ─── */}
-      <section className="relative -mx-4 px-4 pb-4 pt-1 sm:-mx-6 sm:px-6">
-        <div aria-hidden className="fc-hero-glow pointer-events-none absolute inset-x-0 -top-24 bottom-0" />
+      <section className="relative pb-4 pt-1">
         <div className="relative flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[13px] font-semibold" style={{ color: "var(--fc-text-500)" }}>{(() => { const t = format(new Date(), "EEEE, d 'de' MMMM", { locale: ptBR }); return t.charAt(0).toUpperCase() + t.slice(1); })()}</p>

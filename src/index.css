@@ -662,7 +662,4 @@ input[type="datetime-local"] {
 .fc-bar-idle { background: color-mix(in oklab, var(--fc-primary) 38%, var(--fc-surface)); }
 .fc-bar-forecast { background: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--fc-primary) 30%, transparent) 0 4px, transparent 4px 8px); border: 1.5px dashed color-mix(in oklab, var(--fc-primary) 55%, transparent); }
 
-.fc-hero-glow {
-  background: radial-gradient(60% 70% at 15% 0%, rgba(91,80,240,.30), transparent 70%), radial-gradient(50% 60% at 95% 10%, rgba(46,144,250,.20), transparent 70%), radial-gradient(40% 50% at 60% 0%, rgba(251,146,60,.16), transparent 70%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent); mask-image: linear-gradient(to bottom, #000 45%, transparent);
-}
+/* (fc-hero-glow removido: o fundo aurora da página já cobre a tela inteira, sem cortes) */
