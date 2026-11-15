@@ -36,6 +36,25 @@ async function sha256Hex(data: Uint8Array): Promise<string> {
   return new TextDecoder().decode(hexEncode(hashArray));
 }
 
+// Nome e endereço do espaço dono do contrato/orçamento (cada empresa tem o seu)
+async function getTenantForSignature(supabase: any, sig: { contract_id?: string | null; budget_id?: string | null }) {
+  let tenantId: string | null = null;
+  if (sig.contract_id) {
+    const { data } = await supabase.from("contracts").select("tenant_id").eq("id", sig.contract_id).maybeSingle();
+    tenantId = data?.tenant_id ?? null;
+  } else if (sig.budget_id) {
+    const { data } = await supabase.from("budgets").select("tenant_id").eq("id", sig.budget_id).maybeSingle();
+    tenantId = data?.tenant_id ?? null;
+  }
+  if (!tenantId) return { id: null as string | null, name: "", location: "" };
+  const { data: t } = await supabase.from("tenants")
+    .select("name, street, number, neighborhood, city, state").eq("id", tenantId).maybeSingle();
+  if (!t) return { id: tenantId, name: "", location: "" };
+  const address = [[t.street, t.number].filter(Boolean).join(", "), t.neighborhood, [t.city, t.state].filter(Boolean).join("/")]
+    .filter(Boolean).join(" - ");
+  return { id: tenantId, name: t.name || "", location: address ? `${t.name} — ${address}` : (t.name || "") };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { status: 200, headers: corsHeaders });
@@ -236,7 +255,8 @@ serve(async (req) => {
               title: '⚠️ Cliente escolheu pagar depois',
               body: `${sig.client_name} vai pagar ${fmtVal} depois. Método: ${methodLabel}. Data prometida: ${dateLabel}`,
               url: '/contracts',
-              tag: `pay-later-${sig.contract_id}`
+              tag: `pay-later-${sig.contract_id}`,
+              user_id: sig.user_id
             })
           });
         } catch (e) {
@@ -403,7 +423,8 @@ serve(async (req) => {
             title: '💰 Comprovante PIX recebido!',
             body: pushBody,
             url: '/contracts',
-            tag: `receipt-${sig.contract_id}`
+            tag: `receipt-${sig.contract_id}`,
+            user_id: sig.user_id
           })
         });
       } catch (e) {
@@ -524,7 +545,8 @@ serve(async (req) => {
     const now = new Date().toISOString();
     const isBudget = !sig.contract_id && sig.budget_id;
     const docLabel = isBudget ? "Orçamento" : "Contrato";
-    const signedFileName = `${docLabel} Lamoniê – ${sig.client_name} – Assinado.pdf`;
+    const tenantInfo = await getTenantForSignature(supabase, sig);
+    const signedFileName = `${docLabel}${tenantInfo.name ? ` ${tenantInfo.name}` : ""} – ${sig.client_name} – Assinado.pdf`;
     const refId = sig.contract_id || sig.budget_id || "unknown";
     const storagePath = `${sig.user_id}/${refId}/${Date.now()}.pdf`;
 
@@ -557,6 +579,7 @@ serve(async (req) => {
               .from("documents")
               .insert({
                 user_id: sig.user_id,
+                tenant_id: tenantInfo.id,
                 contract_id: sig.contract_id,
                 name: signedFileName,
                 type: "contrato",
@@ -687,9 +710,9 @@ serve(async (req) => {
               endDate.setDate(endDate.getDate() + 1);
 
               const eventBody = {
-                summary: `Lamoniê — ${client.name} — ${updatedContract.event_type}`,
+                summary: `${tenantInfo.name || "Evento"} — ${client.name} — ${updatedContract.event_type}`,
                 description,
-                location: "Espaço Lamoniê — Endereço do espaço",
+                location: tenantInfo.location,
                 start: { date: updatedContract.event_date },
                 end: { date: endDate.toISOString().split("T")[0] },
                 colorId,
@@ -737,6 +760,7 @@ serve(async (req) => {
           pdf_hash: pdfHash,
           contract_version: 1,
           user_id: sig.user_id,
+          tenant_id: tenantInfo.id,
         });
 
       if (auditErr) {
@@ -752,7 +776,8 @@ serve(async (req) => {
         title: isBudget ? '✅ Orçamento Assinado!' : '✅ Contrato Assinado!',
         body: `${sig.client_name} assinou o ${label} para ${sig.event_date.split('-').reverse().join('/')}.`,
         url: isBudget ? '/budgets' : '/contracts',
-        tag: `signature-${refId}`
+        tag: `signature-${refId}`,
+        user_id: sig.user_id
       };
 
       const pushResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/manage-push`, {

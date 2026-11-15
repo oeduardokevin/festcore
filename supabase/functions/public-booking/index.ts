@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+declare const EdgeRuntime: any;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -136,13 +137,8 @@ async function getOwnerSettings(supabase: ReturnType<typeof createClient>, tenan
     return data;
   }
 
-  const { data } = await supabase
-    .from('google_settings')
-    .select('*')
-    .eq('is_connected', true)
-    .limit(1)
-    .single();
-  return data;
+  // Sem empresa identificada não usa a agenda Google de ninguém
+  return null;
 }
 
 async function getScheduleSettings(supabase: ReturnType<typeof createClient>, tenantCtx: TenantContext | null) {
@@ -217,6 +213,10 @@ Deno.serve(async (req) => {
 
     if (body.tenantSlug && !tenantCtx) {
       return new Response(JSON.stringify({ error: 'Empresa não encontrada' }), { status: 404, headers: corsHeaders });
+    }
+    // Cada espaço tem o seu link; sem empresa não dá para saber de quem é a agenda
+    if (!tenantCtx && action !== 'reschedule-visit') {
+      return new Response(JSON.stringify({ error: 'Empresa não informada' }), { status: 400, headers: corsHeaders });
     }
 
     // Get busy event dates for a month range (for /datas-eventos page)
@@ -457,19 +457,10 @@ Deno.serve(async (req) => {
       }
 
       const settings = await getOwnerSettings(supabase, tenantCtx);
-      const ownerUserId = tenantCtx?.ownerUserId || settings?.user_id;
-      
-      if (!ownerUserId) {
-        // Fallback: get any user from visits table
-        const { data: anyVisit } = await supabase.from('visits').select('user_id').limit(1).single();
-        if (!anyVisit) {
-          return new Response(JSON.stringify({ error: 'Sistema não configurado' }), { status: 500, headers: corsHeaders });
-        }
+      const userId = tenantCtx?.ownerUserId;
+      if (!userId) {
+        return new Response(JSON.stringify({ error: 'Sistema não configurado' }), { status: 500, headers: corsHeaders });
       }
-
-      const userId = ownerUserId || (await supabase.from('visits').select('user_id').limit(1).single()).data?.user_id;
-
-      // Auto-create or link client
       let clientId: string | null = null;
       const normalizedPhone = clientPhone.replace(/\D/g, '');
       
@@ -593,7 +584,7 @@ Deno.serve(async (req) => {
             const eventBody = {
               summary: `Visita - ${clientName}`,
               description: visitDesc,
-              location: tenantCtx?.name || 'Espaço Lamoniê',
+              location: tenantCtx?.name || '',
               start: { dateTime: startDateTime, timeZone: 'America/Sao_Paulo' },
               end: { dateTime: endDateTime, timeZone: 'America/Sao_Paulo' },
               colorId: '7',
@@ -636,7 +627,8 @@ Deno.serve(async (req) => {
               title: '📅 Nova Visita Agendada!',
               body: `${clientName} agendou visita para ${visitDate.split('-').reverse().join('/')} às ${visitTime}h.`,
               url: '/visits',
-              tag: `visit-booked-${visit.id}`
+              tag: `visit-booked-${visit.id}`,
+              tenant_id: tenantCtx?.tenantId
             })
           });
         } catch (pushErr) {
@@ -768,7 +760,8 @@ Deno.serve(async (req) => {
               title: '🔄 Visita Reagendada!',
               body: `${visit.client_name} reagendou para ${newDate.split('-').reverse().join('/')} às ${newTime}h.`,
               url: '/visits',
-              tag: `visit-rescheduled-${visitId}`
+              tag: `visit-rescheduled-${visitId}`,
+              tenant_id: (visit as any).tenant_id
             })
           });
         } catch {}

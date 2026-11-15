@@ -164,7 +164,7 @@ async function sendPush(
   const audience = `${url.protocol}//${url.host}`;
   const privateKeyJwk = JSON.parse(vapidConfig.vapid_private_key_jwk);
 
-  const jwt = await createVapidJwt(audience, "mailto:contato@espacolamonie.com.br", privateKeyJwk);
+  const jwt = await createVapidJwt(audience, "mailto:contato@festcore.com.br", privateKeyJwk);
   const body = await encryptPayload(p256dh, auth, payload);
 
   const res = await fetch(endpoint, {
@@ -242,12 +242,34 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ─── Send notification to all subscribers (internal) ───
+    // ─── Send notification to the tenant team (internal) ───
     if (action === 'send-notification') {
-      const { title, body: notifBody, url: notifUrl, tag } = body;
+      // Só o próprio servidor (outras funções) pode disparar notificações
+      const callerKey = (req.headers.get('Authorization') || '').replace('Bearer ', '');
+      if (callerKey !== Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
+      }
+      const { title, body: notifBody, url: notifUrl, tag, tenant_id: bodyTenantId, user_id: bodyUserId } = body;
+
+      // Notifica só a equipe da empresa dona do evento (nunca outras empresas)
+      let tenantIds: string[] = [];
+      if (bodyTenantId) {
+        tenantIds = [bodyTenantId];
+      } else if (bodyUserId) {
+        const { data: ms } = await supabase.from('tenant_members').select('tenant_id').eq('user_id', bodyUserId).eq('is_active', true);
+        tenantIds = (ms || []).map((m: any) => m.tenant_id);
+      }
+      if (tenantIds.length === 0) {
+        console.warn('[manage-push] send-notification sem tenant_id/user_id — ignorado');
+        return new Response(JSON.stringify({ sent: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      const { data: members } = await supabase.from('tenant_members').select('user_id').in('tenant_id', tenantIds).eq('is_active', true);
+      const memberIds = [...new Set((members || []).map((m: any) => m.user_id))];
 
       const config = await getOrCreateVapidKeys(supabase);
-      const { data: subscriptions } = await supabase.from('push_subscriptions').select('*');
+      const { data: subscriptions } = memberIds.length
+        ? await supabase.from('push_subscriptions').select('*').in('user_id', memberIds)
+        : { data: [] as any[] };
 
       if (!subscriptions || subscriptions.length === 0) {
         console.log('[manage-push] No push subscriptions found');

@@ -334,6 +334,8 @@ serve(async (req) => {
               title: "💳 Pagamento aprovado via Mercado Pago!",
               body: `${clientData?.name || "Cliente"} pagou ${fmtVal} com cartão. ${paymentStatus === "paid_full" ? "Contrato quitado!" : "Sinal confirmado!"}`,
               url: "/contracts",
+              tenant_id: contract.tenant_id,
+              user_id: contract.user_id,
               tag: `mp-approved-${contract.id}`,
             }),
           });

@@ -113,6 +113,18 @@ function PublicTenantRedirect() {
 }
 
 function NoTenantFallback() {
+  // Empresa ainda não criada (ex.: confirmou o e-mail agora): conclui o cadastro no servidor
+  useEffect(() => {
+    let cancelled = false;
+    (supabase as any).rpc("complete_signup", { p_company: null }).then(({ data }: { data: string | null }) => {
+      if (!cancelled && data) {
+        localStorage.setItem("tenant_slug", data);
+        window.location.href = `/${data}/dashboard`;
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4 text-center">
       <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent" />
@@ -224,7 +236,12 @@ function AuthRoute() {
         .limit(1)
         .maybeSingle();
 
-      const tenantSlug = (membership as any)?.tenants?.slug;
+      let tenantSlug = (membership as any)?.tenants?.slug;
+      if (!tenantSlug) {
+        // Cadastro feito com confirmação de e-mail: cria a empresa pendente agora
+        const { data: createdSlug } = await (supabase as any).rpc("complete_signup", { p_company: null });
+        if (createdSlug) tenantSlug = createdSlug;
+      }
       if (tenantSlug) {
         localStorage.setItem("tenant_slug", tenantSlug);
       }

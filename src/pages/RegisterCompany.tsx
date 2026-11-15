@@ -63,32 +63,6 @@ function validateEmail(email: string): boolean {
   return !blockedDomains.includes(domain);
 }
 
-async function generateUniqueSlug(baseName: string): Promise<string> {
-  const baseSlug = baseName
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9\s-]/g, '')
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .substring(0, 40) || `empresa-${Date.now().toString(36)}`;
-
-  const { data: existing } = await (supabase as any)
-    .from('tenants')
-    .select('slug')
-    .like('slug', `${baseSlug}%`)
-    .order('slug');
-
-  if (!existing || existing.length === 0) return baseSlug;
-  const usedSlugs = new Set(existing.map((t: any) => t.slug));
-  if (!usedSlugs.has(baseSlug)) return baseSlug;
-  for (let i = 2; i <= 99; i++) {
-    const candidate = `${baseSlug}-${i}`;
-    if (!usedSlugs.has(candidate)) return candidate;
-  }
-  return `${baseSlug}-${Date.now().toString(36)}`;
-}
 
 // ─── Step indicator ───────────────────────────────────────────────────────────
 
@@ -276,19 +250,31 @@ export default function RegisterCompany() {
     }, 15000);
 
     try {
-      let userId;
-      
+      // Dados da empresa vão junto com a conta; o servidor cria a empresa (complete_signup /
+      // gatilho de confirmação de e-mail). Assim nada se perde quando o e-mail precisa ser confirmado.
+      setLoadingStep('tenant');
+      const addressStr = [street, number, neighborhood, city, state, 'Brasil'].filter(Boolean).join(', ');
+      const coords = await geocodeAddress(addressStr).catch(() => null);
+      const company = {
+        name: companyName || name,
+        cnpj, phone, email: companyEmail || email,
+        cep, street, number, complement, neighborhood, city, state,
+        latitude: coords?.lat ?? null,
+        longitude: coords?.lng ?? null,
+      };
+
       const { data: currentUserData } = await supabase.auth.getUser();
-      const currentUser = currentUserData?.user;
-      
-      if (currentUser) {
-         userId = currentUser.id;
-      } else {
+      let hasSession = !!currentUserData?.user;
+
+      if (!hasSession) {
         setLoadingStep('auth');
         const { data: authData, error: authError } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { full_name: name } },
+          options: {
+            data: { full_name: name, pending_company: company },
+            emailRedirectTo: `${window.location.origin}/auth`,
+          },
         });
 
         if (authError) {
@@ -301,136 +287,34 @@ export default function RegisterCompany() {
           }
           return;
         }
-
         if (!authData.user) {
           setError('Erro ao criar usuário. Tente novamente.');
           return;
         }
-
-        userId = authData.user.id;
-
-        if (!authData.session) {
-          const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-          });
-
-          if (signInError || !signInData.session) {
-            setLoading(false);
-            setLoadingStep(null);
-            setSuccess(true);
-            return;
-          }
-          userId = signInData.user.id;
-        }
+        hasSession = !!authData.session;
       }
 
-      const slug = await generateUniqueSlug(companyName || name);
+      clearTimeout(safetyTimer);
+      if (timedOut) return;
 
-      const addressStr = [street, number, neighborhood, city, state, 'Brasil'].filter(Boolean).join(', ');
-      const coords = await geocodeAddress(addressStr);
-
-      setLoadingStep('tenant');
-      const tenantId = crypto.randomUUID();
-      
-      const { error: tenantError } = await (supabase as any)
-        .from('tenants')
-        .insert({
-          id: tenantId,
-          name: companyName,
-          slug,
-          cnpj: cnpj.replace(/\D/g, '') || null,
-          phone: phone.replace(/\D/g, '') || null,
-          email: companyEmail || email,
-          cep: cep.replace(/\D/g, '') || null,
-          street: street || null,
-          number: number || null,
-          complement: complement || null,
-          neighborhood: neighborhood || null,
-          city: city || null,
-          state: state || null,
-          latitude: coords?.lat ?? null,
-          longitude: coords?.lng ?? null,
-          plan_status: 'trial',
-          plan: 'free',
-          trial_ends_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-          is_active: true,
-        });
-
-      if (tenantError) {
-        console.error(
-  '[RegisterCompany] tenantError:',
-  JSON.stringify(tenantError, null, 2)
-);
-        if ((tenantError as any).code === '23505' || tenantError.message?.includes('conflict') || (tenantError as any).status === 409) {
-          setError('Já existe uma empresa com esse nome. Tente um nome diferente ou faça login.');
-        } else {
-          const message =
-  tenantError?.message ||
-  'Erro ao criar empresa.';
-
-setError(message);
-
-toast({
-  title: 'Erro',
-  description: message,
-  variant: 'destructive',
-});
-        }
-        return;
-      }
-
-      if (!userId) {
-        setError('Sessão não encontrada. Tente fazer login manualmente.');
+      if (!hasSession) {
+        // Confirmação de e-mail ligada: a empresa é criada quando o e-mail for confirmado
+        setSuccess(true);
         return;
       }
 
       setLoadingStep('membership');
-      const { error: memberError } = await supabase
-        .from('tenant_members' as any)
-        .insert({
-          tenant_id: tenantId,
-          user_id: userId,
-          role: 'owner',
-          is_active: true,
-        });
-
-      if (memberError) {
-        console.error(
-  '[RegisterCompany] memberError:',
-  JSON.stringify(memberError, null, 2)
-);
-        setError(`Erro crítico ao vincular sua conta à empresa: ${memberError.message || JSON.stringify(memberError)}`);
+      const { data: slug, error: rpcError } = await (supabase as any).rpc('complete_signup', {
+        p_company: company,
+      });
+      if (rpcError || !slug) {
+        console.error('[RegisterCompany] complete_signup:', rpcError);
+        setError(rpcError?.message || 'Não foi possível criar a empresa. Tente novamente.');
         return;
       }
 
-      setLoadingStep('onboarding');
-      const { error: onboardingError } = await (supabase as any)
-        .from('tenant_onboarding')
-        .upsert(
-          { tenant_id: tenantId, completed: false, completed_steps: [] },
-          { onConflict: 'tenant_id', ignoreDuplicates: true }
-        );
-
-      if (onboardingError) {
-        console.error(
-  '[RegisterCompany] onboardingError:',
-  JSON.stringify(onboardingError, null, 2)
-);
-        // Onboarding não é crítico — continua mesmo se falhar
-      }
-
-      clearTimeout(safetyTimer);
-      if (timedOut) return; // BUG-012: don't navigate if timeout already fired
-
-      // FORÇAR A ATUALIZAÇÃO DO ESTADO GLOBAL!
-
-      localStorage.setItem(
-  "tenant_slug",
-  slug
-);
-
-navigate(`/${slug}/dashboard`);
+      localStorage.setItem("tenant_slug", slug);
+      window.location.href = `/${slug}/dashboard`;
     } catch (err: any) {
       clearTimeout(safetyTimer);
       console.error(
@@ -441,6 +325,7 @@ navigate(`/${slug}/dashboard`);
 );
       setError('Ocorreu um erro inesperado. Tente novamente.');
     } finally {
+  clearTimeout(safetyTimer);
   setLoading(false);
   setLoadingStep(null);
 }
