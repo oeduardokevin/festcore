@@ -1,54 +1,43 @@
 import { useTenant } from '@/contexts/TenantContext';
 
-// Features disponíveis no plano FREE
-const FREE_FEATURES = ['tab_clients', 'tab_contracts', 'tab_financial', 'tab_visits'];
-
-// Integrações externas — trial NÃO desbloqueia, só plano pago
-const INTEGRATION_FEATURES = ['integration_google_calendar', 'integration_mercadopago'];
+// Plano mínimo de cada função (Essencial < Impulso < Elite)
+const IMPULSO_FEATURES = [
+  'tab_reports', 'tab_marketing', 'tab_leads', 'tab_employees',
+  'integration_google_calendar', 'integration_mercadopago', 'integration_meta_pixel',
+  'notifications_pwa', 'whitelabel', 'multi_user',
+];
+const ELITE_FEATURES = ['tab_financial_ai', 'ai_documents', 'custom_domain', 'priority_support'];
 
 export function usePlanFeatures() {
   const { tenant, plan, isPlatformAdmin, isTrialing, trialDaysLeft } = useTenant();
 
+  const planIsActive =
+    !!plan &&
+    tenant?.plan_status === 'active' &&
+    !(tenant?.plan_expires_at && new Date(tenant.plan_expires_at) < new Date());
+
   const canAccess = (featureId: string): boolean => {
-    // Admin global: acesso total
     if (isPlatformAdmin) return true;
-
-    // Bloqueado por trial expirado
     if (tenant?.access_blocked) return false;
-
-    // Trial ativo: acesso a core features, MAS NÃO a integrações externas
-    if (isTrialing && trialDaysLeft > 0) {
-  return FREE_FEATURES.includes(featureId);
-}
-
-    // Sem plano após trial: só free
-    if (!plan) return FREE_FEATURES.includes(featureId);
-
-    // Plano free: só features free
-    if (plan.name === 'free') return FREE_FEATURES.includes(featureId);
-
-    // Verificar feature_ids do plano
-    const featureIds = (plan as any).feature_ids as string[] ?? [];
-    if (featureIds.length === 0 && ['pro', 'enterprise'].includes(plan.name)) return true;
+    // Teste grátis de 7 dias: tudo liberado
+    if (isTrialing && trialDaysLeft > 0) return true;
+    if (!planIsActive) return false;
+    const featureIds = ((plan as any).feature_ids as string[]) ?? [];
     return featureIds.includes(featureId);
   };
 
+  // Teste acabou (ou plano venceu) e não há plano pago ativo → tela de escolher plano
   const isTrialExpired =
-    tenant?.plan_status === 'trial' &&
-    !isTrialing &&
-    trialDaysLeft <= 0 &&
-    !plan &&
     !!tenant &&
-    !isPlatformAdmin;
+    !isPlatformAdmin &&
+    !(isTrialing && trialDaysLeft > 0) &&
+    !planIsActive;
   const isExpiringSoon = isTrialing && trialDaysLeft <= 2 && trialDaysLeft > 0;
 
-  // Nome do plano mínimo necessário para uma feature
   const requiredPlan = (featureId: string): string => {
-    if (FREE_FEATURES.includes(featureId)) return 'Free';
-    const advancedFeatures = ['tab_financial_ai', 'tab_marketing', 'integration_google_calendar',
-      'integration_mercadopago', 'whitelabel', 'notifications_pwa'];
-    if (advancedFeatures.includes(featureId)) return 'Pro';
-    return 'Starter';
+    if (ELITE_FEATURES.includes(featureId)) return 'Elite';
+    if (IMPULSO_FEATURES.includes(featureId)) return 'Impulso';
+    return 'Essencial';
   };
 
   return {

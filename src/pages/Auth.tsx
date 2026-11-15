@@ -202,22 +202,15 @@ export default function Auth() {
               ))}
             </div>
 
-            {/* Testimonial */}
+            {/* Trial highlight */}
             <div
               className="mt-7 w-full rounded-2xl px-4 py-4 text-left"
               style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}
             >
-              <div className="flex gap-0.5 mb-2.5">
-                {[...Array(5)].map((_, i) => (
-                  <svg key={i} width="12" height="12" viewBox="0 0 24 24" fill="#FCD34D">
-                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                  </svg>
-                ))}
-              </div>
-              <p className="text-white/80 text-[12px] leading-relaxed">
-                "Organizei tudo no FestCore e reduzi inadimplência em 60%. Não abro mão."
+              <p className="text-white/90 text-[13px] font-bold leading-snug">Teste grátis por 7 dias</p>
+              <p className="text-white/60 text-[12px] leading-relaxed mt-1">
+                Todos os recursos liberados durante o teste. Depois, escolha o plano que combina com o seu espaço.
               </p>
-              <p className="text-white/40 text-[11px] mt-2 font-semibold">— Mariana S., Espaço Villa Rosa</p>
             </div>
           </div>
         </div>

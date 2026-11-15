@@ -13,6 +13,28 @@ const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const GOOGLE_CLIENT_ID = Deno.env.get('GOOGLE_CLIENT_ID')!;
 const GOOGLE_CLIENT_SECRET = Deno.env.get('GOOGLE_CLIENT_SECRET')!;
 
+// Nome e endereço do espaço (cada empresa do FestCore tem o seu)
+const tenantInfoCache: Record<string, { name: string; location: string }> = {};
+async function getTenantInfo(supabase: ReturnType<typeof createClient>, tenantId?: string | null) {
+  const fallback = { name: 'Evento', location: '' };
+  if (!tenantId) return fallback;
+  if (tenantInfoCache[tenantId]) return tenantInfoCache[tenantId];
+  const { data: t } = await supabase
+    .from('tenants')
+    .select('name, street, number, neighborhood, city, state')
+    .eq('id', tenantId)
+    .maybeSingle();
+  if (!t) return fallback;
+  const address = [
+    [t.street, t.number].filter(Boolean).join(', '),
+    t.neighborhood,
+    [t.city, t.state].filter(Boolean).join('/'),
+  ].filter(Boolean).join(' - ');
+  const info = { name: t.name || 'Evento', location: address ? `${t.name} — ${address}` : (t.name || '') };
+  tenantInfoCache[tenantId] = info;
+  return info;
+}
+
 const CONTRACT_STATUS_LABELS: Record<string, string> = {
   awaiting_documents: 'Aguardando Documentos',
   awaiting_signature: 'Aguardando Assinatura',
@@ -114,7 +136,8 @@ Deno.serve(async (req) => {
               const client = clientMap[contract.client_id];
               if (!client) continue;
 
-              const title = `Lamoniê — ${client.name} — ${contract.event_type}`;
+              const tenantInfo = await getTenantInfo(supabase, contract.tenant_id);
+              const title = `${tenantInfo.name} — ${client.name} — ${contract.event_type}`;
               const description = buildDescription(contract, client);
               const colorId = PAYMENT_COLOR_IDS[contract.payment_status] || '5';
 
@@ -125,11 +148,11 @@ Deno.serve(async (req) => {
 
               const eventBody = {
                 summary: title, description,
-                location: 'Espaço Lamoniê — Endereço do espaço',
+                location: tenantInfo.location,
                 start: { date: contract.event_date },
                 end: { date: endDateStr },
                 colorId,
-                extendedProperties: { private: { contract_id: contract.id, crm: 'lamonie' } },
+                extendedProperties: { private: { contract_id: contract.id, crm: 'festcore' } },
               };
 
               let googleEventId = contract.google_event_id;
@@ -430,7 +453,8 @@ Deno.serve(async (req) => {
           const client = clientMap[contract.client_id];
           if (!client) continue;
 
-          const title = `Lamoniê — ${client.name} — ${contract.event_type}`;
+          const tenantInfo = await getTenantInfo(supabase, contract.tenant_id);
+              const title = `${tenantInfo.name} — ${client.name} — ${contract.event_type}`;
           const description = buildDescription(contract, client);
           const colorId = PAYMENT_COLOR_IDS[contract.payment_status] || '5';
 
@@ -441,11 +465,11 @@ Deno.serve(async (req) => {
 
           const eventBody = {
             summary: title, description,
-            location: 'Espaço Lamoniê — Endereço do espaço',
+            location: tenantInfo.location,
             start: { date: contract.event_date },
             end: { date: endDateStr },
             colorId,
-            extendedProperties: { private: { contract_id: contract.id, crm: 'lamonie' } },
+            extendedProperties: { private: { contract_id: contract.id, crm: 'festcore' } },
           };
 
           let googleEventId = contract.google_event_id;
@@ -520,9 +544,10 @@ Deno.serve(async (req) => {
       const calendarId = settings.calendar_id || 'primary';
 
       const isCancelled = contract.status === 'cancelled';
+      const tenantInfo = await getTenantInfo(supabase, contract.tenant_id);
       const title = isCancelled
-        ? `[CANCELADO] Lamoniê — ${client.name} — ${contract.event_type}`
-        : `Lamoniê — ${client.name} — ${contract.event_type}`;
+        ? `[CANCELADO] ${tenantInfo.name} — ${client.name} — ${contract.event_type}`
+        : `${tenantInfo.name} — ${client.name} — ${contract.event_type}`;
 
       const description = buildDescription(contract, client);
       const colorId = isCancelled ? PAYMENT_COLOR_IDS.cancelled : (PAYMENT_COLOR_IDS[contract.payment_status] || '5');
@@ -536,14 +561,14 @@ Deno.serve(async (req) => {
       const eventBody = {
         summary: title,
         description,
-        location: 'Espaço Lamoniê — Endereço do espaço',
+        location: tenantInfo.location,
         start: { date: contract.event_date },
         end: { date: endDateStr },
         colorId,
         extendedProperties: {
           private: {
             contract_id: contract.id,
-            crm: 'lamonie',
+            crm: 'festcore',
           },
         },
       };
@@ -856,7 +881,7 @@ function addHoursToLocalDateTime(dateValue: string, timeValue: string, hoursToAd
   };
 }
 
-function buildVisitEventBody(visit: Record<string, any>) {
+function buildVisitEventBody(visit: Record<string, any>, tenantInfo: { name: string; location: string }) {
   const visitStatusLabels: Record<string, string> = {
     Agendada: 'Agendada',
     Confirmada: 'Confirmada',
@@ -870,7 +895,7 @@ function buildVisitEventBody(visit: Record<string, any>) {
   const { date: endDateValue, time: endTime } = addHoursToLocalDateTime(visit.visit_date, startTime, 1);
 
   return {
-    summary: `[Visita Lamoniê] ${visit.client_name}`,
+    summary: `[Visita ${tenantInfo.name}] ${visit.client_name}`,
     description: [
       `👤 Cliente: ${visit.client_name} | ${visit.client_phone}`,
       `📅 Data de interesse do evento: ${visit.interest_event_date ? formatDateBR(visit.interest_event_date) : '—'}`,
@@ -886,7 +911,7 @@ function buildVisitEventBody(visit: Record<string, any>) {
       '',
       '— Criado automaticamente pelo FestCore CRM',
     ].filter(Boolean).join('\n'),
-    location: 'Espaço Lamoniê',
+    location: tenantInfo.location,
     start: { dateTime: `${visit.visit_date}T${startTime}`, timeZone: 'America/Sao_Paulo' },
     end: { dateTime: `${endDateValue}T${endTime}`, timeZone: 'America/Sao_Paulo' },
     colorId: visit.status === 'Confirmada' ? '10' : visit.status === 'Remarcada' ? '5' : '7',
@@ -955,7 +980,7 @@ async function syncVisitEvent(
 
   const token = await getValidToken(supabase, visit.user_id, settings as Record<string, unknown>);
   const calendarId = settings.calendar_id || 'primary';
-  const eventBody = buildVisitEventBody(visit);
+  const eventBody = buildVisitEventBody(visit, await getTenantInfo(supabase, visit.tenant_id));
 
   let googleEventId = visit.google_event_id;
   let googleRes: Response | null = null;
@@ -1019,10 +1044,12 @@ async function sendVisitConfirmationPush(visit: Record<string, any>) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
       },
       body: JSON.stringify({
         action: 'send-notification',
+        tenant_id: visit.tenant_id,
+        user_id: visit.user_id,
         title: '✅ Visita Confirmada!',
         body: `${visit.client_name} confirmou a visita para ${formatDateBR(visit.visit_date)} às ${String(visit.visit_time || '').slice(0, 5)}h.`,
         url: `/visits?visit=${visit.id}`,

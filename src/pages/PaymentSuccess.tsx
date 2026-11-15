@@ -2,14 +2,18 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CheckCircle, Loader2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useTenantPublic } from "@/hooks/useTenantPublic";
+import { tenantWhatsapp } from "@/lib/publicSite";
 
-const WHATSAPP_NUMBER = "5531997111502";
 
 export default function PaymentSuccess() {
   const [params] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [contractUrl, setContractUrl] = useState<string | null>(null);
+  const [tenantSlug, setTenantSlug] = useState<string | undefined>(undefined);
+  const { tenant } = useTenantPublic(tenantSlug);
+  const WHATSAPP_NUMBER = tenantWhatsapp(tenant);
 
   // Read all possible MP callback params
   const externalRef = params.get("external_reference");
@@ -47,6 +51,7 @@ export default function PaymentSuccess() {
           headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
         });
         const data = await res.json();
+        if (data.tenantSlug) setTenantSlug(data.tenantSlug);
 
         if (cancelled) return;
 
@@ -121,7 +126,7 @@ export default function PaymentSuccess() {
                 <a href={contractUrl}>Acessar meu contrato</a>
               </Button>
             )}
-            {!contractUrl && !loading && (
+            {!contractUrl && !loading && WHATSAPP_NUMBER && (
               <Button
                 className="w-full h-12 rounded-xl text-base font-semibold"
                 onClick={() => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Olá! Acabei de realizar o pagamento do sinal. Podem me ajudar a acessar meu contrato?")}`, "_blank")}
@@ -129,6 +134,7 @@ export default function PaymentSuccess() {
                 Falar conosco para acessar o contrato
               </Button>
             )}
+            {WHATSAPP_NUMBER && (
             <Button
               variant="outline"
               className="w-full h-11 rounded-xl gap-2"
@@ -137,6 +143,7 @@ export default function PaymentSuccess() {
               <MessageCircle size={16} />
               Falar no WhatsApp
             </Button>
+            )}
           </div>
         </div>
       </div>

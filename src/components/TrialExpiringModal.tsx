@@ -81,9 +81,9 @@ export function TrialExpiringModal() {
         <div className="px-7 py-5">
           <div className="grid grid-cols-3 gap-3 mb-5">
             {[
-              { name: 'Free',    price: 'R$ 0',   color: '#6B7280', note: '4 módulos' },
-              { name: 'Starter', price: 'R$ 97',  color: '#5B50F0', note: '8 módulos', highlight: true },
-              { name: 'Pro',     price: 'R$ 197', color: '#7A5AF8', note: 'Completo' },
+              { name: 'Essencial', price: 'R$ 97',  color: '#2563EB', note: 'Reserva online' },
+              { name: 'Impulso',   price: 'R$ 197', color: '#7C3AED', note: 'Marketing', highlight: true },
+              { name: 'Elite',     price: 'R$ 297', color: '#0F172A', note: 'IA e domínio' },
             ].map(p => (
               <div
                 key={p.name}

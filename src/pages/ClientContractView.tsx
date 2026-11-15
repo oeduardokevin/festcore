@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { tenantWhatsapp } from "@/lib/publicSite";
 import { useSearchParams, useParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
 import { PublicPageHeader } from "@/components/public/PublicPageHeader";
@@ -11,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
-const WHATSAPP_NUMBER = "5531997111502";
 
 const fmt = (v: number) =>
   Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -184,7 +184,7 @@ export default function ClientContractView() {
 
   const { signature: sig, contract, payments, company } = data;
   const tenantForHeader = publicTenant || data.tenant || null;
-  const whatsappNumber = company.phone?.replace(/\D/g, "") || WHATSAPP_NUMBER;
+  const whatsappNumber = tenantWhatsapp(tenantForHeader) || tenantWhatsapp({ phone: company.phone });
   const depositValue = Number(contract.deposit_value) || (Number(contract.total_value) * Number(contract.deposit_percent)) / 100;
   const isPaid = contract.payment_status === "paid" || contract.total_paid >= depositValue;
   const isSigned = !!sig.signed_at;
@@ -296,7 +296,7 @@ export default function ClientContractView() {
 
       const result = await res.json();
       if (!res.ok) {
-        if (result.error?.includes("não configurado")) {
+        if (result.error?.includes("não configurado") && whatsappNumber) {
           window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Olá! Gostaria de pagar o valor restante do meu contrato no cartão.\n\nNome: ${sig.client_name}\nValor: ${fmt(remainingValue)}`)}`, "_blank");
           return;
         }
@@ -663,14 +663,14 @@ export default function ClientContractView() {
             </Button>
           )}
 
-          <Button
+          {whatsappNumber && <Button
             variant="outline"
             className="w-full h-11 rounded-xl gap-2"
             onClick={() => window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Olá! Sou ${sig.client_name}, gostaria de informações sobre meu contrato.`)}`, "_blank")}
           >
             <MessageCircle size={16} />
             Falar no WhatsApp
-          </Button>
+          </Button>}
         </div>
 
         {/* Footer */}

@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useTenantPublic } from "@/hooks/useTenantPublic";
+import { normalizePublicSite, formatEventDays, formatBRL, tenantWhatsapp } from "@/lib/publicSite";
 import { format, startOfDay, isBefore, addMonths, endOfMonth, eachDayOfInterval, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Calendar } from "@/components/ui/calendar";
@@ -25,12 +27,6 @@ import {
   MessageCircle,
   CalendarHeart,
   AlertTriangle,
-  Waves,
-  TreePine,
-  Home,
-  Flame,
-  Refrigerator,
-  Star,
   Instagram,
   ExternalLink,
   Image as ImageIcon,
@@ -38,34 +34,6 @@ import {
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-interface TenantBranding {
-  name: string;
-  logo_url: string | null;
-  instagram?: string;
-  whatsapp?: string;
-}
-
-async function loadTenantBranding(slug: string): Promise<TenantBranding | null> {
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/tenants?slug=eq.${encodeURIComponent(slug)}&select=name,logo_url,settings`,
-      { headers: { apikey: SUPABASE_KEY, Accept: "application/json" } }
-    );
-    if (!res.ok) return null;
-    const rows = await res.json();
-    if (!rows?.[0]) return null;
-    const row = rows[0];
-    return {
-      name: row.name,
-      logo_url: row.logo_url || null,
-      instagram: row.settings?.instagram || null,
-      whatsapp: row.settings?.whatsapp || null,
-    };
-  } catch {
-    return null;
-  }
-}
 
 const EVENT_PREFILL_KEY = "festcore:event-prefill";
 
@@ -97,13 +65,6 @@ const EVENT_HOURS = [
 const STEPS = ["date", "time", "form", "summary"] as const;
 const STEP_LABELS = ["Data", "Horário", "Dados", "Resumo"];
 
-const AMENITIES = [
-  { icon: Waves, label: "Piscina" },
-  { icon: TreePine, label: "Área verde gramada" },
-  { icon: Home, label: "150m² de área coberta" },
-  { icon: Flame, label: "Churrasqueira" },
-  { icon: Refrigerator, label: "Geladeira e freezer" },
-];
 
 export default function EventDates() {
   const navigate = useNavigate();
@@ -120,12 +81,20 @@ export default function EventDates() {
   const [loadingDates, setLoadingDates] = useState(true);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const [tenantBranding, setTenantBranding] = useState<TenantBranding | null>(null);
-
-  useEffect(() => {
-    if (!tenantSlug) return;
-    loadTenantBranding(tenantSlug).then((b) => { if (b) setTenantBranding(b); });
-  }, [tenantSlug]);
+  const { tenant: publicTenant } = useTenantPublic(tenantSlug || undefined);
+  const site = useMemo(() => normalizePublicSite(publicTenant?.settings), [publicTenant?.settings]);
+  const eventDays = site.event_days;
+  const eventHours = site.event_hours.length
+    ? site.event_hours.map((h) => ({ label: h, value: h }))
+    : EVENT_HOURS;
+  const tenantBranding = publicTenant
+    ? {
+        name: publicTenant.name,
+        logo_url: publicTenant.logo_url || null,
+        instagram: publicTenant.settings?.instagram || null,
+        whatsapp: tenantWhatsapp(publicTenant) || null,
+      }
+    : null;
 
   // Fetch busy dates for the visible month range
   const fetchBusyDates = useCallback(async (month: Date) => {
@@ -134,9 +103,11 @@ export default function EventDates() {
       const startDate = format(month, "yyyy-MM-01");
       const endMonth = addMonths(month, 1);
       const endDate = format(endMonth, "yyyy-MM-01");
+      if (!tenantSlug) { setBusyDates(new Set()); return; }
       const data = await callBooking("get-busy-event-dates", {
         start_date: startDate,
         end_date: endDate,
+        tenantSlug,
       });
       setBusyDates(new Set(data.busy_dates || []));
     } catch (e) {
@@ -144,7 +115,7 @@ export default function EventDates() {
     } finally {
       setLoadingDates(false);
     }
-  }, []);
+  }, [tenantSlug]);
 
   useEffect(() => {
     fetchBusyDates(currentMonth);
@@ -161,12 +132,12 @@ export default function EventDates() {
     for (const day of days) {
       if (isBefore(day, today)) continue;
       const dow = day.getDay();
-      if (dow !== 5 && dow !== 6 && dow !== 0) continue;
+      if (!eventDays.includes(dow)) continue;
       const dateStr = format(day, "yyyy-MM-dd");
       if (!busyDates.has(dateStr)) count++;
     }
     return count;
-  }, [currentMonth, busyDates, loadingDates]);
+  }, [currentMonth, busyDates, loadingDates, eventDays]);
 
   const monthName = format(currentMonth, "MMMM", { locale: ptBR });
 
@@ -175,11 +146,11 @@ export default function EventDates() {
       const today = startOfDay(new Date());
       if (isBefore(date, today)) return true;
       const day = date.getDay();
-      if (day !== 5 && day !== 6 && day !== 0) return true;
+      if (!eventDays.includes(day)) return true;
       const dateStr = format(date, "yyyy-MM-dd");
       return busyDates.has(dateStr);
     },
-    [busyDates]
+    [busyDates, eventDays]
   );
 
   const handleDateSelect = (date: Date | undefined) => {
@@ -211,13 +182,13 @@ export default function EventDates() {
 
   const handleScheduleVisit = () => {
     persistPrefill();
-    navigate("/agendar-visita");
+    navigate(tenantSlug ? `/p/${tenantSlug}/agendar-visita` : "/agendar-visita");
   };
 
-  const whatsappNumber = tenantBranding?.whatsapp || "5531997111502";
+  const whatsappNumber = tenantBranding?.whatsapp || "";
 
   const handleWhatsAppMoreInfo = () => {
-    if (!selectedDate || !selectedTime) return;
+    if (!selectedDate || !selectedTime || !whatsappNumber) return;
     const dateFormatted = format(selectedDate, "dd/MM/yyyy (EEEE)", { locale: ptBR });
     const msg = `Olá! Estive vendo as datas no site e gostaria de mais informações:\n\n📅 Data de interesse: ${dateFormatted}\n🕐 Horário: ${selectedTime}\n🎉 Tipo de evento: ${eventType.trim()}\n👥 Quantidade de pessoas: ${guestCount.trim()}\n\nPoderiam me enviar mais fotos e tirar algumas dúvidas?`;
     const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
@@ -229,7 +200,7 @@ export default function EventDates() {
   const modifiers = {
     busy: (date: Date) => {
       const day = date.getDay();
-      if (day !== 5 && day !== 6 && day !== 0) return false;
+      if (!eventDays.includes(day)) return false;
       const dateStr = format(date, "yyyy-MM-dd");
       return busyDates.has(dateStr);
     },
@@ -249,9 +220,9 @@ export default function EventDates() {
       {/* Header */}
       <header className="relative bg-white/90 backdrop-blur-md border-b border-stone-100 sticky top-0 z-20">
         <div className="max-w-md mx-auto px-5 py-4 flex items-center gap-3.5">
-          {(tenantBranding?.logo_url || true) && (
+          {tenantBranding?.logo_url && (
             <img
-              src={tenantBranding?.logo_url || "/images/logo.png"}
+              src={tenantBranding.logo_url}
               alt={tenantBranding?.name || "Espaço para eventos"}
               className="h-11 w-11 rounded-2xl object-cover shadow-sm ring-1 ring-stone-100"
             />
@@ -282,12 +253,18 @@ export default function EventDates() {
               <h2 className="text-lg font-bold leading-snug">
                 Verifique a disponibilidade para seu evento
               </h2>
-              <p className="text-emerald-100/80 text-xs mt-1.5 leading-relaxed">
-                Eventos às sextas, sábados e domingos.
-              </p>
-              <p className="text-white text-sm font-semibold mt-2">
-                A partir de <span className="text-emerald-300">R$750</span> para até <span className="text-emerald-300">150 pessoas</span>
-              </p>
+              {eventDays.length < 7 && (
+                <p className="text-emerald-100/80 text-xs mt-1.5 leading-relaxed">
+                  Eventos: {formatEventDays(eventDays, "long")}.
+                </p>
+              )}
+              {(site.price_from || site.capacity) && (
+                <p className="text-white text-sm font-semibold mt-2">
+                  {site.price_from && <>A partir de <span className="text-emerald-300">{formatBRL(site.price_from)}</span></>}
+                  {site.price_from && site.capacity && " "}
+                  {site.capacity && <>{site.price_from ? "para até" : "Para até"} <span className="text-emerald-300">{site.capacity} pessoas</span></>}
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -295,21 +272,6 @@ export default function EventDates() {
         {/* Social proof + Instagram (date step only) */}
         {step === "date" && (
           <>
-            <div className="bg-white rounded-2xl border border-stone-100 px-4 py-3.5 flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5 text-[#1F4D3A]" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-stone-800">+120 eventos realizados</p>
-                <div className="flex items-center gap-1 mt-0.5">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="w-3 h-3 fill-amber-400 text-amber-400" />
-                  ))}
-                  <span className="text-[11px] text-stone-400 ml-1">Avaliações no Google</span>
-                </div>
-                <p className="text-[11px] text-stone-400 mt-0.5">Casamentos, aniversários e confraternizações</p>
-              </div>
-            </div>
 
             {(tenantBranding?.instagram) && (
               <div className="bg-white rounded-2xl border border-stone-100 px-4 py-3.5 flex items-center justify-between">
@@ -366,32 +328,40 @@ export default function EventDates() {
         {/* Step 1: Date */}
         {step === "date" && (
           <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            {/* What's included */}
-            <div className="bg-white rounded-2xl border border-stone-100 p-4">
-              <h3 className="text-xs font-bold text-stone-700 uppercase tracking-wide mb-3 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#1F4D3A]" />
-                O que está incluso no espaço
-              </h3>
-              <div className="grid grid-cols-2 gap-2">
-                {AMENITIES.map((a) => (
-                  <div key={a.label} className="flex items-center gap-2 text-xs text-stone-600">
-                    <a.icon className="w-3.5 h-3.5 text-[#1F4D3A] shrink-0" />
-                    {a.label}
+            {/* What's included (configurável pelo espaço) */}
+            {(site.amenities.length > 0 || site.capacity) && (
+              <div className="bg-white rounded-2xl border border-stone-100 p-4">
+                {site.amenities.length > 0 && (
+                  <>
+                    <h3 className="text-xs font-bold text-stone-700 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#1F4D3A]" />
+                      O que está incluso no espaço
+                    </h3>
+                    <div className="grid grid-cols-2 gap-2">
+                      {site.amenities.map((label) => (
+                        <div key={label} className="flex items-center gap-2 text-xs text-stone-600">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#1F4D3A] shrink-0" />
+                          {label}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {site.capacity && (
+                  <div className={cn("flex items-center gap-1.5 text-xs text-[#1F4D3A] font-semibold", site.amenities.length > 0 && "mt-3 pt-3 border-t border-stone-50")}>
+                    <Users className="w-3.5 h-3.5" />
+                    Ideal para eventos de até {site.capacity} pessoas
                   </div>
-                ))}
+                )}
               </div>
-              <div className="mt-3 pt-3 border-t border-stone-50 flex items-center gap-1.5 text-xs text-[#1F4D3A] font-semibold">
-                <Users className="w-3.5 h-3.5" />
-                Ideal para eventos de até 150 pessoas
-              </div>
-            </div>
+            )}
 
             {/* Scarcity warning */}
             <div className="bg-amber-50 border border-amber-200/60 rounded-2xl px-4 py-3 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs text-amber-800 font-semibold leading-snug">
-                  Datas de final de semana costumam esgotar rapidamente.
+                  As datas mais procuradas costumam esgotar rapidamente.
                 </p>
                 <p className="text-[11px] text-amber-600 mt-0.5 leading-snug">
                   Recomendamos reservar com antecedência para garantir sua data.
@@ -414,7 +384,7 @@ export default function EventDates() {
               <div className="px-5 pt-5 pb-2 text-center">
                 <h2 className="text-base font-bold text-stone-800">Qual data para o evento?</h2>
                 <p className="text-xs text-stone-400 mt-0.5">
-                  Selecione uma sexta, sábado ou domingo
+                  Dias com eventos: {formatEventDays(eventDays, "long")}
                 </p>
               </div>
               {loadingDates && (
@@ -468,13 +438,15 @@ export default function EventDates() {
                   {format(selectedDate, "EEEE, dd 'de' MMMM", { locale: ptBR })}
                 </p>
               )}
-              <p className="text-[11px] text-stone-400 mt-2 text-center">
-                Todos os eventos têm duração de 12 horas
-              </p>
+              {site.duration_hours && (
+                <p className="text-[11px] text-stone-400 mt-2 text-center">
+                  Todos os eventos têm duração de {site.duration_hours} horas
+                </p>
+              )}
             </div>
 
             <div className="px-5 pb-5 space-y-2">
-              {EVENT_HOURS.map((h) => (
+              {eventHours.map((h) => (
                 <button
                   key={h.value}
                   onClick={() => setSelectedTime(h.value)}
@@ -674,16 +646,24 @@ export default function EventDates() {
         {/* Trust indicators */}
         <div className="flex items-center justify-center gap-4 pt-1 pb-4">
           <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-            <CalendarDays className="w-3 h-3" /> Sex, Sáb e Dom
+            <CalendarDays className="w-3 h-3" /> {formatEventDays(eventDays)}
           </div>
-          <div className="w-px h-3 bg-stone-200" />
-          <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-            <Clock className="w-3 h-3" /> 12 horas
-          </div>
-          <div className="w-px h-3 bg-stone-200" />
-          <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-            <MessageCircle className="w-3 h-3" /> Via WhatsApp
-          </div>
+          {site.duration_hours && (
+            <>
+              <div className="w-px h-3 bg-stone-200" />
+              <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
+                <Clock className="w-3 h-3" /> {site.duration_hours} horas
+              </div>
+            </>
+          )}
+          {whatsappNumber && (
+            <>
+              <div className="w-px h-3 bg-stone-200" />
+              <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
+                <MessageCircle className="w-3 h-3" /> Via WhatsApp
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -719,7 +699,7 @@ export default function EventDates() {
               </a>
             )}
 
-            <button
+            {whatsappNumber && <button
               onClick={() => { handleWhatsAppMoreInfo(); setGalleryOpen(false); }}
               className="flex items-center gap-3 w-full rounded-2xl border-2 border-stone-100 hover:border-[#25D366] hover:bg-emerald-50/30 px-4 py-3.5 transition-all"
             >
@@ -731,13 +711,13 @@ export default function EventDates() {
                 <p className="text-[11px] text-stone-500">Enviaremos imagens e tiraremos suas dúvidas</p>
               </div>
               <ExternalLink className="w-4 h-4 text-stone-400 shrink-0" />
-            </button>
+            </button>}
           </div>
         </DialogContent>
       </Dialog>
 
       {/* Floating WhatsApp button */}
-      <a
+      {whatsappNumber && <a
         href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent("Olá! Gostaria de tirar uma dúvida sobre o espaço.")}`}
         target="_blank"
         rel="noopener noreferrer"
@@ -745,7 +725,7 @@ export default function EventDates() {
       >
         <MessageCircle className="w-5 h-5" />
         <span className="hidden sm:inline">Tirar dúvidas</span>
-      </a>
+      </a>}
     </div>
   );
 }

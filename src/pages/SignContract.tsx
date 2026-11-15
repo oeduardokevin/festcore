@@ -98,83 +98,9 @@ function buildContractText(d: SignatureData, tenantName: string = 'Locador', ten
     deposit_value: fmt(depositValue),
     remaining_percent: remainingPercent,
     remaining_value: fmt(remainingValue),
-    city_state: tenantSettings.city_state || tenantSettings.city || "Ribeirão das Neves - MG",
+    city_state: tenantSettings.city_state || tenantSettings.city || "",
     signature_date: sigDate,
   }).trim();
-
-  return `CONTRATO DE LOCAÇÃO DE ESPAÇO PARA EVENTO
-
-Pelo presente instrumento particular, as partes abaixo identificadas:
-
-LOCADOR:
-Nome: ${tenantName}
-CNPJ: 61.075.137/0001-08
-Endereço: Rua Cascadura, nº 380, Botafogo (Justinópolis), Ribeirão das Neves – MG
-Telefone: (31) 99711-1502
-
-LOCATÁRIO:
-Nome: ${d.client_name}
-CPF: ${d.client_cpf || "Não informado"}
-Endereço: ${d.client_address || "Não informado"}
-Telefone: ${d.client_phone || "Não informado"}
-
-Têm entre si justo e contratado o seguinte:
-
-CLÁUSULA 1 – DO OBJETO
-1.1. O presente contrato tem por objeto a locação do espaço físico de ${tenantName}, exclusivamente para realização de evento privado, sem fins lucrativos, ${d.rental_type === "Locação (2 dias)" && d.event_date_end ? `na modalidade de Locação de 2 (dois) dias, compreendendo os dias ${formatDate(d.event_date)} e ${formatDate(d.event_date_end)}` : `na data ${formatDate(d.event_date)}`}, no horário acordado, com devolução das chaves dentro do horário acordado.
-
-CLÁUSULA 1.1 – DO HORÁRIO
-O evento ocorrerá no horário de ${(d as any).event_time || "dia inteiro"}, conforme acordado entre as partes.
-
-CLÁUSULA 2 – DO VALOR E FORMA DE PAGAMENTO
-2.1. O valor total da locação é de ${fmt(d.total_value)}.
-2.2. Será pago:
-• Cliente optou em dar um sinal de ${d.deposit_percent}% (${fmt(depositValue)}) no ato da assinatura deste contrato, a título de sinal;
-• ${remainingPercent}% (${fmt(remainingValue)}) até 7 dias antes da data do evento.
-2.3. O pagamento será realizado via Pix ou depósito bancário.
-2.4. O sinal pago não será devolvido, exceto nas hipóteses previstas neste contrato.
-
-CLÁUSULA 3 – DO CANCELAMENTO
-3.1. Em caso de cancelamento pelo LOCATÁRIO:
-• Com até 15 dias de antecedência, será permitido remarcar o evento, sujeito à disponibilidade;
-• Com prazo inferior a 15 dias, não haverá devolução de valores.
-3.2. Em caso de cancelamento pelo LOCADOR por motivo de força maior, todos os valores pagos serão integralmente devolvidos.
-
-CLÁUSULA 4 – DO USO DO ESPAÇO
-4.1. O espaço destina-se exclusivamente a eventos privados, sendo vedada qualquer atividade comercial, cobrança de ingressos ou divulgação pública.
-4.2. A capacidade máxima é de 150 pessoas, sendo o controle de público de responsabilidade do LOCATÁRIO.
-4.3. O uso de som será restrito a som ambiente já instalado no espaço para utilização, sendo proibidos DJs, bandas ou equipamentos profissionais.
-
-CLÁUSULA 5 – DA RESPONSABILIDADE
-5.1. O LOCATÁRIO se responsabiliza integralmente por:
-• Danos causados ao espaço, mobiliário ou equipamentos;
-• Conduta de convidados;
-• Cumprimento das normas de segurança.
-5.2. Fica expressamente proibido:
-• Uso de garrafas de vidro;
-• Drogas ilícitas;
-• Brigas, excessos ou comportamento ofensivo;
-• Fogos, narguilé, cigarro comum ou eletrônico em área interna.
-
-CLÁUSULA 6 – DA LIMPEZA
-6.1. O espaço será entregue limpo e deverá ser devolvido nas mesmas condições.
-6.2. A não realização da limpeza implicará cobrança de R$ 250,00.
-
-CLÁUSULA 7 – DAS PENALIDADES
-7.1. O descumprimento de qualquer cláusula autoriza:
-• Encerramento imediato do evento;
-• Aplicação de multa equivalente a 20% do valor total do contrato;
-• Cobrança integral de danos apurados.
-
-CLÁUSULA 8 – CASO FORTUITO E FORÇA MAIOR
-8.1. Nenhuma das partes será responsabilizada por eventos imprevisíveis ou inevitáveis, como queda de energia, fenômenos naturais ou atos de autoridade pública.
-
-CLÁUSULA 9 – DO FORO
-9.1. Fica eleito o foro da Comarca de Ribeirão das Neves – MG, renunciando a qualquer outro, por mais privilegiado que seja.
-
-CLÁUSULA 10 – DISPOSIÇÕES FINAIS
-10.1. Este contrato é celebrado em caráter irrevogável e irretratável.
-10.2. As partes declaram ter lido, compreendido e aceito todas as cláusulas.`;
 }
 
 async function loadLogoBase64(): Promise<string> {
@@ -266,149 +192,6 @@ async function generateSignedPDF(d: SignatureData, signatureDataUrl: string, ten
   doc.setFont("helvetica", "italic");
   doc.setTextColor(100, 100, 100);
   doc.text(`Assinado digitalmente em ${new Date().toLocaleString("pt-BR")}`, margin, y);
-  doc.setTextColor(0, 0, 0);
-
-  return doc.output("datauristring");
-
-  const depositValue = (d.total_value * d.deposit_percent) / 100;
-  const remainingPercent = 100 - d.deposit_percent;
-  const remainingValue = d.total_value - depositValue;
-  const now = new Date();
-  const months = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-  const sigDate = `${now.getDate()} de ${months[now.getMonth()]} de ${now.getFullYear()}`;
-
-  addText("CONTRATO DE LOCAÇÃO DE ESPAÇO PARA EVENTO", { bold: true, size: 14, center: true });
-  addSpace(6);
-  addText("Pelo presente instrumento particular, as partes abaixo identificadas:");
-  addSpace(5);
-  addText("LOCADOR:", { bold: true, size: 12 }); addSpace(2);
-  addText(`Nome: ${tenantName}`);
-  addText("CNPJ: 61.075.137/0001-08");
-  addText("Endereço: Rua Cascadura, nº 380, Botafogo (Justinópolis), Ribeirão das Neves – MG");
-  addText("Telefone: (31) 99711-1502");
-  addSpace(5);
-  addText("LOCATÁRIO:", { bold: true, size: 12 }); addSpace(2);
-  addText(`Nome: ${d.client_name}`);
-  addText(`CPF: ${d.client_cpf || "Não informado"}`);
-  addText(`Endereço: ${d.client_address || "Não informado"}`);
-  addText(`Telefone: ${d.client_phone || "Não informado"}`);
-  addSpace(5);
-  addText("Têm entre si justo e contratado o seguinte:");
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 1 – DO OBJETO", { bold: true, size: 12 }); addSpace(2);
-  const dateClausePdf = d.rental_type === "Locação (2 dias)" && d.event_date_end
-    ? `na modalidade de Locação de 2 (dois) dias, compreendendo os dias ${formatDate(d.event_date)} e ${formatDate(d.event_date_end)}`
-    : `na data ${formatDate(d.event_date)}`;
-  addText(`1.1. O presente contrato tem por objeto a locação do espaço físico de ${tenantName}, exclusivamente para realização de evento privado, sem fins lucrativos, ${dateClausePdf}, no horário acordado, com devolução das chaves dentro do horário acordado.`);
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 1.1 – DO HORÁRIO", { bold: true, size: 12 }); addSpace(2);
-  addText(`O evento ocorrerá no horário de ${(d as any).event_time || "dia inteiro"}, conforme acordado entre as partes.`);
-  addSpace(5);
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 2 – DO VALOR E FORMA DE PAGAMENTO", { bold: true, size: 12 }); addSpace(2);
-  addText(`2.1. O valor total da locação é de ${fmt(d.total_value)}.`);
-  addText("2.2. Será pago:");
-  addText(`• Cliente optou em dar um sinal de ${d.deposit_percent}% (${fmt(depositValue)}) no ato da assinatura deste contrato, a título de sinal;`, { indent: 5 });
-  addText(`• ${remainingPercent}% (${fmt(remainingValue)}) até 7 dias antes da data do evento.`, { indent: 5 });
-  addText("2.3. O pagamento será realizado via Pix ou depósito bancário.");
-  addText("2.4. O sinal pago não será devolvido, exceto nas hipóteses previstas neste contrato.");
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 3 – DO CANCELAMENTO", { bold: true, size: 12 }); addSpace(2);
-  addText("3.1. Em caso de cancelamento pelo LOCATÁRIO:");
-  addText("• Com até 15 dias de antecedência, será permitido remarcar o evento, sujeito à disponibilidade;", { indent: 5 });
-  addText("• Com prazo inferior a 15 dias, não haverá devolução de valores.", { indent: 5 });
-  addText("3.2. Em caso de cancelamento pelo LOCADOR por motivo de força maior, todos os valores pagos serão integralmente devolvidos.");
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 4 – DO USO DO ESPAÇO", { bold: true, size: 12 }); addSpace(2);
-  addText("4.1. O espaço destina-se exclusivamente a eventos privados, sendo vedada qualquer atividade comercial, cobrança de ingressos ou divulgação pública.");
-  addText("4.2. A capacidade máxima é de 150 pessoas, sendo o controle de público de responsabilidade do LOCATÁRIO.");
-  addText("4.3. O uso de som será restrito a som ambiente já instalado no espaço para utilização, sendo proibidos DJs, bandas ou equipamentos profissionais.");
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 5 – DA RESPONSABILIDADE", { bold: true, size: 12 }); addSpace(2);
-  addText("5.1. O LOCATÁRIO se responsabiliza integralmente por:");
-  addText("• Danos causados ao espaço, mobiliário ou equipamentos;", { indent: 5 });
-  addText("• Conduta de convidados;", { indent: 5 });
-  addText("• Cumprimento das normas de segurança.", { indent: 5 });
-  addText("5.2. Fica expressamente proibido:");
-  addText("• Uso de garrafas de vidro;", { indent: 5 });
-  addText("• Drogas ilícitas;", { indent: 5 });
-  addText("• Brigas, excessos ou comportamento ofensivo;", { indent: 5 });
-  addText("• Fogos, narguilé, cigarro comum ou eletrônico em área interna.", { indent: 5 });
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 6 – DA LIMPEZA", { bold: true, size: 12 }); addSpace(2);
-  addText("6.1. O espaço será entregue limpo e deverá ser devolvido nas mesmas condições.");
-  addText("6.2. A não realização da limpeza implicará cobrança de R$ 250,00.");
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 7 – DAS PENALIDADES", { bold: true, size: 12 }); addSpace(2);
-  addText("7.1. O descumprimento de qualquer cláusula autoriza:");
-  addText("• Encerramento imediato do evento;", { indent: 5 });
-  addText("• Aplicação de multa equivalente a 20% do valor total do contrato;", { indent: 5 });
-  addText("• Cobrança integral de danos apurados.", { indent: 5 });
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 8 – CASO FORTUITO E FORÇA MAIOR", { bold: true, size: 12 }); addSpace(2);
-  addText("8.1. Nenhuma das partes será responsabilizada por eventos imprevisíveis ou inevitáveis, como queda de energia, fenômenos naturais ou atos de autoridade pública.");
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 9 – DO FORO", { bold: true, size: 12 }); addSpace(2);
-  addText("9.1. Fica eleito o foro da Comarca de Ribeirão das Neves – MG, renunciando a qualquer outro, por mais privilegiado que seja.");
-  addSpace(5);
-
-  checkPage();
-  addText("CLÁUSULA 10 – DISPOSIÇÕES FINAIS", { bold: true, size: 12 }); addSpace(2);
-  addText("10.1. Este contrato é celebrado em caráter irrevogável e irretratável.");
-  addText("10.2. As partes declaram ter lido, compreendido e aceito todas as cláusulas.");
-  addSpace(8);
-
-  addText(`Ribeirão das Neves – MG, ${sigDate}.`);
-  addSpace(15);
-
-  const sigBlockHeight = 70;
-  if (y + sigBlockHeight > pageHeight - margin) {
-    doc.addPage(); addWatermark(); y = 20;
-  }
-
-  try {
-    doc.addImage(signatureDataUrl, "PNG", margin, y, 60, 25);
-  } catch {}
-  y += 28;
-  doc.setDrawColor(0);
-  doc.line(margin, y, margin + 70, y);
-  y += 5;
-  addText("LOCATÁRIO");
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "italic");
-  doc.setTextColor(100, 100, 100);
-  doc.text(`Assinado digitalmente em ${sigDate} às ${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`, margin, y);
-  doc.setTextColor(0, 0, 0);
-  y += 12;
-
-  doc.line(margin, y, margin + 70, y);
-  y += 5;
-  addText(`LOCADOR – ${tenantName}`, { bold: true });
-  y += 1;
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "italic");
-  doc.setTextColor(100, 100, 100);
-  doc.text(`Assinado digitalmente em ${sigDate}`, margin, y);
   doc.setTextColor(0, 0, 0);
 
   return doc.output("datauristring");
@@ -711,7 +494,7 @@ export default function SignContract() {
             companyName={data.tenant?.name || tenantDisplayName}
             companyCity={data.tenant?.city || tenantSettings.city || ""}
             tenantSlug={data.tenant?.slug || ""}
-            whatsappNumber={data.tenant?.phone || tenantSettings.phone || ""}
+            whatsappNumber={(data.tenant?.settings as any)?.whatsapp || data.tenant?.phone || tenantSettings.whatsapp || tenantSettings.phone || ""}
             onComplete={(paymentData) => {
               // Save payment choice to contract via edge function
               if (paymentData) {

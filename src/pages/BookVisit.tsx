@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { tenantWhatsapp } from "@/lib/publicSite";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
 import { PublicPageHeader } from "@/components/public/PublicPageHeader";
@@ -162,8 +163,8 @@ export default function BookVisit() {
   const cardSoftColor = `${cardColor}14`;
   const allowedDays = bookingSettings.allowed_days;
   const availableDaysText = formatDayList(allowedDays);
-  const whatsappDigits = onlyDigits(publicTenant?.settings?.whatsapp || publicTenant?.phone) || "5531997111502";
-  const whatsappDisplay = publicTenant?.settings?.whatsapp || publicTenant?.phone || "(31) 99711-1502";
+  const whatsappDigits = tenantWhatsapp(publicTenant);
+  const whatsappDisplay = publicTenant?.settings?.whatsapp || publicTenant?.phone || "";
   const durationLabel = bookingSettings.duration_minutes < 60
     ? `~${bookingSettings.duration_minutes} min`
     : `~${Math.round(bookingSettings.duration_minutes / 60)} hora`;
@@ -431,23 +432,23 @@ export default function BookVisit() {
                 </div>
               </div>
             </div>
-            <a
+            {whatsappDigits && <a
               href={`https://wa.me/${whatsappDigits}`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-center gap-2 w-full bg-[#25D366] text-white py-3.5 rounded-2xl font-semibold text-sm shadow-lg shadow-emerald-500/20 hover:brightness-105 transition-all active:scale-[0.98]"
             >
               Falar pelo WhatsApp
-            </a>
+            </a>}
 
             {/* Reschedule / Cancel notice */}
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4 text-center space-y-1.5">
+            {whatsappDigits && <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4 text-center space-y-1.5">
               <p className="text-xs font-semibold text-amber-800">Precisa remarcar ou cancelar?</p>
               <p className="text-[11px] text-amber-700 leading-relaxed">
                 Entre em contato pelo WhatsApp:{" "}
                 <a href={`https://wa.me/${whatsappDigits}?text=Olá! Preciso remarcar/cancelar minha visita agendada.`} target="_blank" rel="noopener noreferrer" className="font-bold underline">{whatsappDisplay}</a>
               </p>
-            </div>
+            </div>}
           </div>
         )}
 

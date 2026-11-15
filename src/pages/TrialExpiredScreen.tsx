@@ -33,7 +33,7 @@ export function TrialExpiredScreen() {
 
         {/* Texto */}
         <h1 className="text-2xl font-extrabold mb-2" style={{ color: '#0F1117', letterSpacing: '-0.5px' }}>
-          Seu trial expirou
+          Seu teste grátis terminou
         </h1>
         <p className="text-base mb-2" style={{ color: '#667085' }}>
           O período de avaliação gratuita de <strong>{tenant?.name}</strong> chegou ao fim.
@@ -45,9 +45,9 @@ export function TrialExpiredScreen() {
         {/* Cards de plano resumidos */}
         <div className="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-3 mb-8">
           {(plans.length ? plans : [
-            { id: 'free', display_name: 'Free', price_monthly: 0, color: '#6B7280', features: ['4 módulos'], max_users_count: 1 },
-            { id: 'starter', display_name: 'Starter', price_monthly: 97, color: '#5B50F0', features: ['8 módulos'], max_users_count: 2, highlight: true },
-            { id: 'pro', display_name: 'Pro', price_monthly: 197, color: '#7A5AF8', features: ['Tudo'], max_users_count: 5 },
+            { id: 'essencial', name: 'essencial', display_name: 'Essencial', price_monthly: 97, color: '#2563EB', features: ['Reserva online'], max_users_count: 2 },
+            { id: 'impulso', name: 'impulso', display_name: 'Impulso', price_monthly: 197, color: '#7C3AED', features: ['Marketing e relatórios'], max_users_count: 5, highlight: true },
+            { id: 'elite', name: 'elite', display_name: 'Elite', price_monthly: 297, color: '#0F172A', features: ['IA e domínio próprio'], max_users_count: 15 },
           ]).map((plan: any, index: number) => (
             <div key={plan.name}
                  className="rounded-2xl p-3 border text-left"

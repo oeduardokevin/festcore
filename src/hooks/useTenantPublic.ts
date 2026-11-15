@@ -46,32 +46,12 @@ export function useTenantPublic(slug: string | undefined) {
           return;
         }
 
-        // Fetch settings separately (RPC may not include it)
+        // A função pública já traz as configurações públicas (contato, cores, página pública)
         let settings: Record<string, any> = {};
-        try {
-          const { data: rows } = await (supabase as any)
-            .from('tenants')
-            .select('settings, phone, email, logo_url, street, number, complement, neighborhood, city, state, cep')
-            .eq('id', publicTenant.id)
-            .maybeSingle();
-          if (rows?.settings) {
-            settings = typeof rows.settings === 'string'
-              ? JSON.parse(rows.settings)
-              : rows.settings;
-          }
-          Object.assign(publicTenant, {
-            phone: rows?.phone ?? publicTenant.phone,
-            email: rows?.email ?? publicTenant.email,
-            logo_url: rows?.logo_url ?? publicTenant.logo_url,
-            street: rows?.street ?? '',
-            number: rows?.number ?? '',
-            complement: rows?.complement ?? '',
-            neighborhood: rows?.neighborhood ?? '',
-            city: rows?.city ?? publicTenant.city,
-            state: rows?.state ?? publicTenant.state,
-            cep: rows?.cep ?? '',
-          });
-        } catch {}
+        const rawSettings = (publicTenant as any).settings;
+        if (rawSettings) {
+          settings = typeof rawSettings === 'string' ? JSON.parse(rawSettings) : rawSettings;
+        }
 
         const full = { ...publicTenant, settings };
         setTenant(full);

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { tenantWhatsapp } from "@/lib/publicSite";
 import { useParams } from "react-router-dom";
 import { MessageCircle, Users, Calendar, Sparkles, PartyPopper } from "lucide-react";
 import { getBudgetByToken, getBudgetItemsByToken, Budget, BudgetItem } from "@/data/budgetStore";
@@ -14,7 +15,6 @@ const fmtDate = (d: string | null) => {
   return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
 };
 
-const FESTCORE_PHONE = "5531997111502";
 
 export default function BudgetPublicView() {
   const { token, tenantSlug } = useParams<{ token: string; tenantSlug?: string }>();
@@ -59,6 +59,8 @@ export default function BudgetPublicView() {
     </div>
   );
 
+  const whatsappNumber = tenantWhatsapp(publicTenant);
+
   const confirmWhatsApp = () => {
     const eventDateFormatted = fmtDate(budget.eventDate);
     const msg = encodeURIComponent(
@@ -69,7 +71,8 @@ export default function BudgetPublicView() {
       `Valor final: ${fmt(budget.finalTotal)}\n\n` +
       `Quero continuar com o atendimento para seguirmos com a reserva.`
     );
-    window.open(`https://wa.me/${FESTCORE_PHONE}?text=${msg}`, "_blank");
+    if (!whatsappNumber) return;
+    window.open(`https://wa.me/${whatsappNumber}?text=${msg}`, "_blank");
   };
 
   return (
