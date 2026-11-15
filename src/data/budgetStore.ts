@@ -256,7 +256,7 @@ export const addBudget = async (b: {
 
   // Log creation
   await supabase.from("budget_logs").insert({
-    user_id: userId,
+    user_id: ctx.userId,
     budget_id: data.id,
     action: "created",
     new_status: "draft",

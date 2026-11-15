@@ -22,7 +22,7 @@ export const planRank = (k?: string | null) => PLAN_ORDER.indexOf((k || '') as P
 /** O que cada plano libera, com o atalho do botão "Ver agora". */
 export const PLAN_UNLOCKS: Record<PlanKey, { title: string; text: string; to: string }[]> = {
   essencial: [
-    { title: 'Site de reservas', text: 'Seus clientes veem as datas livres e reservam sozinhos.', to: '/settings?tab=booking' },
+    { title: 'Site de reservas', text: 'Seus clientes veem as datas livres e reservam sozinhos.', to: '/site' },
     { title: 'Contrato digital', text: 'Gerado sozinho e assinado pelo celular.', to: '/contracts' },
     { title: 'Agenda e visitas', text: 'Eventos e visitas num só calendário.', to: '/agenda' },
     { title: 'Financeiro', text: 'Entradas, despesas e saldo do mês.', to: '/financial' },
@@ -31,7 +31,6 @@ export const PLAN_UNLOCKS: Record<PlanKey, { title: string; text: string; to: st
   ],
   impulso: [
     { title: 'Orçamentos', text: 'Propostas com link para o cliente aprovar.', to: '/budgets' },
-    { title: 'De onde vem cada cliente', text: 'Veja qual anúncio ou rede trouxe cada reserva.', to: '/marketing' },
     { title: 'Relatórios em PDF', text: 'O resultado do mês pronto em 1 clique.', to: '/reports' },
     { title: 'Equipe com até 5 usuários', text: 'Coloque seus funcionários no sistema.', to: '/settings?tab=team' },
     { title: 'Site sem a marca FestCore', text: 'Só a marca do seu espaço para o cliente.', to: '/settings?tab=branding' },

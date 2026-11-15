@@ -62,7 +62,7 @@ export default function PublicSiteSettingsCard({
       const current = parseSettings(tenant.settings);
       const { error } = await (supabase as any)
         .from('tenants')
-        .update({ settings: { ...current, public_site: form } })
+        .update({ settings: { ...current, public_site: { ...(current.public_site || {}), ...form } } })
         .eq('id', tenant.id);
       if (error) throw error;
       onSave();

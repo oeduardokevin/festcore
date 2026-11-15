@@ -47,7 +47,6 @@ export const PLANS: PlanInfo[] = [
     highlights: ['Tudo do Essencial, e mais:'],
     whyMore: [
       { title: 'Orçamentos', gain: 'envie propostas com link para o cliente aprovar' },
-      { title: 'De onde vem cada cliente', gain: 'veja qual anúncio ou rede social trouxe cada reserva' },
       { title: 'Relatórios em PDF', gain: 'o resultado do mês pronto em 1 clique' },
       { title: 'Até 5 usuários', gain: 'sua equipe trabalhando junto no sistema' },
       { title: 'Site sem a marca FestCore', gain: 'só a marca do seu espaço para o cliente' },
@@ -125,9 +124,8 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
     ],
   },
   {
-    group: 'Marketing',
+    group: 'Integrações',
     rows: [
-      { label: 'De onde vem cada cliente (UTM)', values: [false, true, true] },
       { label: 'Funil de interessados', hint: 'Em breve', values: [false, true, true] },
       { label: 'Pixel e API de Conversões da Meta', hint: 'Em breve', values: [false, true, true] },
     ],

@@ -747,24 +747,24 @@ input[type="datetime-local"] {
 
 /* ── Barra de baixo do celular no padrão do Finora: vidro líquido, pílula no item ativo, + no meio ── */
 :root {
-  --fc-glass-bg: rgba(255, 255, 255, .72);
-  --fc-glass-brd: rgba(255, 255, 255, .65);
-  --fc-glass-shine: rgba(255, 255, 255, .9);
-  --fc-glass-shadow: 0 8px 32px rgba(16, 24, 40, .16), 0 2px 8px rgba(16, 24, 40, .08);
+  --fc-lg-bg: rgba(255, 255, 255, .72);
+  --fc-lg-brd: rgba(255, 255, 255, .65);
+  --fc-lg-shine: rgba(255, 255, 255, .9);
+  --fc-lg-shadow: 0 8px 32px rgba(16, 24, 40, .16), 0 2px 8px rgba(16, 24, 40, .08);
 }
 .dark {
-  --fc-glass-bg: rgba(28, 30, 36, .66);
-  --fc-glass-brd: rgba(255, 255, 255, .10);
-  --fc-glass-shine: rgba(255, 255, 255, .14);
-  --fc-glass-shadow: 0 10px 34px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .35);
+  --fc-lg-bg: rgba(28, 30, 36, .66);
+  --fc-lg-brd: rgba(255, 255, 255, .10);
+  --fc-lg-shine: rgba(255, 255, 255, .14);
+  --fc-lg-shadow: 0 10px 34px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .35);
 }
 .fc-liquid-glass {
-  position: relative; background: var(--fc-glass-bg); border: 1px solid var(--fc-glass-brd); box-shadow: var(--fc-glass-shadow);
+  position: relative; background: var(--fc-lg-bg); border: 1px solid var(--fc-lg-brd); box-shadow: var(--fc-lg-shadow);
   -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); isolation: isolate;
 }
 .fc-liquid-glass::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
-  background: linear-gradient(180deg, var(--fc-glass-shine), transparent 55%);
+  background: linear-gradient(180deg, var(--fc-lg-shine), transparent 55%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
 }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .fc-liquid-glass { background: var(--fc-surface); } }
@@ -794,3 +794,29 @@ input[type="datetime-local"] {
 .fc-nav-fab svg { transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
 .fc-nav-fab:active svg { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .fc-nav-pill, .fc-nav-fab, .fc-nav-fab svg { transition: none; } }
+
+/* ── Topo do celular: vidro limpo, sem borda dura ── */
+.fc-mhead {
+  background: color-mix(in oklab, var(--fc-bg) 78%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: 0 1px 0 var(--fc-line);
+}
+.fc-mhead-group {
+  height: 2.75rem; border-radius: 9999px; padding-inline: .125rem;
+  background: var(--fc-surface); border: 1px solid var(--fc-line); box-shadow: 0 6px 18px -12px rgba(16,24,40,.35);
+}
+.fc-mhead-group > div > button, .fc-mhead-group > button { width: 2.5rem; height: 2.5rem; border-radius: 9999px; }
+
+/* Menu lateral: rola só se a tela for baixa, sem barra de rolagem aparecendo */
+.fc-rail-nav { scrollbar-width: none; -ms-overflow-style: none; }
+.fc-rail-nav::-webkit-scrollbar { display: none; }
+
+/* ── Tema escuro: telas antigas que ainda usam branco fixo passam a seguir o tema ── */
+.dark .bg-white { background-color: var(--fc-surface) !important; }
+.dark [style*="background: rgb(255, 255, 255)"], .dark [style*="background-color: rgb(255, 255, 255)"],
+.dark [style*="background: white"] { background: var(--fc-surface) !important; }
+.dark [style*="background: rgb(247, 248, 250)"], .dark [style*="background: rgb(249, 250, 251)"], .dark [style*="background: rgb(242, 244, 247)"] { background: var(--fc-bg) !important; }
+.dark [style*="border-color: rgb(234, 236, 240)"], .dark [style*="border-color: rgb(229, 231, 235)"], .dark [style*="border-color: rgb(243, 244, 246)"] { border-color: var(--fc-border) !important; }
+.dark [style*="color: rgb(15, 17, 23)"], .dark [style*="color: rgb(16, 24, 40)"], .dark [style*="color: rgb(17, 24, 39)"] { color: var(--fc-text-900) !important; }
+.dark [style*="color: rgb(52, 64, 84)"], .dark [style*="color: rgb(71, 84, 103)"] { color: var(--fc-text-700) !important; }
+.dark input, .dark select, .dark textarea { color-scheme: dark; }

@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, Settings, ChevronDown, Lock, Sparkles, ExternalLink } from "lucide-react";
+import { LogOut, Settings, ChevronDown, Lock, Sparkles, ExternalLink, Sun, Moon } from "lucide-react";
+import { activateAppTheme, useTheme } from "@/lib/theme";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useContractNotifications } from "@/hooks/useContractNotifications";
@@ -78,6 +79,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     return () => { window.removeEventListener("fc:tour", onTour); if (railTimer.current) window.clearTimeout(railTimer.current); };
   }, []);
   const railOpen = railHover || railFocus || railTour;
+  const theme = useTheme();
+  useEffect(() => { activateAppTheme(true); return () => activateAppTheme(false); }, []);
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
   const { tenant, isTrialing, trialDaysLeft } = useTenant();
@@ -123,7 +126,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <FestCoreLogo />
               </div>
 
-              <nav className="flex-1 overflow-y-auto px-2.5 pb-3 space-y-5 min-h-0" aria-label="Menu principal">
+              <nav className="fc-rail-nav flex-1 overflow-y-auto overflow-x-hidden px-2.5 pb-3 space-y-5 min-h-0" aria-label="Menu principal">
                 {NAV_GROUPS.map((group) => (
                   <div key={group.title}>
                     <p className="fc-rail-title px-3 mb-1.5 h-4 text-[10.5px] font-bold uppercase tracking-[0.12em] whitespace-nowrap" style={{ color: "var(--fc-text-300)" }}>
@@ -182,6 +185,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     </a>
                   )}
                   <GlobalSearch />
+                  <button type="button" onClick={() => theme.setTheme(theme.resolved === "dark" ? "light" : "dark")}
+                          aria-label={theme.resolved === "dark" ? "Usar tema claro" : "Usar tema escuro"} title={theme.resolved === "dark" ? "Tema claro" : "Tema escuro"}
+                          className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-xl transition hover:bg-black/[0.04] dark:hover:bg-white/[0.06]" style={{ color: "var(--fc-text-500)" }}>
+                    <Sun size={18} className="absolute transition-all duration-300" style={{ opacity: theme.resolved === "dark" ? 1 : 0, transform: theme.resolved === "dark" ? "rotate(0) scale(1)" : "rotate(-90deg) scale(.5)" }} />
+                    <Moon size={18} className="absolute transition-all duration-300" style={{ opacity: theme.resolved === "dark" ? 0 : 1, transform: theme.resolved === "dark" ? "rotate(90deg) scale(.5)" : "rotate(0) scale(1)" }} />
+                  </button>
                   <NotificationCenter />
                   <div className="w-px h-6" style={{ background: "var(--fc-border)" }} />
                   <DropdownMenu>

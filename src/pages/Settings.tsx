@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Building2, Link2, CreditCard, Users,
   Save, CheckCircle2, AlertTriangle,
@@ -14,7 +14,6 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
 import TeamTab from '@/components/settings/TeamTab';
-import SiteLinksCard from '@/components/settings/SiteLinksCard';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
@@ -22,7 +21,6 @@ import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
 import { cnpjMask, phoneMask, cepMask } from '@/lib/masks';
 import { DEFAULT_CONTRACT_RULES, DEFAULT_CONTRACT_TEMPLATE, type ContractRule } from '@/lib/contractSettings';
 import CatalogSettingsTab from '@/components/CatalogSettingsTab';
-import PublicSiteSettingsCard from '@/components/PublicSiteSettingsCard';
 import NotificationSettings from '@/components/settings/NotificationSettings';
 import BillingPanel from '@/components/billing/BillingPanel';
 import MercadoPagoSettingsTab from '@/components/MercadoPagoSettingsTab';
@@ -121,7 +119,6 @@ type Section = { id: SettingsTab; group: string; title: string; text: string; ic
 const SECTIONS: Section[] = [
   { id: 'company', group: 'Seu espaço', title: 'Dados do espaço', text: 'Nome, WhatsApp, endereço, CNPJ e chave Pix', icon: Building2, tone: '#5B50F0', keywords: 'empresa nome telefone whatsapp email endereco endereço cep cnpj pix chave banco dados' },
   { id: 'branding', group: 'Seu espaço', title: 'Logo, cores e redes', text: 'Marca que aparece no site e nos contratos', icon: Palette, tone: '#EC4899', keywords: 'logo marca cor cores branding instagram facebook redes sociais slogan descricao' },
-  { id: 'booking', group: 'Site de reservas', title: 'Site e visitas', text: 'Link do site, dias e horários de visita, valores e o que está incluso', icon: Globe, tone: '#2E90FA', keywords: 'site link agendamento visita visitas horarios horários dias valores preço preco diaria incluso capacidade pagina página publico público' },
   { id: 'contract', group: 'Contratos', title: 'Modelo de contrato', text: 'Texto do contrato e regras do espaço', icon: FileText, tone: '#7A5AF8', keywords: 'contrato modelo regras clausula cláusula texto assinatura termo chaves' },
   { id: 'catalog', group: 'Contratos', title: 'Catálogo de itens', text: 'Adicionais e itens usados nos orçamentos', icon: Package, tone: '#F79009', keywords: 'catalogo catálogo itens adicionais orçamento orcamento produtos servicos serviços' },
   { id: 'team', group: 'Equipe e avisos', title: 'Equipe', text: 'Quem usa o sistema e o que cada um acessa', icon: Users, tone: '#12B76A', keywords: 'equipe funcionarios funcionários usuarios usuários convite acesso permissao permissão' },
@@ -129,7 +126,7 @@ const SECTIONS: Section[] = [
   { id: 'plan', group: 'Conta', title: 'Plano e cobrança', text: 'Seu plano, faturas, troca de plano e reembolso', icon: CreditCard, tone: '#0F1117', keywords: 'plano assinatura cobranca cobrança pagamento cartao cartão fatura reembolso cancelar anual mensal stripe' },
   { id: 'integrations', group: 'Conta', title: 'Integrações', text: 'Mercado Pago, Google Agenda e outros', icon: Link2, tone: '#0BA5EC', keywords: 'integracao integração mercado pago google agenda calendario calendário pixel meta whatsapp conectar' },
 ];
-const GROUPS = ['Seu espaço', 'Site de reservas', 'Contratos', 'Equipe e avisos', 'Conta'];
+const GROUPS = ['Seu espaço', 'Contratos', 'Equipe e avisos', 'Conta'];
 const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 function useSectionStatus() {
@@ -148,7 +145,6 @@ function useSectionStatus() {
   return {
     company: pix === null ? null : pix ? ok('Pix configurado') : todo('Falta a chave Pix'),
     branding: t?.logo_url ? ok('Logo enviada') : todo('Falta a logo'),
-    booking: settings?.public_site?.day_prices && Object.values(settings.public_site.day_prices).some(Boolean) ? ok('Valores no site') : todo('Coloque os valores'),
     contract: null,
     catalog: null,
     team: null,
@@ -179,10 +175,15 @@ export default function Settings() {
 
   const tabMap: Record<string, SettingsTab> = {
     plano: 'plan', plan: 'plan', empresa: 'company', company: 'company', branding: 'branding', marca: 'branding',
-    agendamento: 'booking', booking: 'booking', visitas: 'booking', site: 'booking', contrato: 'contract', contratos: 'contract', contract: 'contract',
+    contrato: 'contract', contratos: 'contract', contract: 'contract',
     catalogo: 'catalog', 'catálogo': 'catalog', catalog: 'catalog', integracoes: 'integrations', integrations: 'integrations',
     equipe: 'team', team: 'team', notificacoes: 'notifications', notifications: 'notifications',
   };
+  const navigate = useNavigate();
+  useEffect(() => {
+    // O site de reservas agora tem tela própria
+    if (/^(booking|agendamento|visitas|site)$/.test(searchParams.get('tab') || '')) navigate(`/${tenant?.slug || localStorage.getItem('tenant_slug') || ''}/site`, { replace: true });
+  }, [searchParams, navigate, tenant?.slug]);
   const activeTab: SettingsTab | null = tabMap[searchParams.get('tab') || ''] ?? null;
   const open = (id: SettingsTab | null) => {
     setSearchParams(id ? { tab: id } : {});
@@ -265,13 +266,6 @@ export default function Settings() {
     <>
       {activeTab === 'company'      && <CompanyTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Dados salvos com sucesso!'); }} />}
       {activeTab === 'branding'     && <BrandingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Marca atualizada!'); }} />}
-      {activeTab === 'booking'      && (
-        <>
-          <SiteLinksCard tenant={tenant} />
-          <BookingTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Agendamento atualizado!'); }} showToast={showToast} />
-          <PublicSiteSettingsCard tenant={tenant} onSave={() => { refreshTenant(); showToast('Página pública atualizada!'); }} showToast={showToast} />
-        </>
-      )}
       {activeTab === 'contract'     && <ContractTab tenant={tenant} onSave={() => { refreshTenant(); showToast('Contrato atualizado!'); }} showToast={showToast} />}
       {activeTab === 'catalog'      && <CatalogSettingsTab />}
       {activeTab === 'integrations' && <IntegrationsTab tenant={tenant} canAccess={canAccess} onSave={() => { refreshTenant(); showToast('Integração atualizada!'); }} showToast={showToast} />}
@@ -677,7 +671,7 @@ setLogoPreview(previewUrl);
 // ══════════════════════════════════════════════════════════
 // ABA: AGENDAMENTO
 // ══════════════════════════════════════════════════════════
-function BookingTab({
+export function BookingTab({
   tenant, onSave, showToast,
 }: {
   tenant: any;

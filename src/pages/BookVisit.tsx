@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { tenantWhatsapp } from "@/lib/publicSite";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
+import { PublicGallery } from "@/components/public/PublicGallery";
+import { normalizeGallery } from "@/lib/publicSite";
 import { PublicPageHeader } from "@/components/public/PublicPageHeader";
 import { PublicNotFound } from "@/components/public/PublicNotFound";
 import { captureUtmParams, getUtmForDb } from "@/lib/utmTracker";
@@ -406,6 +408,8 @@ export default function BookVisit() {
 
       <div className="relative max-w-md mx-auto px-5 pt-6 pb-10 space-y-5">
 
+        {step === "date" && <PublicGallery items={normalizeGallery(publicTenant?.settings)} name={publicTenant?.name} color={primaryColor} />}
+
         {/* Success */}
         {step === "success" && confirmData && (
           <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -464,7 +468,7 @@ export default function BookVisit() {
                   <Sparkles className="w-3.5 h-3.5" />
                   Agendamento online
                 </div>
-                <h2 className="text-lg font-bold leading-snug">{bookingSettings.headline}</h2>
+                <h2 className="text-lg font-bold leading-snug text-white">{bookingSettings.headline}</h2>
                 <p className="text-white/80 text-xs mt-1.5 leading-relaxed">
                   {bookingSettings.description}
                 </p>

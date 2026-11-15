@@ -186,7 +186,7 @@ function runTool(name: string, args: Row, d: Data): { result: unknown; card?: Ca
     for (const c of list) { const k = c.utm_source || c.source || "Não informado"; const g = by.get(k) ?? { n: 0, v: 0 }; g.n++; g.v += num(c.total_value); by.set(k, g); }
     const items = [...by.entries()].map(([label, g]) => ({ label, value: r2(g.v), sub: `${g.n} ${g.n === 1 ? "contrato" : "contratos"}` })).sort((a, b) => b.value - a.value);
     return { step: "Vendo de onde vêm os clientes que fecham…", result: { meses: months, por_origem: items },
-      card: { kind: "list", title: "Valor fechado por origem", items: items.slice(0, 6), to: "/marketing", money: true } };
+      card: { kind: "list", title: "Valor fechado por origem", items: items.slice(0, 6), to: "/clients", money: true } };
   }
 
   if (name === "previsao_caixa") {

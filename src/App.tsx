@@ -37,7 +37,7 @@ const Reports = lazy(() => import("@/pages/Reports"));
 const Settings = lazy(() => import("@/pages/Settings"));
 const Visits = lazy(() => import("@/pages/Visits"));
 const Budgets = lazy(() => import("@/pages/Budgets"));
-const Marketing = lazy(() => import("@/pages/Marketing"));
+const SiteBuilder = lazy(() => import("@/pages/SiteBuilder"));
 const SignContract = lazy(() => import("@/pages/SignContract"));
 const BookVisit = lazy(() => import("@/pages/BookVisit"));
 const EventDates = lazy(() => import("@/pages/EventDates"));
@@ -371,7 +371,8 @@ function AppRoutes() {
           <Route path="reports" element={<Reports />} />
           <Route path="budgets" element={<Budgets />} />
           <Route path="visits" element={<Visits />} />
-          <Route path="marketing" element={<Marketing />} />
+          <Route path="site" element={<SiteBuilder />} />
+          <Route path="marketing" element={<Navigate to="../dashboard" replace />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
         </Route>

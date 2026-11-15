@@ -98,3 +98,17 @@ export function tenantWhatsapp(tenant?: { phone?: string | null; settings?: any 
   // Números brasileiros sem DDI recebem 55 na frente
   return raw.length <= 11 ? `55${raw}` : raw;
 }
+
+// ── Fotos e vídeos do espaço (settings.public_site.gallery) ──
+export interface GalleryItem { id: string; type: 'image' | 'video'; url: string; path: string; poster?: string | null }
+export const GALLERY_MAX_PHOTOS = 20;
+export const GALLERY_MAX_VIDEOS = 4;
+
+export function normalizeGallery(settings: unknown): GalleryItem[] {
+  let s: any = settings;
+  if (typeof s === 'string') { try { s = JSON.parse(s); } catch { s = {}; } }
+  const g = s?.public_site?.gallery;
+  if (!Array.isArray(g)) return [];
+  return g.filter((x: any) => x && typeof x.url === 'string' && (x.type === 'image' || x.type === 'video'))
+    .map((x: any) => ({ id: String(x.id || x.path || x.url), type: x.type, url: x.url, path: String(x.path || ''), poster: x.poster ?? null }));
+}

@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Home, Calendar, CalendarClock, Users, Receipt, FileText, Wallet, Sparkles,
-  Megaphone, BarChart3, Globe, Settings,
+  BarChart3, Globe, Settings,
 } from 'lucide-react';
 
 // Menu do sistema: nome simples + uma frase dizendo para que serve cada tela.
@@ -42,14 +42,13 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Crescer',
     items: [
-      { to: '/marketing', label: 'Marketing', hint: 'De onde vêm seus clientes e quanto rendem os anúncios', icon: Megaphone, feature: 'tab_marketing' },
       { to: '/reports', label: 'Relatórios', hint: 'Resultados do período, prontos para baixar em PDF', icon: BarChart3, feature: 'tab_reports' },
     ],
   },
   {
     title: 'Seu site',
     items: [
-      { to: '/settings?tab=booking', label: 'Site de reservas', hint: 'A página que seus clientes usam para ver datas e reservar', icon: Globe },
+      { to: '/site', label: 'Site de reservas', hint: 'Seu link público: datas, valores, fotos, vídeos e visitas', icon: Globe },
     ],
   },
 ];
@@ -66,9 +65,6 @@ export function currentSection(pathname: string): string {
 }
 
 /** Encontra o item do menu da seção atual (ignora "?tab=..."). */
-export function findNavItem(section: string, search = ''): NavItem | undefined {
-  if (section === '/settings' && /tab=(booking|agendamento|visitas)/.test(search)) {
-    return ALL_NAV.find((i) => i.to.startsWith('/settings?tab=booking'));
-  }
+export function findNavItem(section: string, _search = ''): NavItem | undefined {
   return ALL_NAV.find((i) => i.to === section) || ALL_NAV.find((i) => i.to.split('?')[0] === section);
 }

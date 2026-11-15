@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
+import { PublicGallery } from "@/components/public/PublicGallery";
+import { normalizeGallery } from "@/lib/publicSite";
 import { normalizePublicSite, formatEventDays, formatBRL, tenantWhatsapp, DAY_PRICE_LABELS } from "@/lib/publicSite";
 import { format, startOfDay, isBefore, addMonths, endOfMonth, eachDayOfInterval, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -240,21 +242,23 @@ export default function EventDates() {
 
       <div className="relative max-w-md mx-auto px-5 pt-6 pb-10 space-y-5">
 
+        {step === "date" && <PublicGallery items={normalizeGallery(publicTenant?.settings)} name={publicTenant?.name} color={publicTenant?.settings?.primary_color || "#5B50F0"} />}
+
         {/* Hero (visible on date step only) */}
         {step === "date" && (
-          <div className="bg-gradient-to-br from-[#5B50F0] to-[#2a6b50] rounded-3xl p-5 text-white relative overflow-hidden">
+          <div className="bg-gradient-to-br from-[#5B50F0] to-[#7A5AF8] rounded-3xl p-5 text-white relative overflow-hidden">
             <div className="absolute -right-6 -top-6 w-28 h-28 bg-white/5 rounded-full" />
             <div className="absolute -right-2 -bottom-8 w-20 h-20 bg-white/5 rounded-full" />
             <div className="relative">
-              <div className="flex items-center gap-1.5 text-emerald-200 text-[11px] font-semibold uppercase tracking-wider mb-2">
+              <div className="flex items-center gap-1.5 text-white/80 text-[11px] font-semibold uppercase tracking-wider mb-2">
                 <Sparkles className="w-3.5 h-3.5" />
                 Disponibilidade
               </div>
-              <h2 className="text-lg font-bold leading-snug">
+              <h2 className="text-lg font-bold leading-snug text-white">
                 Verifique a disponibilidade para seu evento
               </h2>
               {eventDays.length < 7 && (
-                <p className="text-emerald-100/80 text-xs mt-1.5 leading-relaxed">
+                <p className="text-white/80 text-xs mt-1.5 leading-relaxed">
                   Eventos: {formatEventDays(eventDays, "long")}.
                 </p>
               )}

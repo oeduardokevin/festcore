@@ -26,40 +26,29 @@ export default function MobileTopBar() {
     : (user?.email?.[0] || "U").toUpperCase();
   const displayName = fullName.trim().split(/\s+/)[0] || user?.email?.split("@")[0] || "Usuário";
 
+  const logo = tenant?.logo_url;
+  const eyebrow = section === "/dashboard" ? "Início" : companyName;
+
   return (
     <>
-    <header
-      className="glass-strong fixed top-0 left-0 right-0 z-50 md:hidden"
-      style={{
-        paddingTop: "var(--safe-top)",
-        height: "calc(var(--safe-top) + var(--mobile-header-h))",
-      }}
-    >
-      <div
-        className="flex items-center gap-3 px-4"
-        style={{ height: "var(--mobile-header-h)" }}
-      >
-        <h1
-          className="text-base font-semibold tracking-tight truncate flex-1"
-          style={{ fontFamily: "var(--font-display)" }}
-        >
-          {title}
-        </h1>
-
-        {/* Global search (icon trigger) */}
-        <GlobalSearch variant="icon" />
-
-        {/* Notification center */}
-        <NotificationCenter />
-
-
-        <button
-          type="button"
-          onClick={() => setProfileOpen(true)}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow-sm"
-          style={{ background: "linear-gradient(135deg, #5B50F0, #7A5AF8)" }}
-          aria-label="Abrir perfil"
-        >
+    <header className="fc-mhead fixed top-0 left-0 right-0 z-50 md:hidden" style={{ paddingTop: "var(--safe-top)", height: "calc(var(--safe-top) + var(--mobile-header-h))" }}>
+      <div className="flex items-center gap-2.5 px-4" style={{ height: "var(--mobile-header-h)" }}>
+        <button type="button" onClick={() => tenantSlug && navigate(`/${tenantSlug}/dashboard`)} aria-label="Ir para o Início"
+                className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[14px]" style={{ background: logo ? "var(--fc-surface)" : "linear-gradient(135deg, #5B50F0, #7A5AF8)", boxShadow: "0 4px 14px -6px rgba(91,80,240,.5)" }}>
+          {logo ? <img src={logo} alt="" className="h-full w-full object-contain p-1" /> : <span className="text-[15px] font-extrabold text-white">{(companyName[0] || "F").toUpperCase()}</span>}
+        </button>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-[11.5px] font-semibold" style={{ color: "var(--fc-text-500)" }}>{eyebrow}</p>
+          <h1 className="truncate text-[17px] font-extrabold tracking-tight" style={{ color: "var(--fc-text-900)" }}>{title}</h1>
+        </div>
+        <div className="fc-mhead-group flex items-center">
+          <GlobalSearch variant="icon" />
+          <span className="h-5 w-px" style={{ background: "var(--fc-line)" }} aria-hidden />
+          <NotificationCenter />
+        </div>
+        <button type="button" onClick={() => setProfileOpen(true)} aria-label="Abrir perfil"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[12.5px] font-bold text-white"
+                style={{ background: "linear-gradient(135deg, #5B50F0, #7A5AF8)", boxShadow: "0 0 0 2px var(--fc-surface), 0 4px 12px -4px rgba(91,80,240,.6)" }}>
           {initials}
         </button>
       </div>
