@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
-import { normalizePublicSite, formatEventDays, formatBRL, tenantWhatsapp } from "@/lib/publicSite";
+import { normalizePublicSite, formatEventDays, formatBRL, tenantWhatsapp, DAY_PRICE_LABELS } from "@/lib/publicSite";
 import { format, startOfDay, isBefore, addMonths, endOfMonth, eachDayOfInterval, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Calendar } from "@/components/ui/calendar";
@@ -353,6 +353,21 @@ export default function EventDates() {
                     Ideal para eventos de até {site.capacity} pessoas
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Valores por tipo de dia (configurável pelo espaço) */}
+            {DAY_PRICE_LABELS.some(({ key }) => site.day_prices[key]) && (
+              <div className="bg-white rounded-2xl border border-stone-100 p-4">
+                <h3 className="text-xs font-bold text-stone-700 uppercase tracking-wide mb-3">Valores da diária</h3>
+                <div className="space-y-1.5">
+                  {DAY_PRICE_LABELS.filter(({ key }) => site.day_prices[key]).map(({ key, label }) => (
+                    <div key={key} className="flex items-center justify-between text-sm">
+                      <span className="text-stone-600">{label}</span>
+                      <span className="font-bold text-[#1F4D3A]">{formatBRL(site.day_prices[key] as number)}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

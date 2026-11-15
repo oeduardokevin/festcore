@@ -8,6 +8,29 @@ export interface PublicSiteSettings {
   capacity: number | null;       // capacidade máxima de pessoas
   price_from: number | null;     // preço "a partir de"
   amenities: string[];           // itens inclusos no espaço
+  day_prices: DayPrices;         // valor da diária por tipo de dia (vazio = não mostra)
+}
+
+export interface DayPrices {
+  weekday: number | null;  // segunda a quinta
+  friday: number | null;
+  saturday: number | null;
+  sunday: number | null;   // domingo e feriados
+}
+
+export const DAY_PRICE_LABELS: { key: keyof DayPrices; label: string; hint: string }[] = [
+  { key: 'weekday', label: 'Segunda a quinta', hint: 'Dias de semana' },
+  { key: 'friday', label: 'Sexta-feira', hint: '' },
+  { key: 'saturday', label: 'Sábado', hint: 'Normalmente o dia mais procurado' },
+  { key: 'sunday', label: 'Domingo e feriados', hint: '' },
+];
+
+export const EMPTY_DAY_PRICES: DayPrices = { weekday: null, friday: null, saturday: null, sunday: null };
+
+/** Menor valor preenchido (para o "a partir de"). */
+export function minDayPrice(p: DayPrices): number | null {
+  const v = Object.values(p).filter((x): x is number => typeof x === 'number' && x > 0);
+  return v.length ? Math.min(...v) : null;
 }
 
 export const DEFAULT_PUBLIC_SITE: PublicSiteSettings = {
@@ -17,6 +40,7 @@ export const DEFAULT_PUBLIC_SITE: PublicSiteSettings = {
   capacity: null,
   price_from: null,
   amenities: [],
+  day_prices: EMPTY_DAY_PRICES,
 };
 
 const DAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -42,6 +66,12 @@ export function normalizePublicSite(settings: unknown): PublicSiteSettings {
     capacity: toNumberOrNull(ps.capacity),
     price_from: toNumberOrNull(ps.price_from),
     amenities: Array.isArray(ps.amenities) ? ps.amenities.map(String).map((a: string) => a.trim()).filter(Boolean) : [],
+    day_prices: {
+      weekday: toNumberOrNull(ps.day_prices?.weekday),
+      friday: toNumberOrNull(ps.day_prices?.friday),
+      saturday: toNumberOrNull(ps.day_prices?.saturday),
+      sunday: toNumberOrNull(ps.day_prices?.sunday),
+    },
   };
 }
 

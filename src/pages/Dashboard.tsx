@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/hooks/useAuth";
 import { KpiCard } from "@/components/ui/fc-components";
+import { GettingStarted } from "@/components/onboarding/GettingStarted";
 
 const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -492,10 +493,10 @@ const goAgenda = useCallback(
           <Button
   size="sm"
   variant="outline"
-  onClick={() => window.dispatchEvent(new CustomEvent('festcore:open-onboarding'))}
+  onClick={() => window.dispatchEvent(new CustomEvent('festcore:start-tour'))}
   className="gap-1.5 h-9 rounded-xl text-xs"
 >
-            <BookOpen size={14} /> Ver Tutorial
+            <BookOpen size={14} /> Ver tutorial
           </Button>
           {isPlatformAdmin && (
   <Button
@@ -510,6 +511,8 @@ const goAgenda = useCallback(
 )}
         </div>
       </div>
+
+      <GettingStarted />
 
       {/* ─── Trial banner ─── */}
       {isTrialing && (

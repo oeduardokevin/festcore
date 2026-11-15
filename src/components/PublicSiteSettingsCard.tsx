@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Globe, Plus, Save, X, ExternalLink } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { normalizePublicSite, type PublicSiteSettings } from '@/lib/publicSite';
+import { normalizePublicSite, DAY_PRICE_LABELS, type PublicSiteSettings } from '@/lib/publicSite';
 
 const DAYS = [
   { value: 0, label: 'Dom' }, { value: 1, label: 'Seg' }, { value: 2, label: 'Ter' },
@@ -127,6 +127,22 @@ export default function PublicSiteSettingsCard({
         {numField('price_from', 'Preço a partir de (R$)', 'Ex: 900')}
         {numField('capacity', 'Capacidade (pessoas)', 'Ex: 120')}
         {numField('duration_hours', 'Duração do evento (horas)', 'Ex: 10')}
+      </div>
+
+      <div>
+        <label className={label} style={{ color: '#667085' }}>Valor da diária por tipo de dia (R$)</label>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {DAY_PRICE_LABELS.map(({ key, label: l }) => (
+            <div key={key}>
+              <span className="block text-[12px] font-semibold mb-1" style={{ color: '#475467' }}>{l}</span>
+              <input type="number" min={0} inputMode="decimal" placeholder="—"
+                     value={form.day_prices[key] ?? ''}
+                     onChange={e => setForm(p => ({ ...p, day_prices: { ...p.day_prices, [key]: e.target.value === '' ? null : Number(e.target.value) } }))}
+                     className={input} style={{ borderColor: '#EAECF0', color: '#0F1117' }} />
+            </div>
+          ))}
+        </div>
+        <p className="text-[12px] mt-1.5" style={{ color: '#98A2B3' }}>Deixe vazio o dia que não deve aparecer no site.</p>
       </div>
 
       <div>

@@ -1,376 +1,118 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
-import { usePlanFeatures } from '@/hooks/usePlanFeatures';
+import { CORE_STEPS, planRank, type WizardStepId } from '@/lib/onboarding';
+import type { PlanKey } from '@/lib/plans';
 
-export type OnboardingStep = {
+export interface OnboardingRow {
   id: string;
-  title: string;
-  description: string;
-  required: boolean;
-  featureRequired?: string;
-  planRequired?: string;
-};
+  completed: boolean;
+  completed_steps: string[];
+  skipped_steps: string[];
+  current_step: string | null;
+  tour_done: boolean;
+  celebrated_plan: string | null;
+  checklist_dismissed: boolean;
+}
 
-export const ALL_STEPS: OnboardingStep[] = [
-  {
-    id: 'logo',
-    title: 'Logo da empresa',
-    description: 'Faça upload da logo para personalizar suas páginas públicas',
-    required: true,
-  },
-  {
-    id: 'company_info',
-    title: 'Dados da empresa',
-    description: 'Confirme as informações básicas do seu espaço',
-    required: true,
-  },
-  {
-    id: 'guide',
-    title: 'Como usar o FestCore',
-    description: 'Um guia rápido das principais funcionalidades',
-    required: false,
-  },
-  {
-    id: 'branding',
-    title: 'Branding da marca',
-    description: 'Configure cores, logo e contatos públicos da sua marca',
-    required: false,
-  },
-  {
-    id: 'booking_link',
-    title: 'Link de agendamento',
-    description: 'Defina dias, horários e aparência do agendamento público',
-    required: false,
-  },
-  {
-    id: 'contract_template',
-    title: 'Contrato padrão',
-    description: 'Importe seu contrato de locação para usar nos novos contratos',
-    required: false,
-    featureRequired: 'tab_contracts',
-    planRequired: 'Free',
-  },
-  {
-    id: 'invite_team',
-    title: 'Convidar funcionários',
-    description: 'Adicione sua equipe ao CRM',
-    required: false,
-    featureRequired: 'multi_user',
-    planRequired: 'Starter',
-  },
-  {
-    id: 'google_calendar',
-    title: 'Conectar Google Agenda',
-    description: 'Sincronize eventos automaticamente',
-    required: false,
-    featureRequired: 'integration_google_calendar',
-    planRequired: 'Pro',
-  },
-  {
-    id: 'mercadopago',
-    title: 'Conectar Mercado Pago',
-    description: 'Receba pagamentos online nos contratos',
-    required: false,
-    featureRequired: 'integration_mercadopago',
-    planRequired: 'Pro',
-  },
-];
+const db = supabase as any;
 
+/** Estado do onboarding da empresa atual: assistente, tour e comemoração de plano. */
 export function useOnboarding() {
-  const { tenant, plan, refreshTenant } = useTenant();
-  const { canAccess } = usePlanFeatures();
-  const [show, setShow] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadingAction, setLoadingAction] =
-  useState<
-    'load' |
-    'save_step' |
-    'finish' |
-    null
-  >(null);
-  const [completedSteps, setCompletedSteps] = useState<string[]>([]);
-  const [isUpgradeFlow, setIsUpgradeFlow] = useState(false);
-  const [upgradePlanName, setUpgradePlanName] = useState('');
-  const [onboardingId, setOnboardingId] = useState<string | null>(null);
-  const [initialized, setInitialized] = useState(false);
-  const [onboardingError, setOnboardingError] =
-  useState<string | null>(null);
+  const { tenant, plan, isTrialing } = useTenant();
+  const [row, setRow] = useState<OnboardingRow | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [celebrate, setCelebrate] = useState<{ from: string | null; to: PlanKey } | null>(null);
+  const loading = useRef(false);
 
-  // BUG-008: prevent duplicate concurrent loadOnboarding calls
-  const loadInFlightRef = useRef(false);
-
-  const loadOnboarding = useCallback(async () => {
-    if (!tenant?.id) return;
-    if (loadInFlightRef.current) {
-      console.log('[Onboarding] loadOnboarding já em andamento — ignorando');
-      return;
-    }
-    loadInFlightRef.current = true;
-
-    setLoadingAction('load');
-    setLoading(true);
-    const timeout = setTimeout(() => {
-  console.warn(
-    '[Onboarding] timeout — liberando loading'
-  );
-}, 12000);
-    console.log('[Onboarding] Carregando para tenant:', tenant.id);
-
+  const load = useCallback(async () => {
+    if (!tenant?.id || loading.current) return;
+    loading.current = true;
     try {
-      const { data, error } = await (supabase as any)
-        .from('tenant_onboarding')
-        .select('*')
-        .eq('tenant_id', tenant.id)
-        .maybeSingle();
-
-      console.log('[Onboarding] Dados:', data, 'Erro:', error);
-
-      if (error && error.code !== 'PGRST116') {
-        console.error(
-  '[Onboarding] load error:',
-  JSON.stringify(error, null, 2)
-);
-        setLoading(false);
-        setLoadingAction(null);
-      }
-
+      let { data } = await db.from('tenant_onboarding').select('*').eq('tenant_id', tenant.id).maybeSingle();
       if (!data) {
-        console.log('[Onboarding] Novo tenant — criando registro...');
-        const { data: created, error: createError } = await (supabase as any)
-          .from('tenant_onboarding')
-          .insert({
-            tenant_id: tenant.id,
-            completed: false,
-            completed_steps: [],
-          })
-          .select()
-          .single();
-
-        if (createError) {
-  console.error(
-  '[Onboarding] create error:',
-  JSON.stringify(createError, null, 2)
-);
-          // Race condition: registro pode ter sido criado por outro processo
-          const { data: existing } = await (supabase as any)
-            .from('tenant_onboarding')
-            .select('*')
-            .eq('tenant_id', tenant.id)
-            .maybeSingle();
-          if (existing) {
-            setOnboardingId(existing.id);
-            setCompletedSteps(existing.completed_steps ?? []);
-            if (!existing.completed) {
-              console.log('[Onboarding] Mostrando (registro existente após race condition)');
-              setShow(true);
-            }
-          }
-        } else if (created) {
-          console.log('[Onboarding] Criado com sucesso — mostrando wizard');
-          setOnboardingId(created.id);
-          setCompletedSteps([]);
-          setShow(true);
-        }
-      } else {
-        setOnboardingError(null);
-        setOnboardingId(data.id);
-        setCompletedSteps(data.completed_steps ?? []);
-
-        if (data.plan_upgraded_at && !data.upgrade_onboarding_shown) {
-          console.log('[Onboarding] Upgrade detectado — mostrando onboarding de upgrade');
-          setIsUpgradeFlow(true);
-          if (plan?.display_name) setUpgradePlanName(plan.display_name);
-          setShow(true);
-        } else if (!data.completed) {
-          console.log('[Onboarding] Onboarding incompleto — mostrando');
-          setShow(true);
-        } else {
-          console.log('[Onboarding] Onboarding já completo — não mostrando');
-          setShow(false);
-        }
+        const ins = await db.from('tenant_onboarding').insert({ tenant_id: tenant.id, completed: false, completed_steps: [] }).select().maybeSingle();
+        data = ins.data ?? (await db.from('tenant_onboarding').select('*').eq('tenant_id', tenant.id).maybeSingle()).data;
       }
-    } catch (err) {
-
-  setOnboardingError(
-    err instanceof Error
-      ? err.message
-      : 'Erro ao carregar onboarding'
-  );
-
-  console.error(
-    '[Onboarding]',
-    err instanceof Error
-      ? err.message
-      : JSON.stringify(err, null, 2)
-  );
-
-} finally {
-
-  clearTimeout(timeout);
-
-  loadInFlightRef.current = false;
-
-  setLoading(false);
-  setLoadingAction(null);
-
-  setInitialized(true);
-}
-
-}, [tenant?.id, plan?.display_name]);
-
-    useEffect(() => {
-  if (!tenant?.id) return;
-
-  setInitialized(false);
-  setShow(false);
-
-  loadOnboarding();
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [tenant?.id]);
-
-  // Verificar upgrade de plano quando o plano muda (só após init, e só se ainda não foi detectado)
-  // BUG-008: guard against duplicate query — loadOnboarding already checks this on first load
-  useEffect(() => {
-    if (!tenant?.id || !plan?.id || !initialized || isUpgradeFlow) return;
-    (supabase as any)
-      .from('tenant_onboarding')
-      .select('plan_upgraded_at, upgrade_onboarding_shown, completed')
-      .eq('tenant_id', tenant.id)
-      .maybeSingle()
-      .then(({ data }: { data: any }) => {
-        if (data?.plan_upgraded_at && !data.upgrade_onboarding_shown) {
-          setIsUpgradeFlow(true);
-          if (plan?.display_name) setUpgradePlanName(plan.display_name);
-          setShow(true);
-        }
-      });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan?.id, initialized]);
-
-  const completeStep = async (stepId: string) => {
-    setLoadingAction('save_step');
-    if (!onboardingId) return;
-    const updated = [...new Set([...completedSteps, stepId])];
-    setCompletedSteps(updated);
-    const { error } = await (supabase as any)
-      .from('tenant_onboarding')
-      .update({ completed_steps: updated, updated_at: new Date().toISOString() })
-      .eq('id', onboardingId);
-    if (error) {
-  console.error(
-    '[Onboarding] save step:',
-    JSON.stringify(error, null, 2)
-  );
-}
-setLoadingAction(null);
-};
-
-  const finishOnboarding = async () => {
-    if (loadingAction === 'finish') return;
-    setLoadingAction('finish');
-    setShow(false); // Close immediately — don't wait for DB write
-    if (!onboardingId) return;
-    try {
-      const { error } = await (supabase as any)
-        .from('tenant_onboarding')
-        .update({
-          completed: true,
-          completed_at: new Date().toISOString(),
-          ...(isUpgradeFlow ? { upgrade_onboarding_shown: true } : {}),
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', onboardingId);
-      if (error) console.error(
-  '[Onboarding] finish error:',
-  JSON.stringify(error, null, 2)
-);
-    } catch (err) {
-      console.error(
-  '[Onboarding]',
-  err instanceof Error
-    ? err.message
-    : JSON.stringify(err, null, 2)
-);
+      if (!data) return;
+      const r: OnboardingRow = {
+        id: data.id,
+        completed: !!data.completed,
+        completed_steps: data.completed_steps ?? [],
+        skipped_steps: data.skipped_steps ?? [],
+        current_step: data.current_step ?? null,
+        tour_done: !!data.tour_done,
+        celebrated_plan: data.celebrated_plan ?? null,
+        checklist_dismissed: !!data.checklist_dismissed,
+      };
+      setRow(r);
+      if (!r.completed) setWizardOpen(true);
+    } finally {
+      loading.current = false;
     }
-    refreshTenant();
-    setLoadingAction(null);
-  };
+  }, [tenant?.id]);
 
-  const isStepLocked = (step: OnboardingStep): boolean => {
-    if (!step.featureRequired) return false;
-    return !canAccess(step.featureRequired);
-  };
+  useEffect(() => { setRow(null); setWizardOpen(false); load(); }, [load]);
 
-  // Ref so event listeners always get the latest completeStep without stale closure
-  const completeStepRef = useRef(completeStep);
-  completeStepRef.current = completeStep;
-
-  const isStepCompleted = (stepId: string) => completedSteps.includes(stepId);
-
-  // Steps visible to this tenant's plan — hide locked integration steps entirely
-  const visibleSteps = ALL_STEPS.filter(step =>
-    !step.featureRequired || canAccess(step.featureRequired)
-  );
-
-  const requiredStepsCompleted = visibleSteps
-    .filter(s => s.required)
-    .every(s => completedSteps.includes(s.id));
-
-  // Global event: open wizard programmatically (e.g. Dashboard "Ver Tutorial" button)
-  useEffect(() => {
-    const openHandler = () => setShow(true);
-    window.addEventListener('festcore:open-onboarding', openHandler);
-    return () => window.removeEventListener('festcore:open-onboarding', openHandler);
-  }, []);
-
-  // Global event: tour step completed on a page — mark step done + reopen wizard
-  useEffect(() => {
-    const tourHandler = (e: Event) => {
-      const { stepId } = (e as CustomEvent<{ stepId: string }>).detail;
-      completeStepRef.current(stepId);
-      setShow(true);
-    };
-    window.addEventListener('festcore:tour-complete', tourHandler);
-    return () => window.removeEventListener('festcore:tour-complete', tourHandler);
-  }, []);
-
-  const openWizard = useCallback(() => setShow(true), []);
-
-  // Para testes: força o wizard reaparecer
-  const resetOnboarding = async () => {
+  const patch = useCallback(async (changes: Partial<OnboardingRow> & Record<string, unknown>) => {
+    setRow((r) => (r ? { ...r, ...changes } : r));
     if (!tenant?.id) return;
-    await (supabase as any)
-      .from('tenant_onboarding')
-      .update({
-        completed: false,
-        completed_steps: [],
-        upgrade_onboarding_shown: false,
-        completed_at: null,
-      })
-      .eq('tenant_id', tenant.id);
-    setCompletedSteps([]);
-    setIsUpgradeFlow(false);
-    setShow(true);
-  };
+    await db.from('tenant_onboarding').update({ ...changes, updated_at: new Date().toISOString() }).eq('tenant_id', tenant.id);
+  }, [tenant?.id]);
+
+  // Comemoração: plano pago ativado ou subiu de plano (no teste grátis não comemora)
+  const planName = (plan as any)?.name as PlanKey | undefined;
+  const status = (tenant as any)?.plan_status as string | undefined;
+  useEffect(() => {
+    if (!row || !planName || isTrialing || wizardOpen) return;
+    if (!['active', 'past_due'].includes(status || '')) return;
+    if (row.celebrated_plan === planName) return;
+    if (planRank(planName) > planRank(row.celebrated_plan)) setCelebrate({ from: row.celebrated_plan, to: planName });
+    else patch({ celebrated_plan: planName }); // desceu de plano: só registra, sem festa
+  }, [row, planName, status, isTrialing, wizardOpen, patch]);
+
+  const finishCelebration = useCallback(() => {
+    if (celebrate) patch({ celebrated_plan: celebrate.to });
+    setCelebrate(null);
+  }, [celebrate, patch]);
+
+  const markStep = useCallback((id: WizardStepId, how: 'done' | 'skip') => {
+    if (!row) return;
+    const done = new Set(row.completed_steps);
+    const skipped = new Set(row.skipped_steps);
+    if (how === 'done') { done.add(id); skipped.delete(id); } else if (!done.has(id)) skipped.add(id);
+    patch({ completed_steps: [...done], skipped_steps: [...skipped], current_step: id });
+  }, [row, patch]);
+
+  const goTo = useCallback((id: WizardStepId) => patch({ current_step: id }), [patch]);
+
+  const finishWizard = useCallback((startTour: boolean) => {
+    setWizardOpen(false);
+    patch({ completed: true, completed_at: new Date().toISOString(), current_step: 'done' });
+    if (startTour && !row?.tour_done) window.setTimeout(() => setTourOpen(true), 500);
+  }, [patch, row?.tour_done]);
+
+  const finishTour = useCallback(() => { setTourOpen(false); patch({ tour_done: true }); }, [patch]);
+
+  // Atalhos globais: "Ver tutorial" (tour) e "Configurar meu site" (assistente)
+  useEffect(() => {
+    const openWizard = () => setWizardOpen(true);
+    const openTour = () => setTourOpen(true);
+    window.addEventListener('festcore:open-onboarding', openWizard);
+    window.addEventListener('festcore:start-tour', openTour);
+    return () => {
+      window.removeEventListener('festcore:open-onboarding', openWizard);
+      window.removeEventListener('festcore:start-tour', openTour);
+    };
+  }, []);
+
+  const progress = row ? CORE_STEPS.filter((s) => row.completed_steps.includes(s)).length / CORE_STEPS.length : 0;
 
   return {
-    show,
-    loading,
-    onboardingError,
-    loadingAction,
-    visibleSteps,
-    completedSteps,
-    isStepLocked,
-    isStepCompleted,
-    isUpgradeFlow,
-    upgradePlanName,
-    completeStep,
-    finishOnboarding,
-    requiredStepsCompleted,
-    openWizard,
-    closeTemporarily: () => setShow(false),
-    resetOnboarding,
+    row, progress, wizardOpen, tourOpen, celebrate,
+    markStep, goTo, finishWizard, finishTour, finishCelebration,
+    closeWizard: () => setWizardOpen(false),
+    reload: load,
   };
 }

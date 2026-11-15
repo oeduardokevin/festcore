@@ -19,8 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { TrialExpiredGuard } from "@/components/TrialExpiredGuard";
 import { usePlanFeatures } from "@/hooks/usePlanFeatures";
 import { toast } from "sonner";
-import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
-import { TourOverlay } from "@/components/onboarding/TourOverlay";
+import { OnboardingHost } from "@/components/onboarding/OnboardingHost";
 import { NAV_GROUPS, SETTINGS_ITEM, currentSection, findNavItem, type NavItem } from "@/lib/navigation";
 
 function parseSettings(raw: unknown): Record<string, any> {
@@ -38,7 +37,7 @@ function SidebarLink({ item, href, active, locked, onLockedClick }: {
   const base = "group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] w-full";
   if (locked) {
     return (
-      <button type="button" onClick={onLockedClick} title={`${item.hint} — disponível em um plano superior`}
+      <button type="button" data-tour={item.to} onClick={onLockedClick} title={`${item.hint} — disponível em um plano superior`}
               className={`${base} font-medium cursor-pointer hover:bg-black/[0.03]`} style={{ color: "var(--fc-text-300)" }}>
         <Icon size={18} strokeWidth={1.8} />
         <span className="flex-1 text-left">{item.label}</span>
@@ -47,7 +46,7 @@ function SidebarLink({ item, href, active, locked, onLockedClick }: {
     );
   }
   return (
-    <Link to={href} title={item.hint} aria-current={active ? "page" : undefined}
+    <Link to={href} data-tour={item.to} title={item.hint} aria-current={active ? "page" : undefined}
           className={`${base} ${active ? "fc-nav-active font-bold" : "font-medium hover:bg-black/[0.035] dark:hover:bg-white/[0.04]"}`}
           style={active ? undefined : { color: "var(--fc-text-700)" }}>
       {active && (
@@ -213,8 +212,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <InstallAppPrompt />
         <QuickActionButton />
         <TrialExpiringModal />
-        <OnboardingWizard />
-        <TourOverlay />
+        <OnboardingHost />
       </div>
     </TrialExpiredGuard>
   );

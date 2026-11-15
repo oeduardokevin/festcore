@@ -31,18 +31,18 @@ function RollingPrice({ value, decimals }: { value: number; decimals: boolean })
 }
 
 // ─── Confete leve ao escolher o anual ───
-function ConfettiBurst({ fire }: { fire: number }) {
+export function ConfettiBurst({ fire, count = 34, spread = 520 }: { fire: number; count?: number; spread?: number }) {
   const reduce = useReducedMotion();
-  const pieces = useMemo(() => Array.from({ length: 34 }, (_, i) => ({
+  const pieces = useMemo(() => Array.from({ length: count }, (_, i) => ({
     id: `${fire}-${i}`,
-    x: (Math.random() - 0.5) * 520,
+    x: (Math.random() - 0.5) * spread,
     y: -80 - Math.random() * 220,
     r: (Math.random() - 0.5) * 540,
     c: ['#5B50F0', '#7A5AF8', '#F97316', '#12B76A', '#F5B700', '#EC4899'][i % 6],
     w: 6 + Math.random() * 6,
     h: 8 + Math.random() * 10,
     d: 0.9 + Math.random() * 0.6,
-  })), [fire]);
+  })), [fire, count, spread]);
   if (!fire || reduce) return null;
   return (
     <div className="pointer-events-none absolute left-1/2 top-1/2 z-30" aria-hidden>
