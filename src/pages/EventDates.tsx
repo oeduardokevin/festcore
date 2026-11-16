@@ -9,7 +9,7 @@ import { addDays, addMonths, endOfMonth, format, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
   AlertCircle, ArrowLeft, CalendarCheck, CalendarHeart, Check, ChevronLeft, ChevronRight, Clock, Flame,
-  Loader2, Lock, MessageCircle, Minus, PartyPopper, Plus, ShieldCheck, Sparkles, Star, Users, Zap,
+  ArrowRight, Gift, Images, Loader2, Lock, MapPin, MessageCircle, Navigation, PartyPopper, ShieldCheck, Sparkles, Star, Users, X, Zap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
@@ -28,9 +28,9 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const EVENT_PREFILL_KEY = "festcore:event-prefill";
 
-type Step = "data" | "evento" | "espaco" | "valor" | "reservar";
-const ORDER: Step[] = ["data", "evento", "espaco", "valor", "reservar"];
-const LABELS = ["Data", "Seu evento", "O espaço", "Valor", "Reservar"];
+type Step = "data" | "evento" | "espaco" | "valor" | "dados" | "revisao";
+const ORDER: Step[] = ["data", "evento", "espaco", "valor", "dados", "revisao"];
+const LABELS = ["Data", "Seu evento", "O espaço", "Valor", "Seus dados", "Revisão"];
 const WEEK = ["D", "S", "T", "Q", "Q", "S", "S"];
 
 const iso = (d: Date) => format(d, "yyyy-MM-dd");
@@ -50,11 +50,81 @@ async function callBooking(action: string, extra: Record<string, unknown> = {}) 
 
 function StepDashes({ current }: { current: number }) {
   return (
-    <div className="mb-4 flex items-center justify-center gap-1.5" aria-label={`Passo ${current + 1} de ${ORDER.length}: ${LABELS[current]}`}>
-      {ORDER.map((s, i) => (
-        <span key={s} className="h-1.5 rounded-full transition-all duration-300" style={{ width: i === current ? 28 : 12, background: i <= current ? "var(--sp)" : "rgba(0,0,0,0.12)" }} />
-      ))}
+    <div className="mb-5" aria-label={`Passo ${current + 1} de ${ORDER.length}: ${LABELS[current]}`}>
+      <div className="mx-auto flex max-w-[260px] items-center gap-1.5">
+        {ORDER.map((s, i) => (
+          <div key={s} className="h-[5px] flex-1 overflow-hidden rounded-full bg-black/[0.08]">
+            <motion.div className="h-full origin-left rounded-full" style={{ background: "var(--sp)" }}
+                        initial={false} animate={{ scaleX: i <= current ? 1 : 0 }} transition={{ type: "spring", stiffness: 260, damping: 30 }} />
+          </div>
+        ))}
+      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p key={current} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-2 text-center text-[12px] font-semibold text-stone-500">
+          {LABELS[current]} · passo {current + 1} de {ORDER.length}
+        </motion.p>
+      </AnimatePresence>
     </div>
+  );
+}
+
+function StepHeading({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
+  return (
+    <div className="mb-4 text-center">
+      <h2 className="text-[26px] font-extrabold leading-[1.15] text-stone-900" style={{ fontFamily: "var(--sfont)" }}>{title}</h2>
+      {subtitle && <p className="mx-auto mt-1.5 max-w-[34ch] text-[14px] leading-relaxed text-stone-500">{subtitle}</p>}
+    </div>
+  );
+}
+
+function DataRow({ label, value, strong, accent }: { label: ReactNode; value: ReactNode; strong?: boolean; accent?: boolean }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-4 ${strong ? "text-[16px]" : "text-[14px]"}`}>
+      <span className={strong ? "font-bold text-stone-900" : accent ? "font-bold" : "text-stone-500"} style={accent ? { color: "var(--sp)" } : undefined}>{label}</span>
+      <span className={`text-right tabular-nums ${strong ? "font-extrabold text-stone-900" : "font-semibold text-stone-800"}`} style={accent ? { color: "var(--sp)" } : undefined}>{value}</span>
+    </div>
+  );
+}
+
+function ActionCard({ icon: Icon, title, text, onClick, highlight }: { icon: typeof Zap; title: string; text: string; onClick: () => void; highlight?: boolean }) {
+  return (
+    <motion.button type="button" onClick={onClick} whileTap={{ scale: 0.98 }} whileHover={{ y: -2 }}
+                   className="flex w-full items-center gap-3.5 border p-4 text-left shadow-sm"
+                   style={{ borderRadius: "var(--sr)", ...(highlight ? { background: "var(--sp)", borderColor: "var(--sp)", color: "var(--sp-on)" } : { background: "#fff", borderColor: "rgba(0,0,0,.07)" }) }}>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={highlight ? { background: "rgba(255,255,255,.18)" } : { background: "color-mix(in oklab, var(--sp) 12%, white)", color: "var(--sp)" }}><Icon className="h-[22px] w-[22px]" /></span>
+      <span className="min-w-0 flex-1">
+        <span className={`block text-[15.5px] font-bold ${highlight ? "" : "text-stone-900"}`}>{title}</span>
+        <span className={`mt-0.5 block text-[13px] leading-snug ${highlight ? "opacity-80" : "text-stone-500"}`}>{text}</span>
+      </span>
+      <ChevronRight className={`h-5 w-5 shrink-0 ${highlight ? "opacity-70" : "text-stone-400"}`} />
+    </motion.button>
+  );
+}
+
+function Sheet({ open, onClose, title, subtitle, children }: { open: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [open, onClose]);
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+          <motion.div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+                      initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                      className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white pb-[calc(env(safe-area-inset-bottom)+16px)] sm:rounded-[28px]">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-white px-5 pb-3 pt-5">
+              <div><p className="text-[21px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>{title}</p>{subtitle && <p className="mt-0.5 text-[13px] text-stone-500">{subtitle}</p>}</div>
+              <button type="button" onClick={onClose} aria-label="Fechar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/[0.05]"><X className="h-[18px] w-[18px]" /></button>
+            </div>
+            <div className="px-5">{children}</div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -87,16 +157,6 @@ function validCpf(v: string) {
   if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
   const calc = (n: number) => { let s = 0; for (let i = 0; i < n; i++) s += Number(c[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
   return calc(9) === Number(c[9]) && calc(10) === Number(c[10]);
-}
-
-function PrimaryButton({ children, onClick, disabled, type = "button" }: { children: ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit" }) {
-  return (
-    <button type={type} onClick={onClick} disabled={disabled}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 px-5 text-[15.5px] font-bold shadow-lg transition active:scale-[0.99] disabled:opacity-40"
-            style={{ background: "var(--sp)", color: "var(--sp-on)", borderRadius: "var(--sr)" }}>
-      {children}
-    </button>
-  );
 }
 
 export default function EventDates() {
@@ -206,27 +266,44 @@ export default function EventDates() {
   const goToMonth = (d: Date) => { setMonthDir(d > cursor ? 1 : -1); setCursor(startOfMonth(d)); };
   const shiftMonth = (n: number) => goToMonth(addMonths(cursor, n));
 
-  // ── Fluxo da reserva ──
+  // ── Fluxo da reserva (Data → Seu evento → O espaço → Valor → Seus dados → Revisão) ──
   const [step, setStep] = useState<Step>("data");
+  const [dir, setDir] = useState(1);
   const [date, setDate] = useState<Date | null>(null);
   const [eventType, setEventType] = useState("");
-  const [guests, setGuests] = useState<number>(50);
   const [hour, setHour] = useState<string>("");
   const [addons, setAddons] = useState<string[]>([]);
   const [clientName, setClientName] = useState("");
   const [days, setDays] = useState(1);
-  const [form, setForm] = useState({ phone: "", cpf: "", email: "" });
+  const [form, setForm] = useState({ phone: "", cpf: "", email: "", cep: "", street: "", number: "", complement: "", district: "", city: "", state: "" });
+  const [cepLoading, setCepLoading] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [reserveError, setReserveError] = useState<string | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [fieldMsg, setFieldMsg] = useState<string | null>(null);
+  const alertField = (m: string) => { setFieldMsg(m); window.setTimeout(() => setFieldMsg((x) => (x === m ? null : x)), 2600); };
+  const [includesOpen, setIncludesOpen] = useState(false);
   useEffect(() => { captureUtmParams(); }, []);
   const idx = ORDER.indexOf(step);
-  const go = (s: Step) => { setStep(s); track("pagina", s === "data" ? "datas" : s); window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); };
+  // "Seu evento" só aparece quando há algo para escolher (horário, várias diárias ou adicionais)
+  const needsEvento = site.event_hours.length > 0 || site.addons.length > 0 || site.max_days > 1;
+  const go = (s: Step) => {
+    setDir(ORDER.indexOf(s) >= ORDER.indexOf(step) ? 1 : -1);
+    setStep(s);
+    setFieldMsg(null);
+    track("pagina", s === "data" ? "datas" : s);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
+  const back = () => {
+    const prev = ORDER[Math.max(0, idx - 1)];
+    go(prev === "evento" && !needsEvento ? "data" : prev);
+  };
 
   const pickDate = (d: Date) => {
     if (!isFree(d)) return;
     setDate(d);
     track("data", undefined, { mes: format(d, "yyyy-MM"), dia: d.getDay() });
-    go("evento");
+    window.setTimeout(() => go(needsEvento ? "evento" : "espaco"), reduce ? 0 : 260);
   };
 
   // Várias diárias: quantos dias seguidos estão livres a partir da data escolhida
@@ -245,18 +322,39 @@ export default function EventDates() {
   const dayPrices = dayList.map((d) => ({ d, price: priceForDate(site, d), special: specialFor(site, d) }));
   const basePrice = dayPrices.length && dayPrices.every((x) => x.price != null) ? dayPrices.reduce((s, x) => s + (x.price as number), 0) : null;
   const chosenAddons = site.addons.filter((a) => addons.includes(a.id));
-  const total = basePrice != null ? basePrice + chosenAddons.reduce((s, a) => s + a.price, 0) : null;
+  const addonsTotal = chosenAddons.reduce((s, a) => s + a.price, 0);
+  const total = basePrice != null ? basePrice + addonsTotal : null;
   // Reserva automática: contrato + sinal pelo site (o servidor confere tudo de novo)
   const canReserveOnline = !!tenantSlug && site.online_booking && settings.booking_ready !== false && basePrice != null;
   const depPct = site.deposit_percent ?? (canReserveOnline ? 30 : null);
   const deposit = total != null && depPct ? Math.round(total * depPct) / 100 : null;
-  const onlineFormOk = clientName.trim().split(/\s+/).length >= 2 && form.phone.replace(/\D/g, "").length >= 10 && validCpf(form.cpf);
+  const nameOk = clientName.trim().split(/\s+/).length >= 2;
+  const phoneOk = form.phone.replace(/\D/g, "").length >= 10;
+  const emailOk = !form.email.trim() || /^\S+@\S+\.\S+$/.test(form.email.trim());
+  const dataOk = canReserveOnline ? nameOk && phoneOk && validCpf(form.cpf) && emailOk : nameOk && phoneOk;
   const holdHours = Number(settings.reservation_hours) > 0 ? Number(settings.reservation_hours) : 24;
+  const weekday = date ? cap(format(date, "EEEE", { locale: ptBR })) : "";
+  const rangeLabel = date ? (days > 1 ? `${format(date, "dd/MM")} a ${format(addDays(date, days - 1), "dd/MM")}` : format(date, "d 'de' MMMM", { locale: ptBR })) : "";
+  const dataMissing = !nameOk ? "Informe o nome completo." : !phoneOk ? "Informe o WhatsApp com DDD." : canReserveOnline && !validCpf(form.cpf) ? "Confira o CPF: ele vai no contrato." : !emailOk ? "Confira o e-mail." : null;
+
+  const onCep = async (v: string) => {
+    const d = v.replace(/\D/g, "").slice(0, 8);
+    const masked = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+    setForm((f) => ({ ...f, cep: masked }));
+    if (d.length !== 8) return;
+    setCepLoading(true);
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${d}/json/`);
+      const j = await r.json();
+      if (!j.erro) setForm((f) => ({ ...f, street: j.logradouro || f.street, district: j.bairro || f.district, city: j.localidade || f.city, state: j.uf || f.state }));
+    } catch { /* sem internet: preenche à mão */ }
+    setCepLoading(false);
+  };
 
   const persistPrefill = () => {
     if (!date) return;
     try {
-      sessionStorage.setItem(EVENT_PREFILL_KEY, JSON.stringify({ eventType, guestCount: guests, interestDate: iso(date), eventTime: hour }));
+      sessionStorage.setItem(EVENT_PREFILL_KEY, JSON.stringify({ eventType, guestCount: site.capacity || 0, interestDate: iso(date), eventTime: hour }));
     } catch { /* sem armazenamento */ }
   };
   const scheduleVisit = () => {
@@ -264,18 +362,18 @@ export default function EventDates() {
     track("visita_aberta");
     navigate(tenantSlug ? `${publicPath(tenantSlug)}/agendar-visita${isPreview ? "?preview=1" : ""}` : "/agendar-visita");
   };
+  const askWhatsApp = (text: string) => { if (whatsapp) { track("whatsapp", step); window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`, "_blank"); } };
   const reserveWhatsApp = () => {
     if (!date || !whatsapp) return;
-    track("reservar");
+    track("reservar", "whatsapp");
     const details = [
       `📅 ${longDate(date)}${days > 1 ? ` (${days} dias, até ${format(addDays(date, days - 1), "dd/MM")})` : ""}`,
       eventType ? `🎉 ${eventType}` : null,
-      `👥 ${guests} pessoas`,
       hour ? `🕐 ${hour}` : null,
       chosenAddons.length ? `➕ Adicionais: ${chosenAddons.map((a) => a.name).join(", ")}` : null,
       total != null ? `💰 Total: ${formatBRL(total)}${deposit ? ` (sinal de ${formatBRL(deposit)})` : ""}` : null,
     ].filter(Boolean);
-    const msg = [`Olá! Quero reservar uma data no ${name}:`, "", ...details, ...(clientName.trim() ? ["", `Meu nome: ${clientName.trim()}`] : []), "", "Pode me enviar o contrato e o pagamento do sinal?"].join("\n");
+    const msg = [`Olá! Quero reservar uma data no ${name}:`, "", ...details, "", `Meu nome: ${clientName.trim()}`, `WhatsApp: ${form.phone}`, "", "Pode me enviar o contrato e o pagamento do sinal?"].join("\n");
     window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
@@ -293,8 +391,9 @@ export default function EventDates() {
         body: JSON.stringify({
           action: "reserve-event", tenantSlug,
           reservation: {
-            date: iso(date), days, event_type: eventType, guests, event_time: hour, addons,
-            name: clientName.trim(), phone: form.phone, cpf: form.cpf, email: form.email,
+            date: iso(date), days, event_type: eventType, guests: 0, event_time: hour, addons,
+            name: clientName.trim(), phone: form.phone, cpf: form.cpf, email: form.email.trim(),
+            cep: form.cep, street: form.street, number: form.number, complement: form.complement, district: form.district, city: form.city, state: form.state,
             utm_source: utm.utm_source, utm_medium: utm.utm_medium, utm_campaign: utm.utm_campaign, utm_content: utm.utm_content, utm_term: utm.utm_term, fbclid: utm.fbclid,
           },
         }),
@@ -309,7 +408,7 @@ export default function EventDates() {
         setReserveError(json.error || "Não foi possível reservar agora. Tente de novo.");
         return;
       }
-      navigate(`${publicPath(tenantSlug)}/assinar/${json.slug}`);
+      navigate(`${publicPath(tenantSlug)}/assinar/${json.slug}`, { replace: true });
     } catch {
       setReserveError("Sem conexão. Confira a internet e tente de novo.");
     } finally {
@@ -332,7 +431,7 @@ export default function EventDates() {
     }
   };
 
-  const slide = reduce ? {} : { initial: { opacity: 0, x: 24 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -24 }, transition: { duration: 0.22 } };
+  const slide = reduce ? {} : { initial: { opacity: 0, x: 28 * dir }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -20 * dir }, transition: { type: "spring" as const, stiffness: 320, damping: 32 } };
 
   return (
     <div className="min-h-screen" style={{ ...(vars as React.CSSProperties), background: "var(--sbg)" }}>
@@ -355,13 +454,8 @@ export default function EventDates() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-md px-4 pb-16 pt-5">
+      <main className={`mx-auto max-w-md px-4 pt-5 ${step === "data" ? "pb-16" : "pb-32"}`}>
         <StepDashes current={idx} />
-        {idx > 0 && (
-          <button type="button" onClick={() => go(ORDER[idx - 1])} className="mb-2 flex min-h-[40px] items-center gap-1 text-[13.5px] font-bold text-stone-500">
-            <ArrowLeft className="h-4 w-4" /> Voltar
-          </button>
-        )}
 
         <AnimatePresence mode="wait" initial={false}>
           {/* ── 1. DATA (primeiro quadro) ── */}
@@ -504,44 +598,38 @@ export default function EventDates() {
             </motion.div>
           )}
 
-          {/* ── 2. SEU EVENTO ── */}
+          {/* ── 2. SEU EVENTO: horário, dias e adicionais ── */}
           {step === "evento" && date && (
-            <motion.div key="evento" {...slide} className="space-y-3">
-              <h2 className="text-center text-[22px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Conte sobre a sua festa</h2>
-              <p className="text-center text-[13.5px] font-semibold" style={{ color: "var(--sp)" }}><CalendarCheck className="mr-1 inline h-4 w-4" />{longDate(date)}</p>
-              <Panel>
-                <p className="mb-2 text-[13px] font-bold text-stone-500">Tipo de evento</p>
-                <div className="flex flex-wrap gap-2">
-                  {site.event_types.map((t) => (
-                    <button key={t} type="button" onClick={() => setEventType(t)} aria-pressed={eventType === t}
-                            className="min-h-[44px] rounded-2xl border px-3.5 text-[14px] font-bold transition"
-                            style={eventType === t ? { background: "var(--sp)", borderColor: "var(--sp)", color: "var(--sp-on)" } : { borderColor: "rgba(0,0,0,.1)", color: "#292524" }}>
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </Panel>
-              <Panel>
-                <p className="mb-2 text-[13px] font-bold text-stone-500">Quantas pessoas, mais ou menos?</p>
-                <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => setGuests((g) => Math.max(10, g - 10))} aria-label="Menos pessoas" className="grid h-12 w-12 place-items-center rounded-2xl border border-black/10"><Minus className="h-5 w-5" /></button>
-                  <div className="flex-1 text-center"><span className="text-[28px] font-extrabold text-stone-900">{guests}</span><span className="ml-1 text-[13px] text-stone-500">pessoas</span></div>
-                  <button type="button" onClick={() => setGuests((g) => Math.min(2000, g + 10))} aria-label="Mais pessoas" className="grid h-12 w-12 place-items-center rounded-2xl border border-black/10"><Plus className="h-5 w-5" /></button>
-                </div>
-                {site.capacity && guests > site.capacity && <p className="mt-2 text-center text-[12.5px] font-semibold text-amber-700">O espaço comporta até {site.capacity} pessoas.</p>}
-              </Panel>
+            <motion.div key="evento" {...slide}>
+              <StepHeading title="Sobre o seu evento" subtitle={longDate(date)} />
+              {site.event_hours.length > 0 && (
+                <Panel className="mb-3">
+                  <p className="mb-3 flex items-center gap-2 text-[14px] font-bold text-stone-800"><Clock className="h-4 w-4" style={{ color: "var(--sp)" }} /> Horário{site.duration_hours ? ` (${site.duration_hours} horas de evento)` : ""}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {site.event_hours.map((h) => (
+                      <motion.button key={h} type="button" whileTap={{ scale: 0.97 }} onClick={() => setHour(h)} aria-pressed={hour === h}
+                                     className="relative h-14 rounded-2xl border text-[15px] font-bold"
+                                     style={hour === h ? { borderColor: "transparent", color: "var(--sp-on)" } : { borderColor: "rgba(0,0,0,.1)", color: "#292524" }}>
+                        {hour === h && <motion.span layoutId="faixa-escolhida" className="absolute inset-0 rounded-2xl" style={{ background: "var(--sp)" }} transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+                        <span className="relative z-10">{h}</span>
+                      </motion.button>
+                    ))}
+                  </div>
+                </Panel>
+              )}
               {site.max_days > 1 && (
-                <Panel>
-                  <p className="mb-2 text-[13px] font-bold text-stone-500">Quantos dias de locação?</p>
-                  <div className="flex flex-wrap gap-2">
+                <Panel className="mb-3">
+                  <p className="mb-3 flex items-center gap-2 text-[14px] font-bold text-stone-800"><CalendarHeart className="h-4 w-4" style={{ color: "var(--sp)" }} /> Quantos dias de locação?</p>
+                  <div className="grid grid-cols-3 gap-2">
                     {Array.from({ length: site.max_days }, (_, i) => i + 1).map((n) => {
                       const ok = n <= maxDaysHere;
                       return (
-                        <button key={n} type="button" disabled={!ok} onClick={() => setDays(n)} aria-pressed={days === n}
-                                className="min-h-[44px] min-w-[64px] rounded-2xl border px-3.5 text-[14px] font-bold transition disabled:opacity-35"
-                                style={days === n ? { background: "var(--sp)", borderColor: "var(--sp)", color: "var(--sp-on)" } : { borderColor: "rgba(0,0,0,.1)", color: "#292524" }}>
-                          {n} {n === 1 ? "dia" : "dias"}
-                        </button>
+                        <motion.button key={n} type="button" whileTap={ok ? { scale: 0.97 } : undefined} disabled={!ok} onClick={() => setDays(n)} aria-pressed={days === n}
+                                       className="relative h-14 rounded-2xl border text-[15px] font-bold disabled:opacity-35"
+                                       style={days === n ? { borderColor: "transparent", color: "var(--sp-on)" } : { borderColor: "rgba(0,0,0,.1)", color: "#292524" }}>
+                          {days === n && <motion.span layoutId="dias-escolhidos" className="absolute inset-0 rounded-2xl" style={{ background: "var(--sp)" }} transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+                          <span className="relative z-10">{n} {n === 1 ? "dia" : "dias"}</span>
+                        </motion.button>
                       );
                     })}
                   </div>
@@ -551,175 +639,248 @@ export default function EventDates() {
                   </p>
                 </Panel>
               )}
-              {site.event_hours.length > 0 && (
-                <Panel>
-                  <p className="mb-2 text-[13px] font-bold text-stone-500"><Clock className="mr-1 inline h-4 w-4" />Horário</p>
-                  <div className="flex flex-wrap gap-2">
-                    {site.event_hours.map((h) => (
-                      <button key={h} type="button" onClick={() => setHour(h)} aria-pressed={hour === h}
-                              className="min-h-[44px] rounded-2xl border px-3.5 text-[14px] font-bold"
-                              style={hour === h ? { background: "var(--sp)", borderColor: "var(--sp)", color: "var(--sp-on)" } : { borderColor: "rgba(0,0,0,.1)", color: "#292524" }}>{h}</button>
-                    ))}
+              {site.addons.length > 0 && (
+                <>
+                  <p className="mb-2.5 px-1 text-[13px] font-semibold text-stone-500">Adicionais (opcionais)</p>
+                  <div className="space-y-2.5">
+                    {site.addons.map((a) => {
+                      const on = addons.includes(a.id);
+                      return (
+                        <motion.button key={a.id} type="button" whileTap={{ scale: 0.98 }} onClick={() => setAddons((x) => (on ? x.filter((i) => i !== a.id) : [...x, a.id]))} aria-pressed={on}
+                                       className="flex w-full items-center gap-4 border p-4 text-left transition-colors"
+                                       style={{ borderRadius: "var(--sr)", ...(on ? { borderColor: "var(--sp)", background: "color-mix(in oklab, var(--sp) 8%, white)" } : { borderColor: "rgba(0,0,0,.07)", background: "#fff" }) }}>
+                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition-colors" style={on ? { background: "var(--sp)", color: "var(--sp-on)" } : { background: "color-mix(in oklab, var(--sp) 12%, white)", color: "var(--sp)" }}><Gift className="h-5 w-5" /></span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-bold text-stone-900">{a.name} <span className="font-semibold tabular-nums" style={{ color: "var(--sp)" }}>+ {formatBRL(a.price)}</span></span>
+                            {a.desc && <span className="block text-[13px] text-stone-500">{a.desc}</span>}
+                          </span>
+                          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition-colors" style={on ? { borderColor: "var(--sp)", background: "var(--sp)", color: "var(--sp-on)" } : { borderColor: "rgba(0,0,0,.15)" }}>
+                            <AnimatePresence>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}><Check className="h-4 w-4" strokeWidth={3} /></motion.span>}</AnimatePresence>
+                          </span>
+                        </motion.button>
+                      );
+                    })}
                   </div>
-                </Panel>
+                </>
               )}
-              <PrimaryButton onClick={() => go("espaco")} disabled={!eventType || (site.event_hours.length > 0 && !hour)}>Continuar <ChevronRight className="h-5 w-5" /></PrimaryButton>
             </motion.div>
           )}
 
           {/* ── 3. O ESPAÇO ── */}
-          {step === "espaco" && (
-            <motion.div key="espaco" {...slide} className="space-y-3">
-              <h2 className="text-center text-[22px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Conheça o espaço</h2>
-              {gallery.length > 0 ? <PublicGallery items={gallery} name={name} color={vars["--sp"]} /> : null}
-              <SiteIncluded amenities={site.amenities} capacity={site.capacity} />
-              <SiteHighlights design={design} />
-              <button type="button" onClick={scheduleVisit}
-                      className="flex min-h-[52px] w-full items-center justify-center gap-2 border bg-white px-5 text-[15px] font-bold"
-                      style={{ borderRadius: "var(--sr)", borderColor: "color-mix(in oklab, var(--sp) 35%, transparent)", color: "var(--sp)" }}>
-                <CalendarHeart className="h-5 w-5" /> Prefiro conhecer pessoalmente
-              </button>
-              <PrimaryButton onClick={() => go("valor")}>Ver o valor <ChevronRight className="h-5 w-5" /></PrimaryButton>
+          {step === "espaco" && date && (
+            <motion.div key="espaco" {...slide}>
+              <StepHeading title="Conheça o espaço" subtitle={`${weekday}, ${rangeLabel}${hour ? ` · ${hour}` : ""}`} />
+              {(() => {
+                const trust = [
+                  site.capacity ? { icon: Users, value: String(site.capacity), label: "máx. de convidados" } : null,
+                  site.duration_hours ? { icon: Clock, value: `${site.duration_hours}h`, label: "de evento" } : null,
+                  gallery.length ? { icon: Images, value: String(gallery.length), label: gallery.length === 1 ? "foto do espaço" : "fotos do espaço" } : null,
+                  { icon: CalendarHeart, value: "1", label: "evento por dia" },
+                ].filter(Boolean).slice(0, 3) as { icon: typeof Users; value: string; label: string }[];
+                return (
+                  <div className="mb-3 grid overflow-hidden border bg-white shadow-sm" style={{ borderRadius: "var(--sr)", borderColor: "rgba(0,0,0,.06)", gridTemplateColumns: `repeat(${trust.length}, minmax(0, 1fr))` }}>
+                    {trust.map((t, i) => (
+                      <div key={t.label} className={`px-2 py-4 text-center ${i > 0 ? "border-l border-black/[0.06]" : ""}`}>
+                        <t.icon className="mx-auto h-5 w-5" style={{ color: "var(--sp)" }} />
+                        <p className="mt-1.5 text-[22px] font-extrabold leading-none tabular-nums text-stone-900" style={{ fontFamily: "var(--sfont)" }}>{t.value}</p>
+                        <p className="mt-1 text-[11.5px] text-stone-500">{t.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+              {gallery.length > 0 && <div className="mb-3"><PublicGallery items={gallery} name={name} color={vars["--sp"]} /></div>}
+              {site.amenities.length > 0 && (
+                <Panel className="mb-3">
+                  <p className="mb-3 flex items-center gap-2 text-[19px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}><Sparkles className="h-[18px] w-[18px]" style={{ color: "var(--sp)" }} /> O que está incluso</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {site.amenities.slice(0, 6).map((h) => (
+                      <div key={h} className="flex items-center gap-2.5 rounded-2xl bg-black/[0.035] px-3 py-2.5 text-[13px] font-medium text-stone-800">
+                        <Check className="h-4 w-4 shrink-0" style={{ color: "var(--sp)" }} /><span className="leading-tight">{h}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {(site.amenities.length > 6 || site.event_hours.length > 0) && (
+                    <button type="button" onClick={() => { setIncludesOpen(true); track("galeria", "incluso"); }} className="mt-3 flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-black/10 text-[14px] font-semibold text-stone-800">
+                      Ver {site.amenities.length > 6 ? `os ${site.amenities.length} itens inclusos` : "tudo o que está incluso"}{site.event_hours.length ? " e os horários" : ""} <ChevronRight className="h-4 w-4" />
+                    </button>
+                  )}
+                </Panel>
+              )}
+              <div className="mb-3 flex items-start gap-3 border p-4" style={{ borderRadius: "var(--sr)", borderColor: "color-mix(in oklab, var(--sp) 30%, transparent)", background: "color-mix(in oklab, var(--sp) 6%, white)" }}>
+                <CalendarHeart className="mt-0.5 h-5 w-5 shrink-0" style={{ color: "var(--sp)" }} />
+                <div className="text-[13.5px]"><p className="font-bold text-stone-900">Um evento por dia</p><p className="text-stone-500">No seu dia, o espaço inteiro é só seu e dos seus convidados.</p></div>
+              </div>
+              {address && (
+                <motion.button type="button" whileTap={{ scale: 0.98 }} onClick={() => { setMapOpen(true); track("galeria", "mapa"); }} className="mb-3 flex w-full items-center gap-3.5 border bg-white p-4 text-left shadow-sm" style={{ borderRadius: "var(--sr)", borderColor: "rgba(0,0,0,.07)" }}>
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: "color-mix(in oklab, var(--sp) 12%, white)", color: "var(--sp)" }}><MapPin className="h-[22px] w-[22px]" /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-bold text-stone-900">Onde fica</span><span className="block truncate text-[13px] text-stone-500">{address} · toque para ver no mapa</span></span>
+                  <ChevronRight className="h-5 w-5 text-stone-400" />
+                </motion.button>
+              )}
             </motion.div>
           )}
 
           {/* ── 4. VALOR ── */}
           {step === "valor" && date && (
-            <motion.div key="valor" {...slide} className="space-y-3">
-              <h2 className="text-center text-[22px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Valor da sua festa</h2>
-              <Panel>
-                <p className="text-[13px] font-semibold text-stone-500">{longDate(date)}{days > 1 ? ` a ${format(addDays(date, days - 1), "dd/MM")}` : ""}{eventType ? ` · ${eventType}` : ""}</p>
-                {basePrice != null ? (
-                  dayPrices.length > 1 || dayPrices.some((x) => x.special) ? (
-                    <ul className="mt-2 space-y-1.5">
-                      {dayPrices.map(({ d, price, special }) => (
-                        <li key={iso(d)} className="flex items-center justify-between gap-2 text-[14.5px]">
-                          <span className="text-stone-700">{cap(format(d, "EEE dd/MM", { locale: ptBR }).replace(".", ""))}{special ? <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-700"><Star className="h-3 w-3 fill-amber-400 text-amber-400" />{special.label || "Data especial"}</span> : null}</span>
-                          <b className="text-stone-900">{formatBRL(price as number)}</b>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <div className="mt-2 flex items-center justify-between text-[15px]"><span className="text-stone-700">Diária do espaço</span><b className="text-stone-900">{formatBRL(basePrice)}</b></div>
-                  )
-                ) : <p className="mt-2 text-[14px] text-stone-600">O espaço passa o valor certinho pelo WhatsApp.</p>}
-              </Panel>
-              {site.addons.length > 0 && (
-                <Panel>
-                  <p className="mb-2 text-[13px] font-bold text-stone-500">Adicionais (opcional)</p>
-                  <div className="space-y-2">
-                    {site.addons.map((a) => {
-                      const on = addons.includes(a.id);
-                      return (
-                        <button key={a.id} type="button" onClick={() => setAddons((x) => (on ? x.filter((i) => i !== a.id) : [...x, a.id]))} aria-pressed={on}
-                                className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border p-3 text-left transition"
-                                style={on ? { borderColor: "var(--sp)", background: "color-mix(in oklab, var(--sp) 7%, white)" } : { borderColor: "rgba(0,0,0,.08)" }}>
-                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border" style={on ? { background: "var(--sp)", borderColor: "var(--sp)", color: "var(--sp-on)" } : { borderColor: "rgba(0,0,0,.2)" }}>{on && <Check className="h-4 w-4" />}</span>
-                          <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-bold text-stone-800">{a.name}</span>{a.desc && <span className="block text-[12px] text-stone-500">{a.desc}</span>}</span>
-                          <span className="text-[14px] font-bold text-stone-800">+ {formatBRL(a.price)}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Panel>
+            <motion.div key="valor" {...slide}>
+              <StepHeading title="O valor da sua data" subtitle={`${weekday}, ${rangeLabel}${days === 1 ? ` de ${format(date, "yyyy")}` : ""}`} />
+              {total != null ? (
+                <div className="relative overflow-hidden px-5 pb-5 pt-6 text-center shadow-lg" style={{ borderRadius: "calc(var(--sr) + 6px)", background: "linear-gradient(145deg, var(--sp), color-mix(in oklab, var(--sp) 72%, black))", color: "var(--sp-on)" }}>
+                  <PartyPopper className="absolute -left-3 -top-3 h-24 w-24 opacity-[0.12]" />
+                  <p className="relative text-[13px] font-semibold opacity-80">{[days > 1 ? `${days} dias` : weekday, hour || null, site.capacity ? `até ${site.capacity} pessoas` : null].filter(Boolean).join(" · ")}</p>
+                  <motion.p initial={reduce ? false : { scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22, delay: 0.1 }}
+                            className="relative my-1 text-[48px] font-extrabold leading-none tabular-nums" style={{ fontFamily: "var(--sfont)" }}>
+                    {formatBRL(total)}
+                  </motion.p>
+                  {deposit != null && (
+                    <div className="relative mx-auto mt-3 inline-flex items-stretch gap-4 rounded-2xl px-4 py-2.5" style={{ background: "rgba(0,0,0,.14)" }}>
+                      <div><p className="text-[11px] font-semibold opacity-75">Sinal ({depPct}%)</p><p className="text-[17px] font-bold tabular-nums">{formatBRL(deposit)}</p></div>
+                      <div className="w-px bg-white/25" />
+                      <div><p className="text-[11px] font-semibold opacity-75">Restante</p><p className="text-[17px] font-bold tabular-nums">{formatBRL(total - deposit)}</p></div>
+                    </div>
+                  )}
+                  <p className="relative mt-3 text-[12px] opacity-80">
+                    {dayPrices.some((x) => x.special) ? `${dayPrices.filter((x) => x.special).map((x) => x.special!.label || "Data especial").join(", ")} · ` : ""}
+                    {addonsTotal > 0 || days > 1 ? `Locação ${formatBRL(basePrice as number)}${addonsTotal > 0 ? ` + adicionais ${formatBRL(addonsTotal)}` : ""}` : "Valor da diária do espaço."}
+                  </p>
+                </div>
+              ) : (
+                <Panel><p className="text-center text-[15px] text-stone-700">O valor dessa data é combinado direto com o espaço.</p></Panel>
               )}
-              {total != null && (
-                <Panel className="!p-0 overflow-hidden">
-                  <div className="space-y-1.5 p-4">
-                    <div className="flex items-center justify-between text-[16px]"><span className="font-bold text-stone-800">Total</span><b className="text-[20px]" style={{ color: "var(--sp)" }}>{formatBRL(total)}</b></div>
-                    {deposit != null && (
-                      <>
-                        <div className="flex items-center justify-between text-[14px]"><span className="text-stone-600">Sinal para garantir a data ({depPct}%)</span><b className="text-stone-900">{formatBRL(deposit)}</b></div>
-                        <div className="flex items-center justify-between text-[14px]"><span className="text-stone-600">Restante</span><span className="text-stone-700">{formatBRL(total - deposit)}</span></div>
-                      </>
-                    )}
-                  </div>
-                  <p className="px-4 pb-3 text-[11.5px] text-stone-400">Valor de referência pelo site. O espaço confirma tudo no contrato.</p>
-                </Panel>
-              )}
-              <PrimaryButton onClick={() => go("reservar")}>Quero reservar <ChevronRight className="h-5 w-5" /></PrimaryButton>
-              <button type="button" onClick={scheduleVisit} className="flex min-h-[48px] w-full items-center justify-center gap-2 text-[14.5px] font-bold" style={{ color: "var(--sp)" }}>
-                Prefiro agendar uma visita antes
-              </button>
+              <p className="mb-2.5 mt-6 px-1 text-[13px] font-semibold text-stone-500">Como podemos te ajudar?</p>
+              <div className="space-y-2.5">
+                {total != null && (
+                  <ActionCard icon={CalendarHeart} highlight title="Reservar esta data"
+                              text={canReserveOnline ? "Garanta o dia agora: seus dados, as regras e o contrato para assinar." : "Envie o pedido e o espaço confirma com você pelo WhatsApp."}
+                              onClick={() => go("dados")} />
+                )}
+                {total == null && whatsapp && <ActionCard icon={MessageCircle} highlight title="Pedir o valor no WhatsApp" text="O espaço responde com o valor dessa data." onClick={() => askWhatsApp(`Olá! Quero saber o valor do dia ${format(date, "dd/MM/yyyy")} no ${name}.`)} />}
+                <ActionCard icon={Sparkles} title="Agendar uma visita" text="Conheça o espaço pessoalmente antes de fechar." onClick={scheduleVisit} />
+                {address && <ActionCard icon={MapPin} title="Ver onde fica" text={address} onClick={() => setMapOpen(true)} />}
+              </div>
             </motion.div>
           )}
 
-          {/* ── 5. RESERVAR ── */}
-          {step === "reservar" && date && (
-            <motion.div key="reservar" {...slide} className="space-y-3">
-              <div className="text-center">
-                <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: "color-mix(in oklab, var(--sp) 14%, white)", color: "var(--sp)" }}><PartyPopper className="h-7 w-7" /></span>
-                <h2 className="mt-2 text-[22px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Falta pouco!</h2>
-                <p className="text-[13.5px] text-stone-500">
-                  {canReserveOnline
-                    ? "Preencha seus dados. Na próxima tela você lê e assina o contrato e paga o sinal para garantir a data."
-                    : "Mande o pedido de reserva. O espaço confirma a data e envia o contrato e o pagamento do sinal."}
-                </p>
-              </div>
-              <Panel>
-                <ul className="space-y-1.5 text-[14px] text-stone-700">
-                  <li className="flex justify-between gap-3"><span className="text-stone-500">Data</span><b className="text-right">{longDate(date)}{days > 1 ? ` a ${format(addDays(date, days - 1), "dd/MM")}` : ""}</b></li>
-                  {eventType && <li className="flex justify-between gap-3"><span className="text-stone-500">Evento</span><b>{eventType}</b></li>}
-                  <li className="flex justify-between gap-3"><span className="text-stone-500">Pessoas</span><b><Users className="mr-1 inline h-3.5 w-3.5" />{guests}</b></li>
-                  {hour && <li className="flex justify-between gap-3"><span className="text-stone-500">Horário</span><b>{hour}</b></li>}
-                  {chosenAddons.length > 0 && <li className="flex justify-between gap-3"><span className="text-stone-500">Adicionais</span><b className="text-right">{chosenAddons.map((a) => a.name).join(", ")}</b></li>}
-                  {total != null && <li className="flex justify-between gap-3 border-t border-stone-100 pt-1.5"><span className="text-stone-500">Total</span><b style={{ color: "var(--sp)" }}>{formatBRL(total)}{deposit ? ` · sinal ${formatBRL(deposit)}` : ""}</b></li>}
-                </ul>
+          {/* ── 5. SEUS DADOS ── */}
+          {step === "dados" && date && (
+            <motion.div key="dados" {...slide}>
+              <StepHeading title="Seus dados" subtitle={canReserveOnline ? "Eles vão direto para o contrato. O endereço se completa sozinho pelo CEP." : "Para o espaço falar com você e confirmar a reserva."} />
+              <Panel className="space-y-3">
+                <Field label="Nome completo"><input value={clientName} onChange={(e) => setClientName(e.target.value)} autoComplete="name" placeholder="Nome e sobrenome" className={inputCls} /></Field>
+                <div className={canReserveOnline ? "grid grid-cols-1 gap-3 min-[380px]:grid-cols-2" : ""}>
+                  {canReserveOnline && <Field label="CPF"><input value={form.cpf} onChange={(e) => setForm({ ...form, cpf: maskCpf(e.target.value) })} inputMode="numeric" placeholder="000.000.000-00" className={inputCls} /></Field>}
+                  <Field label="WhatsApp"><input value={form.phone} onChange={(e) => setForm({ ...form, phone: maskPhone(e.target.value) })} inputMode="tel" autoComplete="tel" placeholder="(11) 90000-0000" className={inputCls} /></Field>
+                </div>
+                {canReserveOnline && <Field label="E-mail (opcional)"><input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} inputMode="email" autoComplete="email" placeholder="voce@email.com" className={inputCls} /></Field>}
+                {site.event_types.length > 0 && (
+                  <Field label="Tipo de evento (opcional)">
+                    <select value={eventType} onChange={(e) => setEventType(e.target.value)} className={inputCls}>
+                      <option value="">Escolha…</option>
+                      {site.event_types.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </Field>
+                )}
+                {canReserveOnline && (
+                  <>
+                    <div className="grid grid-cols-[1fr_1.4fr] gap-3">
+                      <Field label="CEP"><div className="relative"><input value={form.cep} onChange={(e) => onCep(e.target.value)} inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" className={inputCls} />{cepLoading && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-stone-400" />}</div></Field>
+                      <Field label="Bairro"><input value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} className={inputCls} /></Field>
+                    </div>
+                    <div className="grid grid-cols-[1fr_96px] gap-3">
+                      <Field label="Rua"><input value={form.street} onChange={(e) => setForm({ ...form, street: e.target.value })} autoComplete="address-line1" className={inputCls} /></Field>
+                      <Field label="Número"><input value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} inputMode="numeric" className={inputCls} /></Field>
+                    </div>
+                    <Field label="Complemento"><input value={form.complement} onChange={(e) => setForm({ ...form, complement: e.target.value })} placeholder="Opcional" className={inputCls} /></Field>
+                    <div className="grid grid-cols-[1fr_80px] gap-3">
+                      <Field label="Cidade"><input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={inputCls} /></Field>
+                      <Field label="UF"><input value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase().slice(0, 2) })} className={inputCls} /></Field>
+                    </div>
+                  </>
+                )}
               </Panel>
+            </motion.div>
+          )}
 
-              {canReserveOnline ? (
-                <>
-                  <Panel className="space-y-3">
-                    <Field label="Nome completo" hint="Do jeito que vai no contrato.">
-                      <input value={clientName} onChange={(e) => setClientName(e.target.value)} autoComplete="name" placeholder="Nome e sobrenome" className={inputCls} />
-                    </Field>
-                    <Field label="WhatsApp">
-                      <input value={form.phone} onChange={(e) => setForm({ ...form, phone: maskPhone(e.target.value) })} inputMode="tel" autoComplete="tel" placeholder="(11) 90000-0000" className={inputCls} />
-                    </Field>
-                    <Field label="CPF" hint="Obrigatório no contrato.">
-                      <input value={form.cpf} onChange={(e) => setForm({ ...form, cpf: maskCpf(e.target.value) })} inputMode="numeric" placeholder="000.000.000-00" className={inputCls} />
-                    </Field>
-                    <Field label="E-mail (opcional)">
-                      <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} inputMode="email" autoComplete="email" placeholder="voce@email.com" className={inputCls} />
-                    </Field>
-                  </Panel>
-                  <div className="flex items-start gap-2.5 rounded-2xl px-3 py-2.5 text-[12.5px] text-stone-600" style={{ background: "color-mix(in oklab, var(--sp) 7%, white)" }}>
-                    <Lock className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--sp)" }} />
-                    <span>Ao continuar, a data fica <b>guardada para você por {holdHours} {holdHours === 1 ? "hora" : "horas"}</b> enquanto você assina e paga o sinal. Depois desse prazo, ela volta a ficar livre.</span>
+          {/* ── 6. REVISÃO ── */}
+          {step === "revisao" && date && (
+            <motion.div key="revisao" {...slide}>
+              <StepHeading title="Confira e reserve" subtitle={canReserveOnline ? "Está tudo certo? No próximo passo você lê as regras e assina." : "Está tudo certo? Enviamos o pedido pelo WhatsApp do espaço."} />
+              <Panel className="mb-3">
+                <div className="flex items-center gap-4">
+                  <div className="grid h-[68px] w-[68px] shrink-0 place-items-center rounded-[20px] text-center" style={{ background: "var(--sp)", color: "var(--sp-on)" }}>
+                    <div className="leading-none">
+                      <p className="text-[28px] font-extrabold" style={{ fontFamily: "var(--sfont)" }}>{format(date, "dd")}</p>
+                      <p className="mt-1 text-[11px] font-bold">{format(date, "MMM yyyy", { locale: ptBR }).replace(".", "")}</p>
+                    </div>
                   </div>
-                  <AnimatePresence>
-                    {reserveError && (
-                      <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="alert"
-                                className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] font-semibold text-red-700">
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span className="flex-1">{reserveError}</span>
-                        {date && busy.has(iso(date)) && <button type="button" onClick={() => { setDate(null); go("data"); }} className="shrink-0 underline">Escolher outra</button>}
-                      </motion.p>
-                    )}
-                  </AnimatePresence>
-                  <PrimaryButton onClick={reserveOnline} disabled={reserving || !onlineFormOk}>
-                    {reserving ? <><Loader2 className="h-5 w-5 animate-spin" /> Guardando a data…</> : <><ShieldCheck className="h-5 w-5" /> Reservar e ir para o contrato</>}
-                  </PrimaryButton>
-                  {whatsapp && (
-                    <button type="button" onClick={reserveWhatsApp} className="flex min-h-[48px] w-full items-center justify-center gap-2 text-[14.5px] font-bold" style={{ color: "var(--sp)" }}>
-                      <MessageCircle className="h-4 w-4" /> Prefiro falar no WhatsApp
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <Panel>
-                    <Field label="Seu nome">
-                      <input value={clientName} onChange={(e) => setClientName(e.target.value)} autoComplete="name" placeholder="Como podemos te chamar?" className={inputCls} />
-                    </Field>
-                  </Panel>
-                  {whatsapp ? (
-                    <PrimaryButton onClick={reserveWhatsApp}><MessageCircle className="h-5 w-5" /> Enviar pedido de reserva</PrimaryButton>
-                  ) : <p className="text-center text-[13px] text-stone-500">Este espaço ainda não cadastrou o WhatsApp.</p>}
-                </>
-              )}
-              <button type="button" onClick={scheduleVisit} className="flex min-h-[48px] w-full items-center justify-center gap-2 text-[14.5px] font-bold text-stone-500">
-                <Sparkles className="h-4 w-4" /> Agendar uma visita antes
-              </button>
+                  <div className="min-w-0">
+                    <p className="text-[17px] font-bold text-stone-900">{weekday}{days > 1 ? ` + ${days - 1} ${days === 2 ? "dia" : "dias"}` : ""}</p>
+                    {hour && <p className="text-[14px] text-stone-500">{hour}</p>}
+                    <p className="text-[13px] text-stone-500">{[eventType || null, site.capacity ? `até ${site.capacity} convidados` : null].filter(Boolean).join(" · ")}</p>
+                  </div>
+                </div>
+                {total != null && (
+                  <>
+                    <div className="my-4 h-px bg-black/[0.06]" />
+                    <div className="space-y-2">
+                      {dayPrices.length > 1 || dayPrices.some((x) => x.special)
+                        ? dayPrices.map(({ d, price, special }) => <DataRow key={iso(d)} label={`${cap(format(d, "EEE dd/MM", { locale: ptBR }).replace(".", ""))}${special ? ` · ${special.label || "Data especial"}` : ""}`} value={formatBRL(price as number)} />)
+                        : <DataRow label="Locação (1 dia)" value={formatBRL(basePrice as number)} />}
+                      {chosenAddons.map((a) => <DataRow key={a.id} label={a.name} value={formatBRL(a.price)} />)}
+                      <div className="!my-3 h-px bg-black/[0.06]" />
+                      <DataRow label="Total" value={formatBRL(total)} strong />
+                      {deposit != null && <DataRow label={`Sinal para confirmar (${depPct}%)`} value={formatBRL(deposit)} accent />}
+                      {deposit != null && <DataRow label="Restante" value={formatBRL(total - deposit)} />}
+                    </div>
+                  </>
+                )}
+              </Panel>
+              <Panel className="mb-3">
+                <div className="mb-3 flex items-center gap-3">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[14px] font-bold" style={{ background: "color-mix(in oklab, var(--sp) 14%, white)", color: "var(--sp)" }}>
+                    {clientName.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?"}
+                  </div>
+                  <div className="min-w-0"><p className="text-[12px] font-semibold text-stone-500">{canReserveOnline ? "Locatário(a)" : "Seu nome"}</p><p className="truncate font-bold text-stone-900">{clientName}</p></div>
+                  <button type="button" onClick={() => go("dados")} className="ml-auto min-h-[40px] px-2 text-[13px] font-bold" style={{ color: "var(--sp)" }}>Editar</button>
+                </div>
+                <div className="space-y-1.5">
+                  {canReserveOnline && <DataRow label="CPF" value={form.cpf} />}
+                  <DataRow label="WhatsApp" value={form.phone} />
+                  {form.email && <DataRow label="E-mail" value={<span className="break-all">{form.email}</span>} />}
+                  {form.street && <DataRow label="Endereço" value={`${form.street}${form.number ? `, ${form.number}` : ""}${form.district ? ` · ${form.district}` : ""}`} />}
+                </div>
+              </Panel>
+              {canReserveOnline ? (
+                <Panel>
+                  <p className="mb-3 text-[18px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Como fica daqui para frente</p>
+                  <ol className="relative space-y-4 before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-black/10">
+                    {[
+                      ["Leia as regras e assine", "Você confere o contrato e assina com o dedo, pelo celular."],
+                      ["Pague o sinal", deposit != null ? `${formatBRL(deposit)} pelo Pix (ou como o espaço aceitar).` : "Pelo Pix ou como o espaço aceitar."],
+                      ["Data garantida", "Com o sinal confirmado, o dia é seu."],
+                    ].map(([t, d], i) => (
+                      <li key={t} className="relative flex gap-3">
+                        <span className="relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold" style={{ background: "var(--sp)", color: "var(--sp-on)" }}>{i + 1}</span>
+                        <div className="pt-0.5"><p className="text-[14.5px] font-bold text-stone-900">{t}</p><p className="text-[13px] text-stone-500">{d}</p></div>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="mt-4 flex items-start gap-2 rounded-2xl bg-black/[0.035] px-3.5 py-2.5 text-[12.5px] text-stone-600">
+                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: "var(--sp)" }} />
+                    <span>A data fica separada para você por <b className="text-stone-900">{holdHours} {holdHours === 1 ? "hora" : "horas"}</b> enquanto você assina e paga o sinal. Depois disso, volta a ficar livre.</span>
+                  </p>
+                </Panel>
+              ) : null}
+              <AnimatePresence>
+                {reserveError && (
+                  <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="alert"
+                            className="mt-3 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] font-semibold text-red-700">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span className="flex-1">{reserveError}</span>
+                    {busy.has(iso(date)) && <button type="button" onClick={() => { setDate(null); setReserveError(null); go("data"); }} className="shrink-0 underline">Escolher outra</button>}
+                  </motion.p>
+                )}
+              </AnimatePresence>
             </motion.div>
           )}
         </AnimatePresence>
@@ -731,6 +892,75 @@ export default function EventDates() {
           </p>
         )}
       </main>
+
+      {/* Barra inferior fixa: voltar · resumo · continuar */}
+      <AnimatePresence>
+        {step !== "data" && date && (
+          <motion.div key="bar" initial={{ y: 90, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 90, opacity: 0 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                      className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+            <div className="mx-auto flex max-w-md items-center gap-2 rounded-full border border-black/[0.06] bg-white/90 p-2 shadow-[0_12px_40px_-12px_rgba(0,0,0,.35)] backdrop-blur-xl">
+              <motion.button type="button" whileTap={{ scale: 0.92 }} onClick={back} aria-label="Voltar" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-black/[0.05]"><ArrowLeft className="h-5 w-5" /></motion.button>
+              <div className="min-w-0 flex-1 px-1">
+                <p className="truncate text-[11.5px] font-semibold text-stone-500">
+                  {(step === "valor" || step === "revisao") && deposit != null ? `Sinal (${depPct}%)` : cap(format(date, "EEE, d 'de' MMM", { locale: ptBR }).replace(/\./g, ""))}{days > 1 && step !== "valor" && step !== "revisao" ? ` · ${days} dias` : ""}
+                </p>
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.p key={String((step === "valor" || step === "revisao") && deposit != null ? deposit : total)} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }}
+                            className="truncate text-[16px] font-bold tabular-nums text-stone-900">
+                    {total == null ? "Valor a combinar" : formatBRL((step === "valor" || step === "revisao") && deposit != null ? deposit : total)}
+                  </motion.p>
+                </AnimatePresence>
+              </div>
+              {(() => {
+                const btn = (label: ReactNode, onClick: () => void, disabled = false) => (
+                  <motion.button type="button" whileTap={disabled ? undefined : { scale: 0.96 }} onClick={onClick} disabled={disabled}
+                                 className="flex h-12 shrink-0 items-center gap-1.5 rounded-full px-5 text-[15px] font-bold disabled:opacity-45"
+                                 style={{ background: "var(--sp)", color: "var(--sp-on)" }}>{label}</motion.button>
+                );
+                if (step === "evento") return btn(<>Continuar <ArrowRight className="h-4 w-4" /></>, () => go("espaco"), site.event_hours.length > 0 && !hour);
+                if (step === "espaco") return btn(<>Ver o valor <ArrowRight className="h-4 w-4" /></>, () => go("valor"));
+                if (step === "valor") return total != null ? btn(<>Reservar <ArrowRight className="h-4 w-4" /></>, () => go("dados")) : whatsapp ? btn(<><MessageCircle className="h-4 w-4" /> Chamar</>, () => askWhatsApp(`Olá! Quero saber o valor do dia ${format(date, "dd/MM/yyyy")} no ${name}.`)) : null;
+                if (step === "dados") return btn(<>Continuar <ArrowRight className="h-4 w-4" /></>, () => { if (dataMissing) { setReserveError(null); alertField(dataMissing); return; } go("revisao"); });
+                if (step === "revisao") return canReserveOnline
+                  ? btn(reserving ? <><Loader2 className="h-4 w-4 animate-spin" /> Guardando…</> : <><ShieldCheck className="h-4 w-4" /> Ir para o contrato</>, reserveOnline, reserving)
+                  : whatsapp ? btn(<><MessageCircle className="h-4 w-4" /> Enviar pedido</>, reserveWhatsApp) : null;
+                return null;
+              })()}
+            </div>
+            <AnimatePresence>
+              {fieldMsg && (
+                <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="alert"
+                          className="mx-auto mt-2 max-w-md rounded-full bg-stone-900 px-4 py-2 text-center text-[13px] font-semibold text-white">{fieldMsg}</motion.p>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <Sheet open={mapOpen} onClose={() => setMapOpen(false)} title="Onde fica" subtitle={address}>
+        {mapOpen && address && (
+          <>
+            <div className="relative h-[280px] overflow-hidden rounded-2xl bg-black/5">
+              <iframe title={`Mapa — ${name}`} src={`https://www.google.com/maps?q=${encodeURIComponent(address)}&output=embed`} className="absolute inset-0 h-full w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center justify-center gap-2 rounded-full text-[14px] font-bold" style={{ background: "var(--sp)", color: "var(--sp-on)" }}><MapPin className="h-4 w-4" /> Google Maps</a>
+              <a href={`https://waze.com/ul?q=${encodeURIComponent(address)}&navigate=yes`} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-black/10 text-[14px] font-bold text-stone-800"><Navigation className="h-4 w-4" /> Waze</a>
+            </div>
+          </>
+        )}
+      </Sheet>
+      <Sheet open={includesOpen} onClose={() => setIncludesOpen(false)} title="O que está incluso" subtitle={site.capacity ? `Para até ${site.capacity} convidados` : undefined}>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {site.amenities.map((h) => <li key={h} className="flex items-center gap-2.5 rounded-2xl bg-black/[0.035] px-3 py-2.5 text-[14px] text-stone-800"><Check className="h-4 w-4 shrink-0" style={{ color: "var(--sp)" }} />{h}</li>)}
+        </ul>
+        {site.event_hours.length > 0 && (
+          <>
+            <p className="mb-2 mt-4 flex items-center gap-2 text-[14px] font-bold text-stone-800"><Clock className="h-4 w-4" style={{ color: "var(--sp)" }} /> Horários</p>
+            <div className="flex flex-wrap gap-2">{site.event_hours.map((h) => <span key={h} className="rounded-full border border-black/10 px-3 py-1.5 text-[13px] font-semibold text-stone-700">{h}</span>)}</div>
+          </>
+        )}
+      </Sheet>
     </div>
   );
 }

@@ -101,6 +101,7 @@ DECLARE
   v_slug text;
   v_rental text;
   v_busy date;
+  v_addr text;
 BEGIN
   -- Espaço ativo e com acesso (teste grátis válido ou plano em dia)
   SELECT * INTO v_t FROM public.tenants WHERE slug = p_slug AND is_active;
@@ -185,15 +186,25 @@ BEGIN
    ORDER BY (regexp_replace(COALESCE(cpf, ''), '\D', '', 'g') = v_cpf) DESC, created_at DESC LIMIT 1;
   IF v_client IS NULL THEN
     INSERT INTO public.clients (user_id, tenant_id, name, phone, cpf, email, notes,
+      address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip,
       utm_source, utm_medium, utm_campaign, utm_content, utm_term, fbclid)
     VALUES (v_owner, v_t.id, v_name, COALESCE(p->>'phone', v_phone), v_cpf, v_email, 'Reserva pelo site',
+      left(btrim(COALESCE(p->>'street', '')), 120), left(btrim(COALESCE(p->>'number', '')), 20), left(btrim(COALESCE(p->>'complement', '')), 80),
+      left(btrim(COALESCE(p->>'district', '')), 80), left(btrim(COALESCE(p->>'city', '')), 80), left(upper(btrim(COALESCE(p->>'state', ''))), 2), left(regexp_replace(COALESCE(p->>'cep', ''), '\D', '', 'g'), 8),
       left(COALESCE(p->>'utm_source', ''), 120), left(COALESCE(p->>'utm_medium', ''), 120), left(COALESCE(p->>'utm_campaign', ''), 200),
       left(COALESCE(p->>'utm_content', ''), 200), left(COALESCE(p->>'utm_term', ''), 200), left(COALESCE(p->>'fbclid', ''), 300))
     RETURNING id INTO v_client;
   ELSE
     UPDATE public.clients SET
       cpf = COALESCE(NULLIF(cpf, ''), v_cpf),
-      email = COALESCE(NULLIF(email, ''), v_email)
+      email = COALESCE(NULLIF(email, ''), v_email),
+      address_street = COALESCE(NULLIF(address_street, ''), left(btrim(COALESCE(p->>'street', '')), 120)),
+      address_number = COALESCE(NULLIF(address_number, ''), left(btrim(COALESCE(p->>'number', '')), 20)),
+      address_complement = COALESCE(NULLIF(address_complement, ''), left(btrim(COALESCE(p->>'complement', '')), 80)),
+      address_neighborhood = COALESCE(NULLIF(address_neighborhood, ''), left(btrim(COALESCE(p->>'district', '')), 80)),
+      address_city = COALESCE(NULLIF(address_city, ''), left(btrim(COALESCE(p->>'city', '')), 80)),
+      address_state = COALESCE(NULLIF(address_state, ''), left(upper(btrim(COALESCE(p->>'state', ''))), 2)),
+      address_zip = COALESCE(NULLIF(address_zip, ''), left(regexp_replace(COALESCE(p->>'cep', ''), '\D', '', 'g'), 8))
     WHERE id = v_client;
   END IF;
 
@@ -207,13 +218,18 @@ BEGIN
   RETURNING id INTO v_contract;
 
   -- Link de assinatura único (nome-do-cliente + 6 caracteres)
+  v_addr := concat_ws(', ',
+    NULLIF(concat_ws(', ', NULLIF(btrim(COALESCE(p->>'street', '')), ''), NULLIF(btrim(COALESCE(p->>'number', '')), '')), ''),
+    NULLIF(btrim(COALESCE(p->>'complement', '')), ''), NULLIF(btrim(COALESCE(p->>'district', '')), ''),
+    NULLIF(concat_ws(' - ', NULLIF(btrim(COALESCE(p->>'city', '')), ''), NULLIF(upper(btrim(COALESCE(p->>'state', ''))), '')), ''),
+    CASE WHEN length(regexp_replace(COALESCE(p->>'cep', ''), '\D', '', 'g')) = 8 THEN 'CEP ' || (p->>'cep') END);
   v_slug := trim(both '-' FROM regexp_replace(lower(translate(v_name,
       'áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ', 'aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN')), '[^a-z0-9]+', '-', 'g'));
   v_slug := left(COALESCE(NULLIF(v_slug, ''), 'reserva'), 60) || '-' || substr(md5(v_contract::text || clock_timestamp()::text), 1, 6);
 
   INSERT INTO public.contract_signatures (contract_id, client_name, client_cpf, client_phone, client_address, event_date, event_type,
     total_value, deposit_percent, rental_type, event_date_end, user_id, tenant_id, slug, extras, guest_count, event_time)
-  VALUES (v_contract, v_name, v_cpf, COALESCE(p->>'phone', v_phone), '', v_start::text, v_event_type,
+  VALUES (v_contract, v_name, v_cpf, COALESCE(p->>'phone', v_phone), COALESCE(v_addr, ''), v_start::text, v_event_type,
     v_total, v_dep_pct, v_rental, CASE WHEN v_days > 1 THEN v_end::text END, v_owner, v_t.id, v_slug, v_extras, v_guests, v_time)
   RETURNING id, token INTO v_sig, v_token;
 
