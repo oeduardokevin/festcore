@@ -34,7 +34,7 @@ function FieldShell({ id, label, error, hint, tone, children }: {
 }
 
 /** Lista flutuante presa ao campo: não é cortada por containers com overflow. */
-function Popover({ anchor, onClose, children }: { anchor: HTMLElement | null; onClose: () => void; children: React.ReactNode }) {
+function Popover({ anchor, onClose, minWidth = 0, children }: { anchor: HTMLElement | null; onClose: () => void; minWidth?: number; children: React.ReactNode }) {
   const [box, setBox] = useState<{ left: number; top: number; width: number; maxHeight: number; above: boolean } | null>(null);
 
   useLayoutEffect(() => {
@@ -44,10 +44,12 @@ function Popover({ anchor, onClose, children }: { anchor: HTMLElement | null; on
       const below = window.innerHeight - r.bottom - 12;
       const above = r.top - 12;
       const useAbove = below < 220 && above > below;
+      // Campo estreito (a sigla do estado) com lista larga: desloca para não sair da tela.
+      const width = Math.min(Math.max(r.width, minWidth), window.innerWidth - 16);
       setBox({
-        left: r.left,
+        left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
         top: useAbove ? r.top : r.bottom + 6,
-        width: r.width,
+        width,
         maxHeight: Math.max(160, Math.min(320, useAbove ? above : below)),
         above: useAbove,
       });
@@ -56,7 +58,7 @@ function Popover({ anchor, onClose, children }: { anchor: HTMLElement | null; on
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
-  }, [anchor]);
+  }, [anchor, minWidth]);
 
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -110,7 +112,7 @@ function Option({ active, selected, onPick, title, badge }: {
 }
 
 // ── Estado ─────────────────────────────────────────────────
-export function StateSelect({ value, onChange, tone = 'auth', label = 'Estado', error, hint, placeholder = 'Escolha o estado', onBlurField }: {
+export function StateSelect({ value, onChange, tone = 'auth', label = 'Estado', error, hint, placeholder = 'UF', onBlurField }: {
   value: string;
   onChange: (uf: string) => void;
   tone?: Tone;
@@ -159,23 +161,25 @@ export function StateSelect({ value, onChange, tone = 'auth', label = 'Estado', 
 
   return (
     <FieldShell id={id} label={label} error={error} hint={hint} tone={tone}>
+      {/* Fechado mostra só a sigla: o campo fica estreito e sobra espaço para a cidade. */}
       <button ref={btn} id={id} type="button" role="combobox" aria-expanded={open} aria-haspopup="listbox"
+              title={value ? ufName(value) : placeholder} aria-label={value ? `Estado: ${ufName(value)}` : placeholder}
               onClick={() => setOpen((v) => !v)} onKeyDown={onKeyDown}
-              className={CONTROL}
+              className={`${CONTROL} justify-between px-3`}
               style={{ borderColor: error ? '#FDA29B' : open ? '#5B50F0' : c.line, background: error ? '#FFFBFA' : '#FFFFFF' }}>
         {value ? (
-          <span className="grid h-7 w-9 shrink-0 place-items-center rounded-lg text-[12px] font-extrabold" style={{ background: 'rgba(91,80,240,0.10)', color: '#5B50F0' }}>{value}</span>
+          <span className="text-[16px] font-extrabold tracking-wide" style={{ color: '#101828' }}>{value}</span>
         ) : (
-          <MapPin size={18} className="shrink-0" style={{ color: '#98A2B3' }} />
+          <span className="flex min-w-0 items-center gap-2">
+            <MapPin size={18} className="shrink-0" style={{ color: '#98A2B3' }} />
+            <span className="truncate" style={{ color: '#98A2B3' }}>{placeholder}</span>
+          </span>
         )}
-        <span className="min-w-0 flex-1 truncate" style={{ color: value ? '#101828' : '#98A2B3', fontWeight: value ? 600 : 400 }}>
-          {value ? ufName(value) : placeholder}
-        </span>
         <ChevronDown size={18} className="shrink-0 transition-transform" style={{ color: '#667085', transform: open ? 'rotate(180deg)' : 'none' }} />
       </button>
 
       {open && (
-        <Popover anchor={btn.current} onClose={() => { setOpen(false); onBlurField?.(); }}>
+        <Popover anchor={btn.current} minWidth={260} onClose={() => { setOpen(false); onBlurField?.(); }}>
           <div className="flex items-center gap-2 border-b px-3" style={{ borderColor: '#F2F4F7' }}>
             <Search size={15} style={{ color: '#98A2B3' }} />
             <input ref={searchRef} value={term} onChange={(e) => { setTerm(e.target.value); setActive(0); }} onKeyDown={onKeyDown}

@@ -684,7 +684,7 @@ if (file.size > 5 * 1024 * 1024) {
             {field('Complemento', 'complement', 'text', 'Apto, bloco... (opcional)')}
             {field('Bairro', 'neighborhood')}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-[104px_1fr] gap-4">
             <StateSelect value={form.state} label="Estado"
                          onChange={(v) => { setForm(prev => ({ ...prev, state: v, city: '' })); addressCoords.current = null; }} />
             <CityCombobox uf={form.state} value={form.city} label="Cidade"

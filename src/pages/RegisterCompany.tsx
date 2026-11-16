@@ -314,7 +314,7 @@ export default function RegisterCompany() {
                                    value={whatsapp} onChange={(e) => setWhatsapp(phoneMask(e.target.value))} onBlur={() => touch("whatsapp")}
                                    error={show("whatsapp")} valid={touched.whatsapp && !errors.whatsapp}
                                    hint="Seus clientes vão falar com você por este número." />
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-[104px_1fr] gap-3">
                           <StateSelect value={uf} error={show("uf")} onBlurField={() => touch("uf")}
                                        onChange={(v) => { setUf(v); setCity(""); touch("uf"); }} />
                           <CityCombobox uf={uf} value={city} onChange={setCity}

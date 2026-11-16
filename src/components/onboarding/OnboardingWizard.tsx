@@ -423,7 +423,7 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
               <Field label="Complemento" hint="Opcional."><input value={complement} onChange={(e) => setComplement(e.target.value)} className={inputCls} style={inputStyle} placeholder="Galpão, bloco…" /></Field>
               <Field label="Bairro"><input value={neighborhood} onChange={(e) => { setNeighborhood(e.target.value); setCoords(null); }} className={inputCls} style={inputStyle} /></Field>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-[104px_1fr] gap-3">
               <StateSelect tone="app" value={uf} onChange={(v) => { setUf(v); setCity(''); setCoords(null); }} />
               <CityCombobox tone="app" uf={uf} value={city} onChange={(v) => { setCity(v); setCoords(null); }} />
             </div>
