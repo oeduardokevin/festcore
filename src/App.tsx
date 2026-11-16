@@ -106,6 +106,11 @@ function PageLoader(_props: { label?: string }) {
   );
 }
 
+/** No site (apresentação e páginas dos espaços): só o fundo, sem logo nem texto de carregamento. */
+function SiteFallback() {
+  return <div data-fc-loader aria-hidden className="fixed inset-0" style={{ background: "#FBFAFF" }} />;
+}
+
 function PageChunkFallback() {
   return <PageSkeleton />;
 }
@@ -150,7 +155,7 @@ function LegacyPublicPath() {
 /** festcore.com.br: apresentação, páginas legais e o site público de cada espaço. */
 function SiteRoutes() {
   return (
-    <Suspense fallback={<PageLoader label="Carregando..." />}>
+    <Suspense fallback={<SiteFallback />}>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/termos" element={<LegalPage kind="termos" />} />

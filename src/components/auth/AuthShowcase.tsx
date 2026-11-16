@@ -12,7 +12,7 @@ const EVENTS = [
   { icon: CalendarCheck2, color: '#F79009', bg: '#FFFAEB', title: 'Data reservada', text: 'Sábado bloqueado na agenda' },
 ];
 
-const WEEK = [
+const _WEEK = [
   { d: 'S', n: 17 }, { d: 'T', n: 18 }, { d: 'Q', n: 19 }, { d: 'Q', n: 20 },
   { d: 'S', n: 21, dot: '#7A5AF8' }, { d: 'S', n: 22, dot: '#12B76A', active: true }, { d: 'D', n: 23, dot: '#F79009' },
 ];
@@ -55,103 +55,60 @@ function NotificationStack() {
   );
 }
 
-function AgendaCard() {
-  return (
-    <div className="rounded-3xl p-4" style={{ background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(255,255,255,0.16)', backdropFilter: 'blur(14px)' }}>
-      <div className="flex items-center justify-between">
-        <span className="text-[13px] font-bold text-white">Agenda · novembro</span>
-        <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: 'rgba(255,255,255,0.14)', color: '#E9E7FF' }}>3 eventos</span>
-      </div>
-      <div className="mt-3 grid grid-cols-7 gap-1.5">
-        {WEEK.map((w) => (
-          <div key={w.n} className="flex flex-col items-center gap-1 rounded-xl py-2"
-               style={{ background: w.active ? '#FFFFFF' : 'rgba(255,255,255,0.06)' }}>
-            <span className="text-[10px] font-semibold" style={{ color: w.active ? '#5B50F0' : 'rgba(233,231,255,0.7)' }}>{w.d}</span>
-            <span className="text-[14px] font-extrabold" style={{ color: w.active ? '#101828' : '#FFFFFF' }}>{w.n}</span>
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: w.dot || 'transparent' }} />
-          </div>
-        ))}
-      </div>
-      <div className="mt-3 flex items-center gap-2.5 rounded-2xl px-3 py-2.5" style={{ background: 'rgba(255,255,255,0.08)' }}>
-        <span className="h-8 w-1 rounded-full" style={{ background: '#12B76A' }} />
-        <span className="min-w-0">
-          <span className="block text-[12.5px] font-bold text-white">Aniversário de 15 anos</span>
-          <span className="block text-[11.5px]" style={{ color: 'rgba(233,231,255,0.75)' }}>Sábado · 120 convidados · contrato assinado</span>
-        </span>
-      </div>
-    </div>
-  );
-}
-
 export default function AuthShowcase({ variant }: { variant: 'login' | 'signup' }) {
   const reduce = useReducedMotion();
   const benefits = [
-    { icon: Globe, text: 'Site de reservas com a sua marca para enviar aos clientes' },
-    { icon: FileSignature, text: 'Contrato digital assinado pelo celular' },
-    { icon: QrCode, text: 'Pix do sinal e controle financeiro do espaço' },
-    { icon: Smartphone, text: 'App no celular com avisos de visitas e pagamentos' },
+    { icon: Globe, text: 'Site de reservas' },
+    { icon: FileSignature, text: 'Contrato no celular' },
+    { icon: QrCode, text: 'Pix do sinal' },
+    { icon: Smartphone, text: 'Avisos no celular' },
   ];
+  const copy = variant === 'login'
+    ? { badge: 'Bom te ver de novo', title: 'Do primeiro contato até a festa, tudo num só lugar.', text: 'Agenda, contratos, Pix e financeiro do seu espaço, no computador e no celular.' }
+    : { badge: '7 dias grátis · sem cartão', title: 'Seu espaço com agenda cheia e contrato assinado.', text: 'O cliente vê as datas livres, assina e paga o sinal pelo seu site. Você só acompanha.' };
   return (
-    <div className="relative flex h-full flex-col overflow-hidden px-10 py-10 xl:px-14"
-         style={{ background: 'linear-gradient(150deg, #241C6B 0%, #3B2FC9 45%, #5B50F0 75%, #7A5AF8 100%)' }}>
+    <div className="relative flex h-full flex-col items-center overflow-hidden px-10 py-9 text-center xl:px-14"
+         style={{ background: 'linear-gradient(155deg, #241C6B 0%, #3B2FC9 45%, #5B50F0 78%, #7A5AF8 100%)' }}>
       {/* luzes de fundo */}
       <motion.div aria-hidden className="absolute -left-24 -top-24 h-[420px] w-[420px] rounded-full"
-                  style={{ background: 'radial-gradient(closest-side, rgba(167,139,250,0.55), transparent)' }}
+                  style={{ background: 'radial-gradient(closest-side, rgba(167,139,250,0.5), transparent)' }}
                   animate={reduce ? undefined : { x: [0, 40, 0], y: [0, 30, 0] }} transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }} />
       <motion.div aria-hidden className="absolute -bottom-32 -right-20 h-[480px] w-[480px] rounded-full"
-                  style={{ background: 'radial-gradient(closest-side, rgba(251,146,60,0.35), transparent)' }}
+                  style={{ background: 'radial-gradient(closest-side, rgba(251,146,60,0.32), transparent)' }}
                   animate={reduce ? undefined : { x: [0, -30, 0], y: [0, -40, 0] }} transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }} />
 
-      <div className="relative flex items-center gap-2.5">
+      <a href="/" className="relative flex items-center gap-2.5">
         <img src="/brand/festcore-mark-160.png" alt="" className="h-9 w-9 object-contain" />
         <span className="text-lg font-extrabold tracking-tight text-white">FestCore</span>
-      </div>
+      </a>
 
-      <div className="relative mt-auto mb-auto py-10">
-        {variant === 'login' ? (
-          <>
-            <motion.h2 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-                       className="max-w-md text-[34px] font-extrabold leading-[1.12] tracking-tight text-white xl:text-[40px]">
-              Do primeiro contato até a festa, tudo num só lugar.
-            </motion.h2>
-            <p className="mt-4 max-w-md text-[15px] leading-relaxed" style={{ color: 'rgba(233,231,255,0.82)' }}>
-              Agenda, visitas, contratos, Pix e financeiro do seu espaço de festas, no computador e no celular.
-            </p>
-          </>
-        ) : (
-          <>
-            <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold"
-                  style={{ background: 'rgba(255,255,255,0.14)', color: '#FFFFFF' }}>
-              <Sparkles size={13} /> 7 dias grátis · sem cartão de crédito
+      <div className="relative my-auto flex w-full max-w-[460px] flex-col items-center py-10">
+        <AnimatePresence mode="wait">
+          <motion.div key={variant} initial={reduce ? false : { opacity: 0, y: 14, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                      exit={reduce ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }} className="flex flex-col items-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold" style={{ background: 'rgba(255,255,255,0.14)', color: '#FFFFFF' }}>
+              <Sparkles size={13} /> {copy.badge}
             </span>
-            <motion.h2 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-                       className="mt-4 max-w-md text-[34px] font-extrabold leading-[1.12] tracking-tight text-white xl:text-[40px]">
-              Seu espaço de festas com agenda cheia e contrato assinado.
-            </motion.h2>
-            <ul className="mt-6 space-y-3">
-              {benefits.map((b, k) => (
-                <motion.li key={b.text} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + k * 0.08 }}
-                           className="flex items-center gap-3 text-[14.5px]" style={{ color: 'rgba(255,255,255,0.92)' }}>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: 'rgba(255,255,255,0.14)' }}>
-                    <b.icon size={16} color="#FFFFFF" />
-                  </span>
-                  {b.text}
-                </motion.li>
-              ))}
-            </ul>
-          </>
-        )}
+            <h2 className="mt-5 text-[32px] font-extrabold leading-[1.12] tracking-tight text-white xl:text-[38px]">{copy.title}</h2>
+            <p className="mt-3 max-w-[400px] text-[15px] leading-relaxed" style={{ color: 'rgba(233,231,255,0.85)' }}>{copy.text}</p>
+          </motion.div>
+        </AnimatePresence>
 
-        <div className="mt-9 grid max-w-[460px] gap-4">
-          {variant === 'login' && <AgendaCard />}
-          <NotificationStack />
-        </div>
+        <ul className="mt-6 flex flex-wrap justify-center gap-2">
+          {benefits.map((b, k) => (
+            <motion.li key={b.text} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + k * 0.06 }}
+                       className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold" style={{ background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.14)' }}>
+              <b.icon size={14} /> {b.text}
+            </motion.li>
+          ))}
+        </ul>
+
+        <div className="mt-9 w-full max-w-[400px] text-left"><NotificationStack /></div>
       </div>
 
-      <div className="relative flex items-center gap-2 text-[12.5px]" style={{ color: 'rgba(233,231,255,0.75)' }}>
-        <ShieldCheck size={15} /> Dados protegidos e separados por empresa
-        <span className="mx-1">·</span>
-        <Check size={15} /> Cancele quando quiser
+      <div className="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12.5px]" style={{ color: 'rgba(233,231,255,0.78)' }}>
+        <span className="inline-flex items-center gap-1.5"><ShieldCheck size={15} /> Dados protegidos e separados por empresa</span>
+        <span className="inline-flex items-center gap-1.5"><Check size={15} /> Cancele quando quiser</span>
       </div>
     </div>
   );

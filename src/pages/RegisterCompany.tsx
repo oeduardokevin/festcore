@@ -195,9 +195,15 @@ export default function RegisterCompany() {
 
   return (
     <div className="flex min-h-[100dvh] bg-[#F7F7FC]">
+      {/* Painel ilustrativo (computador) — sempre à esquerda, igual ao login */}
+      <div className="sticky top-0 hidden h-[100dvh] p-3 lg:block lg:w-[48%] xl:w-[50%]">
+        <div className="h-full overflow-hidden rounded-[28px]">
+          <AuthShowcase variant="signup" />
+        </div>
+      </div>
       <div className="flex flex-1 flex-col">
         <div className="flex items-center justify-between px-5 pt-5 sm:px-8">
-          <Link to="/" className="flex items-center gap-2">
+          <Link to="/" className="flex items-center gap-2 lg:invisible">
             <img src="/brand/festcore-mark-160.png" alt="" className="h-8 w-8 object-contain" />
             <span className="text-[17px] font-extrabold tracking-tight" style={{ color: "#101828" }}>FestCore</span>
           </Link>
@@ -344,12 +350,6 @@ export default function RegisterCompany() {
         </div>
       </div>
 
-      {/* Painel ilustrativo (computador) */}
-      <div className="hidden lg:block lg:w-[46%] xl:w-[50%] p-3">
-        <div className="h-full overflow-hidden rounded-[28px]">
-          <AuthShowcase variant="signup" />
-        </div>
-      </div>
     </div>
   );
 }

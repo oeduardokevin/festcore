@@ -18,12 +18,10 @@ if (!rootElement) {
   throw new Error("Elemento #root não encontrado");
 }
 
-// Synchronous DOM marker — visible immediately, before React mounts.
-// If this appears but React doesn't render, error is inside React tree.
-// If this never appears, the JS bundle is not executing (service worker cache).
-rootElement.innerHTML = '<div id="__boot_marker__" style="position:fixed;bottom:8px;right:8px;background:#5B50F0;color:#fff;font-size:11px;padding:4px 10px;border-radius:20px;z-index:9999;font-family:monospace">JS carregado...</div>';
-
-console.log('[MAIN] DOM marker inserido');
+// Página de apresentação (festcore.com.br/): começa a baixar junto com o app, sem esperar (abre mais rápido)
+if (location.pathname === '/' && location.hostname !== 'app.festcore.com.br') {
+  import('./pages/landing/Landing').catch(() => undefined);
+}
 
 const root = createRoot(rootElement);
 console.log('[MAIN] createRoot OK');

@@ -105,7 +105,7 @@ export default function Auth() {
   return (
     <div className="flex min-h-[100dvh] bg-[#F7F7FC]">
       {/* Painel ilustrativo (computador) */}
-      <div className="hidden lg:block lg:w-[52%] xl:w-[55%] p-3">
+      <div className="sticky top-0 hidden h-[100dvh] p-3 lg:block lg:w-[48%] xl:w-[50%]">
         <div className="h-full overflow-hidden rounded-[28px]">
           <AuthShowcase variant="login" />
         </div>
@@ -113,15 +113,18 @@ export default function Auth() {
 
       {/* Formulário */}
       <div className="flex flex-1 flex-col">
-        <div className="flex items-center justify-between px-5 pt-5 lg:hidden">
-          <Link to="/" className="flex items-center gap-2">
+        <div className="flex items-center justify-between px-5 pt-5 sm:px-8">
+          <Link to="/" className="flex items-center gap-2 lg:invisible">
             <img src="/brand/festcore-mark-160.png" alt="" className="h-8 w-8 object-contain" />
             <span className="text-[17px] font-extrabold tracking-tight" style={{ color: "#101828" }}>FestCore</span>
           </Link>
+          <p className="text-[13.5px]" style={{ color: "#667085" }}>
+            Novo por aqui? <Link to="/cadastro" className="font-bold hover:underline underline-offset-2" style={{ color: "#5B50F0" }}>Criar conta grátis</Link>
+          </p>
         </div>
 
         <div className="flex flex-1 items-center justify-center px-5 py-10">
-          <div className="w-full max-w-[400px]">
+          <div className="w-full max-w-[420px]">
             <AnimatePresence mode="wait">
               {mode === "login" ? (
                 <motion.div key="login" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.28 }}>
