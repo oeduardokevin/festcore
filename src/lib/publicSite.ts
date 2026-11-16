@@ -9,7 +9,15 @@ export interface PublicSiteSettings {
   price_from: number | null;     // preço "a partir de"
   amenities: string[];           // itens inclusos no espaço
   day_prices: DayPrices;         // valor da diária por tipo de dia (vazio = não mostra)
+  event_types: string[];         // tipos de evento que o cliente escolhe no site
+  addons: SiteAddon[];           // adicionais opcionais com preço
+  deposit_percent: number | null; // sinal para reservar (% do total)
+  booking_months: number;        // até quantos meses a agenda fica aberta no site
 }
+
+export interface SiteAddon { id: string; name: string; price: number; desc?: string }
+
+export const DEFAULT_EVENT_TYPES = ['Aniversário', 'Aniversário infantil', '15 anos', 'Casamento', 'Chá de bebê', 'Chá revelação', 'Confraternização', 'Outro'];
 
 export interface DayPrices {
   weekday: number | null;  // segunda a quinta
@@ -41,7 +49,18 @@ export const DEFAULT_PUBLIC_SITE: PublicSiteSettings = {
   price_from: null,
   amenities: [],
   day_prices: EMPTY_DAY_PRICES,
+  event_types: DEFAULT_EVENT_TYPES,
+  addons: [],
+  deposit_percent: null,
+  booking_months: 12,
 };
+
+/** Valor da diária para um dia (segunda a quinta, sexta, sábado, domingo); sem valor do dia usa o "a partir de". */
+export function priceForDate(site: PublicSiteSettings, date: Date): number | null {
+  const d = date.getDay();
+  const key: keyof DayPrices = d === 0 ? 'sunday' : d === 6 ? 'saturday' : d === 5 ? 'friday' : 'weekday';
+  return site.day_prices[key] ?? site.price_from ?? minDayPrice(site.day_prices);
+}
 
 const DAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const DAY_LONG = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
@@ -72,6 +91,16 @@ export function normalizePublicSite(settings: unknown): PublicSiteSettings {
       saturday: toNumberOrNull(ps.day_prices?.saturday),
       sunday: toNumberOrNull(ps.day_prices?.sunday),
     },
+    event_types: Array.isArray(ps.event_types) && ps.event_types.length
+      ? ps.event_types.map((x: unknown) => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 16)
+      : DEFAULT_EVENT_TYPES,
+    addons: Array.isArray(ps.addons)
+      ? ps.addons.filter((a: any) => a && String(a.name || '').trim()).slice(0, 20).map((a: any, i: number) => ({
+          id: String(a.id || `a${i}`), name: String(a.name).trim().slice(0, 60), price: Math.max(0, Number(a.price) || 0), desc: a.desc ? String(a.desc).slice(0, 120) : undefined,
+        }))
+      : [],
+    deposit_percent: (() => { const n = Number(ps.deposit_percent); return Number.isFinite(n) && n > 0 && n <= 100 ? n : null; })(),
+    booking_months: (() => { const n = Number(ps.booking_months); return Number.isFinite(n) && n >= 1 && n <= 24 ? Math.round(n) : 12; })(),
   };
 }
 

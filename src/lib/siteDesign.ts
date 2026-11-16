@@ -7,6 +7,24 @@ export type HeroStyle = 'cover' | 'split' | 'card';
 export type Radius = 'soft' | 'round' | 'square';
 
 export interface SiteColors { primary: string; accent: string; bg: string; text: string }
+
+/** Blocos que aparecem abaixo da agenda, na ordem escolhida pelo espaço. */
+export type BlockId = 'galeria' | 'destaques' | 'incluso' | 'valores' | 'sobre' | 'local' | 'instagram' | 'duvidas';
+export interface SiteBlock { id: BlockId; on: boolean }
+export const BLOCK_INFO: Record<BlockId, { label: string; hint: string }> = {
+  galeria: { label: 'Fotos e vídeos', hint: 'Carrossel com as fotos do espaço' },
+  destaques: { label: 'Por que fazer a festa aqui', hint: 'Lista curta de pontos fortes' },
+  incluso: { label: 'O que está incluso', hint: 'Itens do espaço e capacidade' },
+  valores: { label: 'Valores da diária', hint: 'Preço por tipo de dia' },
+  sobre: { label: 'Sobre o espaço', hint: 'Um texto curto apresentando o lugar' },
+  local: { label: 'Como chegar', hint: 'Endereço e mapa' },
+  instagram: { label: 'Instagram', hint: 'Cartão com o seu perfil' },
+  duvidas: { label: 'Dúvidas frequentes', hint: 'Perguntas e respostas' },
+};
+export const DEFAULT_BLOCKS: SiteBlock[] = [
+  { id: 'galeria', on: true }, { id: 'destaques', on: true }, { id: 'incluso', on: true }, { id: 'valores', on: true },
+  { id: 'sobre', on: true }, { id: 'local', on: true }, { id: 'instagram', on: true }, { id: 'duvidas', on: true },
+];
 export interface SiteDesign {
   version: 1;
   template: TemplateId;
@@ -18,6 +36,9 @@ export interface SiteDesign {
   highlights: string[];
   faq: { q: string; a: string }[];
   sections: { about: boolean; highlights: boolean; faq: boolean; instagram: boolean; scarcity: boolean };
+  blocks: SiteBlock[];
+  whatsapp_button: boolean;
+  headline: string;
   generated_by?: 'ia' | 'auto' | 'manual';
   updated_at?: string;
 }
@@ -74,6 +95,12 @@ export function normalizeDesign(raw: unknown, name = 'nosso espaço'): SiteDesig
   const h = r.hero || {};
   const dh = defaultHero(name);
   const s = r.sections || {};
+  // Blocos: a ordem salva + os que ainda não existiam (entram desligados se a seção antiga estava desligada)
+  const legacyOff: Partial<Record<BlockId, boolean>> = { sobre: s.about === false, destaques: s.highlights === false, duvidas: s.faq === false, instagram: s.instagram === false };
+  const saved: SiteBlock[] = Array.isArray(r.blocks) ? r.blocks.filter((b: any) => b && b.id in BLOCK_INFO).map((b: any) => ({ id: b.id as BlockId, on: b.on !== false })) : [];
+  const seen = new Set(saved.map((b) => b.id));
+  const blocks = [...saved, ...DEFAULT_BLOCKS.filter((b) => !seen.has(b.id)).map((b) => ({ ...b, on: !legacyOff[b.id] }))];
+  const on = (id: BlockId) => blocks.find((b) => b.id === id)?.on !== false;
   return {
     version: 1,
     template: t.id,
@@ -96,9 +123,12 @@ export function normalizeDesign(raw: unknown, name = 'nosso espaço'): SiteDesig
     highlights: Array.isArray(r.highlights) ? r.highlights.map((x: unknown) => str(x, 70)).filter(Boolean).slice(0, 8) : [],
     faq: Array.isArray(r.faq) ? r.faq.map((f: any) => ({ q: str(f?.q, 120), a: str(f?.a, 400) })).filter((f: { q: string; a: string }) => f.q && f.a).slice(0, 8) : [],
     sections: {
-      about: s.about !== false, highlights: s.highlights !== false, faq: s.faq !== false,
-      instagram: s.instagram !== false, scarcity: s.scarcity !== false,
+      about: on('sobre'), highlights: on('destaques'), faq: on('duvidas'),
+      instagram: on('instagram'), scarcity: s.scarcity !== false,
     },
+    blocks,
+    whatsapp_button: r.whatsapp_button !== false,
+    headline: str(r.headline, 60, 'Escolha a data do seu evento') || 'Escolha a data do seu evento',
     generated_by: ['ia', 'auto', 'manual'].includes(r.generated_by) ? r.generated_by : undefined,
     updated_at: typeof r.updated_at === 'string' ? r.updated_at : undefined,
   };

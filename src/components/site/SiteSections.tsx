@@ -1,7 +1,7 @@
 // Blocos do site público montados pelo espaço (ou pela IA): capa, "por que escolher", sobre e dúvidas.
 // As cores vêm das variáveis CSS do design (--sp, --sp2, --sbg...), definidas em designVars().
 import { useState } from 'react';
-import { CalendarHeart, Check, ChevronDown, Sparkles, Users } from 'lucide-react';
+import { CalendarHeart, Check, ChevronDown, Sparkles, Users, Instagram as InstagramIcon, MapPin as MapPinIcon, ExternalLink as ExtIcon, CheckCircle2 as Check2 } from 'lucide-react';
 import type { SiteDesign } from '@/lib/siteDesign';
 
 const card = 'bg-white border border-black/[0.06] shadow-sm';
@@ -117,5 +117,71 @@ export function SiteFaq({ design }: { design: SiteDesign }) {
         ))}
       </div>
     </section>
+  );
+}
+
+// ── Blocos de conteúdo (Etapa K) ──
+
+export function SiteIncluded({ amenities, capacity }: { amenities: string[]; capacity: number | null }) {
+  if (!amenities.length && !capacity) return null;
+  return (
+    <section className={`${card} p-5`} style={{ borderRadius: 'var(--sr)' }} aria-label="O que está incluso">
+      <h3 className="mb-3 text-[18px] font-extrabold text-stone-900" style={{ fontFamily: 'var(--sfont)' }}>O que está incluso</h3>
+      {amenities.length > 0 && (
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {amenities.map((a) => (
+            <li key={a} className="flex items-center gap-2 text-[14px] text-stone-700"><Check2 className="h-4 w-4 shrink-0" style={{ color: 'var(--sp)' }} />{a}</li>
+          ))}
+        </ul>
+      )}
+      {capacity && <p className={`flex items-center gap-1.5 text-[13.5px] font-bold ${amenities.length ? 'mt-3 border-t border-stone-100 pt-3' : ''}`} style={{ color: 'var(--sp)' }}><Users className="h-4 w-4" />Para até {capacity} pessoas</p>}
+    </section>
+  );
+}
+
+export function SitePrices({ rows, priceFrom }: { rows: { label: string; value: string }[]; priceFrom?: string | null }) {
+  if (!rows.length && !priceFrom) return null;
+  return (
+    <section className={`${card} p-5`} style={{ borderRadius: 'var(--sr)' }} aria-label="Valores da diária">
+      <h3 className="mb-3 text-[18px] font-extrabold text-stone-900" style={{ fontFamily: 'var(--sfont)' }}>Valores da diária</h3>
+      {rows.length ? (
+        <div className="divide-y divide-stone-100">
+          {rows.map((r) => (
+            <div key={r.label} className="flex items-center justify-between py-2 text-[14.5px]"><span className="text-stone-600">{r.label}</span><b style={{ color: 'var(--sp)' }}>{r.value}</b></div>
+          ))}
+        </div>
+      ) : <p className="text-[14.5px] text-stone-600">A partir de <b style={{ color: 'var(--sp)' }}>{priceFrom}</b></p>}
+      <p className="mt-2 text-[12px] text-stone-400">Escolha a data no calendário para ver o valor certinho, com os adicionais.</p>
+    </section>
+  );
+}
+
+export function SiteLocation({ address }: { address: string }) {
+  if (!address.trim()) return null;
+  const q = encodeURIComponent(address);
+  return (
+    <section className={`${card} overflow-hidden`} style={{ borderRadius: 'var(--sr)' }} aria-label="Como chegar">
+      <div className="p-5 pb-3">
+        <h3 className="mb-1 text-[18px] font-extrabold text-stone-900" style={{ fontFamily: 'var(--sfont)' }}>Como chegar</h3>
+        <p className="flex items-start gap-1.5 text-[14px] text-stone-600"><MapPinIcon className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--sp)' }} />{address}</p>
+      </div>
+      <iframe title="Mapa" src={`https://www.google.com/maps?q=${q}&output=embed`} className="h-48 w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+      <a href={`https://www.google.com/maps/search/?api=1&query=${q}`} target="_blank" rel="noopener noreferrer"
+         className="flex min-h-[48px] items-center justify-center gap-1.5 text-[14px] font-bold" style={{ color: 'var(--sp)' }}>
+        Abrir no mapa <ExtIcon className="h-4 w-4" />
+      </a>
+    </section>
+  );
+}
+
+export function SiteInstagram({ handle, name }: { handle: string; name: string }) {
+  if (!handle) return null;
+  return (
+    <a href={`https://www.instagram.com/${handle}`} target="_blank" rel="noopener noreferrer"
+       className={`${card} flex items-center gap-3 p-4 transition hover:shadow-md`} style={{ borderRadius: 'var(--sr)' }}>
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white" style={{ background: 'linear-gradient(135deg,#8B5CF6,#EC4899,#F59E0B)' }}><InstagramIcon className="h-5 w-5" /></span>
+      <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-bold text-stone-800">{name}</span><span className="block text-[12.5px] text-stone-500">@{handle} · veja mais fotos</span></span>
+      <ExtIcon className="h-4 w-4 text-stone-400" />
+    </a>
   );
 }
