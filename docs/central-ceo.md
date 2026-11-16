@@ -141,3 +141,12 @@ hq_goals · hq_tasks · hq_memory · hq_action_requests · hq_conversations/mess
 - ✅ Função `hq-copilot` publicada (v1). `GET` responde `ai_configured: true` — a chave da OpenAI está no Supabase.
 - ✅ Branch `central-ceo` juntada na `main` (commit `2e8b802`), em cima da Etapa T. Build e testes passaram.
 - Pendente (Eduardo): fazer a primeira pergunta ao CEO Copilot no ar (confirma IA de ponta a ponta), lançar as despesas recorrentes e o saldo inicial do caixa.
+
+## Etapa 2 — comercial e agentes (16/11, publicada)
+
+- Banco: `hq_prospects` (espaços com fonte, classificação, pontuação 0–100, 12 etapas), `hq_prospect_events` (histórico automático), `hq_research` (pesquisas com links e data). `hq_metrics` agora traz `sales` (funil, por cidade/tipo, alto potencial, follow-ups vencidos, conversões) e preenche leads/demonstrações. Migração `20260519900000_festcore_central_comercial.sql`.
+- Agentes: **Diretor comercial** (listar/salvar espaços, mover no funil, escrever abordagem → fila de aprovação, pesquisar na internet) e **Analista de mercado** (pesquisa na internet com fontes e data, pesquisas salvas). CEO Copilot, CFO e CMO enxergam o funil. `hq-copilot` v2.
+- Tela **Comercial**: funil em colunas ou lista, filtros, indicadores, ficha com pontuação sugerida (regras visíveis), histórico e "Escrever abordagem com IA"; aba **Pesquisas de mercado**.
+- Mensagens nunca saem sozinhas: aprovada, a fila mostra o botão que abre o WhatsApp/e-mail com o texto para o CEO enviar.
+- Custo da pesquisa na internet: tokens + ~US$ 0,025 por busca (ajustável no segredo `HQ_WEB_SEARCH_USD`), registrado em `hq_ai_usage`.
+- Não feito por decisão do CEO: pesquisa dos 100 espaços de MG.
