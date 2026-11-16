@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  ArrowRight, ChevronDown, Sparkles, CalendarDays, FileSignature, QrCode, Users, Bell, ScanLine, Check, Plus, ShieldCheck, Smartphone, Globe,
+  ChevronDown, Sparkles, X, CalendarDays, FileSignature, QrCode, Users, Bell, ScanLine, Check, Plus, ShieldCheck, Smartphone, Globe,
 } from 'lucide-react';
 import PhoneMock from './PhoneMock';
 import AiSiteShowcase from './AiSiteShowcase';
@@ -12,9 +12,10 @@ import { track } from '@/lib/track';
 import { type Cycle, type PlanInfo } from '@/lib/plans';
 import { CycleToggle, Guarantees, PlanCards, type PlanAction } from '@/components/billing/PricingTable';
 import { trackLead } from '@/lib/tracking';
+import { platformWhatsApp } from '@/lib/legal';
+import { CTA, DemoButton, EASE, Eyebrow, Reveal, SIGNUP, SiteFooter } from './shared';
+import { SEGMENTS } from './segments';
 
-const SIGNUP = '/cadastro';
-const EASE = [0.22, 1, 0.36, 1] as const;
 
 const STEPS = [
   { title: 'O cliente escolhe a data', text: 'No site do seu espaço ele vê na hora os dias livres. Ninguém precisa perguntar no WhatsApp.' },
@@ -30,6 +31,8 @@ const FEATURES = [
   { icon: ScanLine, title: 'Comprovante lido por IA', text: 'Tire foto do Pix e o lançamento sai pronto: valor, data e quem pagou.', tone: '#5B50F0' },
   { icon: Users, title: 'Clientes e visitas', text: 'O histórico de cada cliente e lembrete das visitas marcadas.', tone: '#F79009' },
   { icon: Bell, title: 'Avisos no celular', text: 'Instale como app e saiba na hora de cada visita, contrato e pagamento.', tone: '#EC4899' },
+  { icon: Smartphone, title: 'Cartão no sinal', text: 'O cliente paga o sinal no cartão pelo Mercado Pago do seu espaço.', tone: '#0BA5EC', plan: 'A partir do Impulso' },
+  { icon: Sparkles, title: 'Consultor com IA', text: 'Pergunte sobre o caixa, a agenda e os clientes e receba a resposta na hora.', tone: '#C026D3', plan: 'No Elite' },
 ];
 
 const FAQ = [
@@ -39,33 +42,6 @@ const FAQ = [
   { q: 'E se eu não gostar depois de pagar?', a: 'Você tem 7 dias depois do primeiro pagamento para pedir o reembolso integral com um clique. Sem fidelidade e sem multa.' },
   { q: 'Meus dados ficam seguros?', a: 'Sim. A conexão é criptografada e os dados de cada espaço ficam separados. Seguimos a LGPD.' },
 ];
-
-function CTA({ children = 'Testar grátis por 7 dias', variant = 'primary', className = '', where }: { children?: ReactNode; variant?: 'primary' | 'light'; className?: string; where: string }) {
-  return (
-    <Link to={SIGNUP} onClick={() => trackLead(where)}
-          className={`group inline-flex h-14 items-center justify-center gap-2 rounded-2xl px-7 text-[16px] font-extrabold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[.98] ${className}`}
-          style={variant === 'primary'
-            ? { background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)', color: '#FFFFFF', boxShadow: '0 16px 32px -14px rgba(91,80,240,0.75), inset 0 1px 0 rgba(255,255,255,0.2)' }
-            : { background: '#FFFFFF', color: '#1E1B4B', boxShadow: '0 16px 32px -14px rgba(0,0,0,0.4)' }}>
-      {children} <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
-    </Link>
-  );
-}
-
-/** Revela o bloco ao entrar na tela (sobe e aparece). */
-function Reveal({ children, delay = 0, className = '' }: { children: ReactNode; delay?: number; className?: string }) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.div className={className} initial={reduce ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, delay, ease: EASE }}>
-      {children}
-    </motion.div>
-  );
-}
-
-function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-[13px] font-extrabold uppercase tracking-[0.16em]" style={{ color: '#5B50F0' }}>{children}</p>;
-}
 
 /** Botão de menu que vira X (três linhas animadas). */
 function Burger({ open, onClick }: { open: boolean; onClick: () => void }) {
@@ -208,12 +184,14 @@ export default function Landing() {
             </motion.p>
             <motion.div variants={heroChild} className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
               <CTA where="hero" className="w-full sm:w-auto" />
-              <a href="#como-funciona" className="inline-flex h-14 items-center gap-2 rounded-2xl px-5 text-[15px] font-bold hover:bg-black/[0.04]" style={{ color: '#344054' }}>
-                Ver como funciona
-              </a>
+              {platformWhatsApp() ? <DemoButton where="hero" className="w-full sm:w-auto" /> : (
+                <a href="#planos" className="inline-flex h-14 items-center gap-2 rounded-2xl px-5 text-[15px] font-bold hover:bg-black/[0.04]" style={{ color: '#344054' }}>
+                  Ver planos e preços
+                </a>
+              )}
             </motion.div>
             <motion.div variants={heroChild} className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13.5px] font-semibold lg:justify-start" style={{ color: '#475467' }}>
-              {['7 dias grátis', 'Sem cartão de crédito', 'Pronto em minutos'].map((t) => (
+              {['7 dias grátis', 'Sem cartão de crédito', 'Sem taxa de implantação'].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1.5"><Check size={16} style={{ color: '#12B76A' }} /> {t}</span>
               ))}
             </motion.div>
@@ -221,10 +199,18 @@ export default function Landing() {
           <motion.div id="como-funciona" className="relative scroll-mt-24" initial={reduce ? false : { opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.25, ease: EASE }}>
             <div className="relative">
               <PhoneMock step={heroStep} />
-              <motion.div className="absolute -left-2 top-16 hidden items-center gap-2.5 rounded-2xl bg-white/95 px-3.5 py-3 shadow-[0_16px_40px_-20px_rgba(49,46,129,0.45)] sm:flex lg:-left-10"
+              {/* Exemplo concreto: uma reserva que chegou pelo site */}
+              <motion.div className="absolute -left-4 bottom-10 hidden w-[230px] rounded-2xl bg-white p-3.5 shadow-[0_20px_44px_-20px_rgba(49,46,129,0.5)] sm:block lg:-left-28 xl:-left-36"
+                          style={{ border: '1px solid #EEF0FD' }}
                           initial={reduce ? false : { opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.8, duration: 0.5, ease: EASE }}>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: '#ECFDF3', color: '#12B76A' }}><QrCode size={17} /></span>
-                <span><span className="block text-[12.5px] font-bold">Sinal recebido</span><span className="block text-[11.5px]" style={{ color: '#667085' }}>R$ 720,00 · agora</span></span>
+                <span className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wide" style={{ color: '#5B50F0' }}><span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" /> Nova reserva pelo site</span>
+                <span className="mt-1.5 block text-[14px] font-extrabold">Aniversário da Alice</span>
+                <span className="block text-[12px]" style={{ color: '#667085' }}>Sábado, 22/11 · 80 convidados</span>
+                <span className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px]">
+                  <span className="rounded-lg px-2 py-1.5" style={{ background: '#F9FAFB' }}><span className="block" style={{ color: '#667085' }}>Total</span><b>R$ 2.400</b></span>
+                  <span className="rounded-lg px-2 py-1.5" style={{ background: '#ECFDF3' }}><span className="block" style={{ color: '#027A48' }}>Sinal pago</span><b style={{ color: '#027A48' }}>R$ 720</b></span>
+                </span>
+                <span className="mt-2 flex items-center gap-1.5 text-[11.5px] font-bold" style={{ color: '#027A48' }}><Check size={13} /> Contrato assinado · data bloqueada</span>
               </motion.div>
             </div>
             {/* Como funciona: toque nos números ou deixe passar sozinho */}
@@ -259,20 +245,37 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ─── Antes x depois (a dor em uma linha) ─── */}
-      <section className="px-5 pb-12 sm:pb-16">
-        <Reveal className="mx-auto grid max-w-5xl gap-2 sm:grid-cols-3 sm:gap-3">
-          {[
-            { icon: Globe, t: 'Chega de “tem data livre?”', d: 'O site mostra as datas e os valores sozinho.' },
-            { icon: FileSignature, t: 'Chega de contrato no papel', d: 'Assinado pelo celular em poucos minutos.' },
-            { icon: CalendarDays, t: 'Chega de reservar duas vezes', d: 'A data paga é bloqueada na hora.' },
-          ].map((x) => (
-            <div key={x.t} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:items-start sm:rounded-3xl sm:p-5" style={{ border: '1px solid #EAECF0' }}>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 sm:rounded-2xl" style={{ background: '#F4F3FF', color: '#5B50F0' }}><x.icon size={18} /></span>
-              <span><span className="block text-[15px] font-extrabold sm:text-[15.5px]">{x.t}</span><span className="mt-0.5 hidden text-[14px] sm:block" style={{ color: '#667085' }}>{x.d}</span></span>
+      {/* ─── Diferencial: o cliente reserva sozinho (comparação com o jeito antigo) ─── */}
+      <section className="px-5 pb-14 sm:pb-20">
+        <div className="mx-auto max-w-4xl">
+          <Reveal className="text-center">
+            <Eyebrow>O que só o FestCore faz</Eyebrow>
+            <h2 className="mt-3 text-[28px] font-extrabold leading-tight tracking-tight sm:text-[38px]">O cliente reserva sozinho. Você só confirma o Pix.</h2>
+          </Reveal>
+          <Reveal delay={0.05} className="mt-8 overflow-hidden rounded-3xl bg-white" >
+            <div style={{ border: '1px solid #EAECF0', borderRadius: 24, overflow: 'hidden' }}>
+              <div className="grid grid-cols-[1fr_1.3fr] items-center px-4 py-3 text-[12px] font-extrabold uppercase tracking-wide sm:grid-cols-[1.3fr_1fr_1fr] sm:px-6" style={{ background: '#F9FAFB', color: '#667085' }}>
+                <span />
+                <span className="hidden text-center sm:block">Planilha, caderno e WhatsApp</span>
+                <span className="text-center" style={{ color: '#5B50F0' }}>Com o FestCore</span>
+              </div>
+              {[
+                ['Datas livres', 'Você responde um por um', 'O cliente vê no site'],
+                ['Valor e sinal', 'Calcula na mão', 'Aparece sozinho'],
+                ['Contrato', 'Imprime e espera assinar', 'Assinado no celular'],
+                ['Pix do sinal', 'Comprovante perdido na conversa', 'Cai na sua conta e dá baixa'],
+                ['Agenda', 'Risco de marcar duas vezes', 'Data bloqueada na hora'],
+                ['Fora do horário', 'Cliente fica sem resposta', 'Reserva 24 horas por dia'],
+              ].map(([t, a1, b1]) => (
+                <div key={t} className="grid grid-cols-[1fr_1.3fr] items-center gap-2 border-t px-4 py-2.5 sm:grid-cols-[1.3fr_1fr_1fr] sm:px-6 sm:py-3" style={{ borderColor: '#F2F4F7' }}>
+                  <span className="text-[14px] font-extrabold sm:text-[15px]">{t}</span>
+                  <span className="hidden items-center justify-center gap-1.5 text-center text-[12.5px] sm:flex sm:text-[13.5px]" style={{ color: '#98A2B3' }}><X size={14} className="hidden shrink-0 text-[#F04438] sm:block" />{a1}</span>
+                  <span className="flex items-center gap-1.5 text-[13px] font-bold sm:justify-center sm:text-center sm:text-[13.5px]" style={{ color: '#101828' }}><Check size={15} className="shrink-0 text-[#12B76A]" />{b1}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </Reveal>
+          </Reveal>
+        </div>
       </section>
 
       {/* ─── Diferencial: site montado pela IA ─── */}
@@ -294,6 +297,7 @@ export default function Landing() {
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110" style={{ background: `${f.tone}14`, color: f.tone }}><f.icon size={20} /></span>
                 <span>
                   <span className="block text-[15px] font-extrabold leading-snug sm:text-[16.5px]">{f.title}</span>
+                  {'plan' in f && f.plan && <span className="mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#F4F3FF', color: '#5B50F0' }}>{f.plan}</span>}
                   <span className="mt-1 hidden text-[14px] leading-relaxed sm:block" style={{ color: '#667085' }}>{f.text}</span>
                 </span>
               </motion.div>
@@ -318,6 +322,18 @@ export default function Landing() {
             Quer ver tudo o que entra em cada plano? <Link to="/planos" className="font-bold underline-offset-2 hover:underline" style={{ color: '#5B50F0' }}>Comparar os planos</Link>
           </p>
         </div>
+      </section>
+
+      {/* ─── Para o seu tipo de espaço ─── */}
+      <section className="px-5 pb-6">
+        <Reveal className="mx-auto max-w-4xl text-center">
+          <p className="text-[13px] font-bold" style={{ color: '#667085' }}>Feito para o seu tipo de espaço</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {SEGMENTS.map((sg) => (
+              <Link key={sg.slug} to={`/para/${sg.slug}`} className="rounded-full bg-white px-4 py-2.5 text-[14px] font-bold transition-colors hover:border-[#5B50F0] hover:text-[#5B50F0]" style={{ border: '1px solid #EAECF0', color: '#344054' }}>{sg.name}</Link>
+            ))}
+          </div>
+        </Reveal>
       </section>
 
       {/* ─── Dúvidas ─── */}
@@ -369,7 +385,7 @@ export default function Landing() {
               </li>
             ))}
           </ol>
-          <div className="relative mt-8 flex justify-center"><CTA variant="light" where="final" /></div>
+          <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row"><CTA variant="light" where="final" /><DemoButton dark where="final" /></div>
           <p className="relative mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13.5px] text-white/75">
             <span className="inline-flex items-center gap-1.5"><ShieldCheck size={15} /> Reembolso em 7 dias</span>
             <span className="inline-flex items-center gap-1.5"><Smartphone size={15} /> Funciona no celular</span>
@@ -378,20 +394,7 @@ export default function Landing() {
         </Reveal>
       </section>
 
-      <footer className="px-5 pb-28 sm:pb-12" style={{ borderTop: '1px solid #EAECF0' }}>
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 pt-8 text-[13px] sm:flex-row" style={{ color: '#667085' }}>
-          <div className="flex items-center gap-2">
-            <img src="/brand/festcore-mark-160.png" alt="" className="h-6 w-6 object-contain" />
-            <span className="font-bold" style={{ color: '#101828' }}>FestCore</span> · © {new Date().getFullYear()}
-          </div>
-          <div className="flex gap-4">
-            <Link to="/planos" className="hover:underline">Planos</Link>
-            <Link to="/termos" className="hover:underline">Termos de Uso</Link>
-            <Link to="/privacidade" className="hover:underline">Privacidade</Link>
-            <Link to="/auth" className="hover:underline">Entrar</Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
 
       {/* Aviso para rolar (celular, antes de rolar): no lugar onde depois aparece o botão fixo */}
       <AnimatePresence>

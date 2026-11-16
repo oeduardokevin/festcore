@@ -58,6 +58,8 @@ const AcceptInvite = lazy(() => import("@/pages/AcceptInvite"));
 const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
 const PublicVisitBooking = lazy(() => import("@/pages/public/PublicVisitBooking"));
 const Plans = lazy(() => import("@/pages/Plans"));
+const SegmentPage = lazy(() => import("@/pages/landing/SegmentPage"));
+const SecurityPage = lazy(() => import("@/pages/landing/SecurityPage"));
 const LegalPage = lazy(() => import("@/pages/legal/LegalPage"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const TenantPrivacy = lazy(() => import("@/pages/public/TenantPrivacy"));
@@ -161,6 +163,8 @@ function SiteRoutes() {
         <Route path="/termos" element={<LegalPage kind="termos" />} />
         <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />
         <Route path="/planos" element={<Plans />} />
+        <Route path="/para/:segmento" element={<SegmentPage />} />
+        <Route path="/seguranca" element={<SecurityPage />} />
         {/* Sistema: vai para app.festcore.com.br */}
         {["/auth", "/cadastro", "/convite/:token", "/redefinir-senha", "/admin", "/admin/*"].map((p) => <Route key={p} path={p} element={<CrossHost to="app" />} />)}
         {/* Links antigos sem o nome do espaço continuam funcionando */}
@@ -397,6 +401,8 @@ function AppRoutes() {
         <Route path="/termos" element={<LegalPage kind="termos" />} />
         <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />
         <Route path="/planos" element={<Plans />} />
+        <Route path="/para/:segmento" element={<SegmentPage />} />
+        <Route path="/seguranca" element={<SecurityPage />} />
         <Route path="/sign" element={<SignContract />} />
         <Route path="/assinar/:slug" element={<SignContract />} />
         <Route path="/agendar-visita" element={<BookVisit />} />

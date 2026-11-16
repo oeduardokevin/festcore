@@ -54,5 +54,5 @@ export const RESERVED_SLUGS = new Set([
   'app', 'api', 'www', 'admin', 'auth', 'login', 'cadastro', 'convite', 'redefinir-senha', 'termos', 'privacidade',
   'planos', 'precos', 'p', 'sign', 'assinar', 'agendar-visita', 'datas-eventos', 'orcamento', 'pagamento', 'contrato',
   'termo-chaves', 'visita', 'brand', 'icons', 'images', 'assets', 'static', 'manifest', 'sw', 'suporte', 'ajuda', 'blog',
-  'site', 'festcore', 'dashboard', 'settings',
+  'site', 'festcore', 'dashboard', 'settings', 'para', 'seguranca', 'demonstracao', 'contato', 'sobre',
 ]);

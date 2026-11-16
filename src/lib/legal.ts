@@ -13,7 +13,17 @@ export const PLATFORM = {
   // Razão social e CNPJ de quem opera o FestCore. Quando preenchidos, aparecem nos documentos.
   legalName: '',
   document: '',
+  // WhatsApp do FestCore para "Agendar demonstração" (só números, com DDD; ex.: '31999999999').
+  // Vazio = os botões de WhatsApp da apresentação ficam escondidos.
+  whatsapp: '',
 };
+
+/** Link do WhatsApp do FestCore com mensagem pronta (ou null se o número ainda não foi cadastrado). */
+export function platformWhatsApp(message = 'Oi! Quero ver uma demonstração do FestCore para o meu espaço de festas.'): string | null {
+  const n = PLATFORM.whatsapp.replace(/\D/g, '');
+  if (n.length < 10) return null;
+  return `https://wa.me/${n.startsWith('55') ? n : `55${n}`}?text=${encodeURIComponent(message)}`;
+}
 
 export interface LegalSection {
   id: string;
