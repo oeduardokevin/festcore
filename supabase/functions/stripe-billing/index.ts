@@ -207,6 +207,13 @@ async function setup() {
   return { mode: mode(), plans: result, portal: portal.id, webhook: webhookUrl };
 }
 
+// Página da Stripe (redireciona) ou pagamento embutido no app (devolve client_secret)
+function pageMode(embedded: boolean, successUrl: string, cancelUrl: string) {
+  return embedded
+    ? { ui_mode: "embedded", return_url: successUrl, redirect_on_completion: "if_required" }
+    : { success_url: successUrl, cancel_url: cancelUrl };
+}
+
 // ─────────── helpers de empresa ───────────
 async function loadContext(req: Request, tenantId: string | undefined, needOwner: boolean) {
   const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
@@ -271,6 +278,8 @@ Deno.serve(async (req) => {
     }
 
     const returnBase = (slug: string) => `${APP_URL}/${slug}/settings?tab=plan`;
+    // embedded = o pagamento abre dentro do app (Embedded Checkout), sem sair do FestCore
+    const embedded = body.embedded === true;
 
     if (action === "checkout") {
       const { user, tenant } = await loadContext(req, body.tenant_id, true);
@@ -300,8 +309,7 @@ Deno.serve(async (req) => {
         billing_address_collection: "auto",
         customer_update: { name: "auto", address: "auto" },
         payment_method_collection: "always",
-        success_url: `${returnBase(tenant.slug)}&checkout=success&plan=${plan.name}`,
-        cancel_url: `${returnBase(tenant.slug)}&checkout=cancel`,
+        ...pageMode(embedded, `${returnBase(tenant.slug)}&checkout=success&plan=${plan.name}`, `${returnBase(tenant.slug)}&checkout=cancel`),
         metadata: { tenant_id: tenant.id, plan: plan.name, cycle },
         subscription_data: {
           metadata: { tenant_id: tenant.id, plan: plan.name, cycle },
@@ -313,7 +321,7 @@ Deno.serve(async (req) => {
             : "Reembolso integral em até 7 dias se não gostar. Cancele quando quiser." },
         },
       });
-      return json({ url: session.url });
+      return json(embedded ? { client_secret: session.client_secret } : { url: session.url });
     }
 
     if (action === "pix") {
@@ -346,13 +354,12 @@ Deno.serve(async (req) => {
             },
           }],
           locale: "pt-BR",
-          success_url: `${returnBase(tenant.slug)}&checkout=success&pix=1&plan=${(plan as any).name}`,
-          cancel_url: `${returnBase(tenant.slug)}&checkout=cancel`,
+          ...pageMode(embedded, `${returnBase(tenant.slug)}&checkout=success&pix=1&plan=${(plan as any).name}`, `${returnBase(tenant.slug)}&checkout=cancel`),
           metadata: meta,
           payment_intent_data: { metadata: meta, description: `FestCore ${(plan as any).display_name} — ${label} (Pix)` },
           custom_text: { submit: { message: `Libera ${label} do plano ${(plan as any).display_name}. Avisamos antes de vencer para você pagar o próximo.` } },
         });
-        return json({ url: session.url });
+        return json(embedded ? { client_secret: session.client_secret } : { url: session.url });
       } catch (e: any) {
         if (/pix/i.test(e?.message || "") || e?.code === "payment_method_unactivated") {
           return json({ error: "O pagamento com Pix ainda está sendo ativado. Por enquanto, assine com cartão ou fale com o suporte.", code: "pix_unavailable" }, 503);

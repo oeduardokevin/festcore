@@ -1,6 +1,7 @@
 import Payments from "@/pages/admin/Payments";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
+import { CheckoutMount } from "@/components/billing/CheckoutMount";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -469,6 +470,7 @@ const App = () => {
     <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <Toaster />
+          <CheckoutMount />
           <Sonner />
           <AppUpdateNotifier />
           <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>

@@ -1,5 +1,6 @@
 // Planos do FestCore: textos da tela de planos, comparação e chamadas da cobrança.
 import { supabase } from '@/integrations/supabase/client';
+import { openEmbeddedCheckout } from '@/lib/checkoutEvent';
 
 export type PlanKey = 'essencial' | 'impulso' | 'elite';
 export type Cycle = 'monthly' | 'yearly';
@@ -164,6 +165,12 @@ export const PRICING_FAQ = [
 ];
 
 // ─── Cobrança (função stripe-billing no servidor) ───
+const planName = (k: PlanKey) => PLANS.find((p) => p.key === k)?.name ?? 'plano';
+/** Volta para Configurações → Plano do espaço atual, que confere a liberação do plano. */
+function returnTo(plan: PlanKey, pix = false) {
+  const slug = window.location.pathname.split('/').filter(Boolean)[0] ?? '';
+  return `/${slug}/settings?tab=plan&checkout=success&plan=${plan}${pix ? '&pix=1' : ''}`;
+}
 async function call<T = any>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('stripe-billing', { body });
   if (error) {
@@ -196,14 +203,27 @@ export interface BillingStatus {
 
 export const billing = {
   status: (tenantId: string) => call<BillingStatus>({ action: 'status', tenant_id: tenantId }),
+  /** Assina no cartão: o pagamento abre dentro do app (Embedded Checkout). */
   async subscribe(tenantId: string, plan: PlanKey, cycle: Cycle) {
-    const r = await call<{ url?: string; redirect?: string }>({ action: 'checkout', tenant_id: tenantId, plan, cycle });
+    const r = await call<{ url?: string; redirect?: string; client_secret?: string }>({ action: 'checkout', tenant_id: tenantId, plan, cycle, embedded: true });
     if (r.redirect === 'change') return billing.change(tenantId, plan, cycle);
+    if (r.client_secret) {
+      return openEmbeddedCheckout({
+        clientSecret: r.client_secret, returnUrl: returnTo(plan),
+        title: `Assinar o ${planName(plan)}`, subtitle: cycle === 'yearly' ? 'Plano anual no cartão' : 'Plano mensal no cartão',
+      });
+    }
     if (r.url) window.location.href = r.url;
   },
-  /** Paga 1 mês (ou 1 ano) do plano com Pix: abre a página da Stripe com o QR Code. */
+  /** Paga 1 mês (ou 1 ano) do plano com Pix: o QR Code abre dentro do app. */
   async pix(tenantId: string, plan: PlanKey, cycle: Cycle) {
-    const r = await call<{ url?: string }>({ action: 'pix', tenant_id: tenantId, plan, cycle });
+    const r = await call<{ url?: string; client_secret?: string }>({ action: 'pix', tenant_id: tenantId, plan, cycle, embedded: true });
+    if (r.client_secret) {
+      return openEmbeddedCheckout({
+        clientSecret: r.client_secret, returnUrl: returnTo(plan, true),
+        title: `Pagar o ${planName(plan)} com Pix`, subtitle: cycle === 'yearly' ? '1 ano, sem renovação automática' : '1 mês, sem renovação automática',
+      });
+    }
     if (r.url) window.location.href = r.url;
   },
   async change(tenantId: string, plan: PlanKey, cycle: Cycle) {
