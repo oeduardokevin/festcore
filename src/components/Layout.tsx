@@ -19,7 +19,7 @@ import { SupportWidget } from "@/components/support/SupportWidget";
 import { SupportMenuItem } from "@/components/support/SupportMenuItem";
 import { TrialExpiringModal } from "@/components/TrialExpiringModal";
 import { useTenant } from "@/contexts/TenantContext";
-import { FestCoreLogo } from "@/components/ui/fc-components";
+import { TenantLogo } from "@/components/ui/TenantLogo";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TrialExpiredGuard } from "@/components/TrialExpiredGuard";
 import { usePlanFeatures } from "@/hooks/usePlanFeatures";
@@ -134,8 +134,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                  onMouseEnter={railEnter} onMouseLeave={railLeave}
                  onFocus={() => setRailFocus(true)}
                  onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setRailFocus(false); }}>
-              <div className="fc-rail-logo px-[15px] pt-5 pb-4">
-                <FestCoreLogo />
+              <div className="fc-rail-logo flex items-center gap-2.5 px-[12px] pt-5 pb-4">
+                <TenantLogo logo={tenant?.logo_url} name={tenant?.name} color={brandColor} size={40} />
+                <span className="fc-rail-label min-w-0 leading-tight">
+                  <span className="block truncate text-[14px] font-extrabold" style={{ color: "var(--fc-text-900)" }}>{tenant?.name || "FestCore"}</span>
+                  <span className="block text-[11px] font-semibold" style={{ color: "var(--fc-text-500)" }}>FestCore</span>
+                </span>
               </div>
 
               <nav className="fc-rail-nav flex-1 overflow-y-auto overflow-x-hidden px-2.5 pb-3 space-y-5 min-h-0" aria-label="Menu principal">

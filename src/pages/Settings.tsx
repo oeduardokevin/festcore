@@ -1,3 +1,4 @@
+import { brandColorsFrom, removeSolidBackground } from '@/lib/logoTools';
 import { useState, useEffect, useRef } from 'react';
 import { publicBase } from "@/lib/hosts";
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -363,6 +364,9 @@ function CompanyTab({ tenant, onSave }: { tenant: any; onSave: () => void }) {
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoOriginal, setLogoOriginal] = useState<File | null>(null);
+  const [logoBgRemoved, setLogoBgRemoved] = useState(false);
+  const [logoWorking, setLogoWorking] = useState(false);
   const [saving, setSaving] = useState(false);
 
 useEffect(() => {
@@ -463,9 +467,20 @@ if (file.size > 5 * 1024 * 1024) {
   return;
 }
     setLogoFile(file);
-    const previewUrl = URL.createObjectURL(file);
-
-setLogoPreview(previewUrl);
+    setLogoPreview(URL.createObjectURL(file));
+    setLogoOriginal(file);
+    // Tira o fundo liso (ex.: branco) da logo, no próprio aparelho
+    setLogoWorking(true);
+    removeSolidBackground(file).then((clean) => {
+      setLogoBgRemoved(clean.removed);
+      if (clean.removed) { setLogoFile(clean.file); setLogoPreview(clean.url); }
+    }).finally(() => setLogoWorking(false));
+  };
+  const useOriginalLogo = () => {
+    if (!logoOriginal) return;
+    setLogoFile(logoOriginal);
+    setLogoPreview(URL.createObjectURL(logoOriginal));
+    setLogoBgRemoved(false);
   };
 
   const handleSave = async () => {
@@ -604,6 +619,13 @@ setLogoPreview(previewUrl);
               <Upload size={14} /> Escolher arquivo
               <input type="file" accept="image/*" className="hidden" onChange={handleLogoChange} />
             </label>
+            {logoWorking && <p className="mt-2 text-xs font-semibold" style={{ color: '#5B50F0' }}>Preparando a logo…</p>}
+            {!logoWorking && logoBgRemoved && (
+              <p className="mt-2 text-xs" style={{ color: '#027A48' }}>
+                ✓ Tiramos o fundo da logo para ela ficar bonita em qualquer cor.{' '}
+                <button type="button" onClick={useOriginalLogo} className="font-bold underline" style={{ color: '#475467' }}>Usar a original</button>
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -1760,6 +1782,12 @@ function BrandingTab({ tenant, onSave }: { tenant: any; onSave: () => void }) {
     primary_color: '#5B50F0',
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoOriginal, setLogoOriginal] = useState<File | null>(null);
+  const [logoBgRemoved, setLogoBgRemoved] = useState(false);
+  const [logoWorking, setLogoWorking] = useState(false);
+  const [logoSuggest, setLogoSuggest] = useState<string[]>([]);
+  // Cores da logo já enviada (para sugerir sem precisar reenviar)
+  useEffect(() => { if (tenant?.logo_url) brandColorsFrom(tenant.logo_url).then(setLogoSuggest); }, [tenant?.logo_url]);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -1817,10 +1845,23 @@ if (file.size > 5 * 1024 * 1024) {
   return;
 }
     setLogoFile(file);
-    
-    const previewUrl = URL.createObjectURL(file);
-
-setLogoPreview(previewUrl);
+    setLogoPreview(URL.createObjectURL(file));
+    setLogoOriginal(file);
+    // Tira o fundo liso (ex.: branco) e sugere a cor da marca a partir da logo
+    setLogoWorking(true);
+    removeSolidBackground(file).then(async (clean) => {
+      setLogoBgRemoved(clean.removed);
+      if (clean.removed) { setLogoFile(clean.file); setLogoPreview(clean.url); }
+      const cols = await brandColorsFrom(clean.url);
+      setLogoSuggest(cols);
+      if (cols[0]) setForm((p) => ({ ...p, primary_color: cols[0] }));
+    }).finally(() => setLogoWorking(false));
+  };
+  const useOriginalLogo = () => {
+    if (!logoOriginal) return;
+    setLogoFile(logoOriginal);
+    setLogoPreview(URL.createObjectURL(logoOriginal));
+    setLogoBgRemoved(false);
   };
 
   const setField = (k: keyof typeof form, v: string) => setForm(p => ({ ...p, [k]: v }));
@@ -1962,7 +2003,7 @@ setLogoPreview(previewUrl);
         <p className={labelClass} style={{ ...labelStyle, marginBottom: 16 }}>Identidade Visual</p>
         <div className="flex items-center gap-5 mb-5 pb-5 border-b" style={{ borderColor: '#F0F2F5' }}>
           <div className="w-20 h-20 rounded-2xl border-2 flex items-center justify-center overflow-hidden flex-shrink-0"
-               style={{ borderColor: logoPreview ? accentColor + '55' : '#EAECF0', background: '#F7F8FA' }}>
+               style={{ borderColor: logoPreview ? accentColor + '55' : '#EAECF0', backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient(45deg,#F2F4F7 25%,transparent 25%,transparent 75%,#F2F4F7 75%),linear-gradient(45deg,#F2F4F7 25%,transparent 25%,transparent 75%,#F2F4F7 75%)', backgroundSize: '12px 12px', backgroundPosition: '0 0,6px 6px' }}>
             {logoPreview
               ? <img src={logoPreview} alt="Logo" className="w-full h-full object-contain" />
               : <Image size={28} color="#D0D5DD" />}
@@ -1979,10 +2020,29 @@ setLogoPreview(previewUrl);
               <Upload size={14} /> Escolher arquivo
               <input type="file" accept="image/*" className="hidden" onChange={handleLogoChange} />
             </label>
+            {logoWorking && <p className="mt-2 text-xs font-semibold" style={{ color: '#5B50F0' }}>Preparando a logo…</p>}
+            {!logoWorking && logoBgRemoved && (
+              <p className="mt-2 text-xs" style={{ color: '#027A48' }}>
+                ✓ Tiramos o fundo da logo para ela ficar bonita em qualquer cor.{' '}
+                <button type="button" onClick={useOriginalLogo} className="font-bold underline" style={{ color: '#475467' }}>Usar a original</button>
+              </p>
+            )}
           </div>
         </div>
         <div>
           <label className={labelClass} style={labelStyle}>Cor principal da marca</label>
+          {logoSuggest.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold" style={{ color: '#667085' }}>Cores da sua logo:</span>
+              {logoSuggest.map((c) => (
+                <button key={c} type="button" onClick={() => setField('primary_color', c)} aria-label={`Usar a cor ${c}`}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition-all hover:scale-105"
+                        style={{ borderColor: form.primary_color === c ? c : '#EAECF0', color: '#344054', boxShadow: form.primary_color === c ? `0 0 0 2px ${c}33` : 'none' }}>
+                  <i className="h-5 w-5 rounded-full" style={{ background: c }} />{c.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <input type="color" value={form.primary_color}
                    onChange={e => setField('primary_color', e.target.value)}

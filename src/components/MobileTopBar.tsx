@@ -1,3 +1,4 @@
+import { TenantLogo } from "@/components/ui/TenantLogo";
 import { useLocation, useNavigate } from "react-router-dom";
 import NotificationCenter from "@/components/NotificationCenter";
 import GlobalSearch from "@/components/GlobalSearch";
@@ -27,15 +28,15 @@ export default function MobileTopBar() {
   const displayName = fullName.trim().split(/\s+/)[0] || user?.email?.split("@")[0] || "Usuário";
 
   const logo = tenant?.logo_url;
+  const brandColor = (() => { try { const st = typeof tenant?.settings === 'string' ? JSON.parse(tenant.settings as any) : (tenant?.settings as any); return st?.primary_color || '#5B50F0'; } catch { return '#5B50F0'; } })();
   const eyebrow = section === "/dashboard" ? "Início" : companyName;
 
   return (
     <>
     <header className="fc-mhead fixed top-0 left-0 right-0 z-50 md:hidden" style={{ paddingTop: "var(--safe-top)", height: "calc(var(--safe-top) + var(--mobile-header-h))" }}>
       <div className="flex items-center gap-2.5 px-4" style={{ height: "var(--mobile-header-h)" }}>
-        <button type="button" onClick={() => tenantSlug && navigate(`/${tenantSlug}/dashboard`)} aria-label="Ir para o Início"
-                className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[14px]" style={{ background: logo ? "var(--fc-surface)" : "linear-gradient(135deg, #5B50F0, #7A5AF8)", boxShadow: "0 4px 14px -6px rgba(91,80,240,.5)" }}>
-          {logo ? <img src={logo} alt="" className="h-full w-full object-contain p-1" /> : <span className="text-[15px] font-extrabold text-white">{(companyName[0] || "F").toUpperCase()}</span>}
+        <button type="button" onClick={() => tenantSlug && navigate(`/${tenantSlug}/dashboard`)} aria-label="Ir para o Início" className="shrink-0">
+          <TenantLogo logo={logo} name={companyName} color={brandColor} size={40} />
         </button>
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-[11.5px] font-semibold" style={{ color: "var(--fc-text-500)" }}>{eyebrow}</p>

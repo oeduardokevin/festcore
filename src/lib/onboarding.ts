@@ -1,20 +1,21 @@
 // Onboarding (Etapa F): passos do primeiro acesso, lista "Primeiros passos" e conquistas de plano.
 import type { PlanKey } from '@/lib/plans';
 
-export type WizardStepId = 'welcome' | 'app' | 'brand' | 'space' | 'prices' | 'payments' | 'done';
+export type WizardStepId = 'welcome' | 'tour' | 'brand' | 'space' | 'prices' | 'payments' | 'app' | 'done';
 
-export const WIZARD_STEPS: { id: WizardStepId; title: string; short: string }[] = [
-  { id: 'welcome', title: 'Boas-vindas', short: 'Início' },
-  { id: 'app', title: 'FestCore no celular', short: 'Celular' },
-  { id: 'brand', title: 'A cara do seu espaço', short: 'Marca' },
-  { id: 'space', title: 'Dados do espaço', short: 'Espaço' },
-  { id: 'prices', title: 'Valores', short: 'Valores' },
-  { id: 'payments', title: 'Como você recebe', short: 'Receber' },
-  { id: 'done', title: 'Tudo pronto', short: 'Pronto' },
+export const WIZARD_STEPS: { id: WizardStepId; title: string; short: string; hint: string }[] = [
+  { id: 'welcome', title: 'Boas-vindas', short: 'Início', hint: 'O que o FestCore faz por você' },
+  { id: 'tour', title: 'Como o cliente reserva', short: 'Como funciona', hint: 'Do site até o Pix, em 4 passos' },
+  { id: 'brand', title: 'Logo e cor', short: 'Marca', hint: 'A cara do seu espaço' },
+  { id: 'space', title: 'Dados do espaço', short: 'Espaço', hint: 'Endereço, capacidade e dias' },
+  { id: 'prices', title: 'Valores', short: 'Valores', hint: 'Preço de cada dia' },
+  { id: 'payments', title: 'Como você recebe', short: 'Receber', hint: 'Pix, cartão ou dinheiro' },
+  { id: 'app', title: 'No seu celular', short: 'Celular', hint: 'App e avisos na hora' },
+  { id: 'done', title: 'Tudo pronto', short: 'Pronto', hint: 'Mande o link aos clientes' },
 ];
 
-/** Passos que contam no progresso (boas-vindas e final não contam). */
-export const CORE_STEPS: WizardStepId[] = ['app', 'brand', 'space', 'prices', 'payments'];
+/** Passos que contam no progresso (boas-vindas, como funciona e final não contam). */
+export const CORE_STEPS: WizardStepId[] = ['brand', 'space', 'prices', 'payments', 'app'];
 
 export const PLAN_ORDER: PlanKey[] = ['essencial', 'impulso', 'elite'];
 export const planRank = (k?: string | null) => PLAN_ORDER.indexOf((k || '') as PlanKey);
