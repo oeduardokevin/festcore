@@ -13,7 +13,12 @@ export interface PublicSiteSettings {
   addons: SiteAddon[];           // adicionais opcionais com preço
   deposit_percent: number | null; // sinal para reservar (% do total)
   booking_months: number;        // até quantos meses a agenda fica aberta no site
+  online_booking: boolean;       // reserva automática: contrato + sinal pelo site (desligado = pedido pelo WhatsApp)
+  max_days: number;              // até quantas diárias seguidas o cliente pode reservar (1 = só um dia)
+  special_dates: SpecialDate[];  // datas com valor próprio (ex.: Réveillon)
 }
+
+export interface SpecialDate { date: string; price: number; label?: string }
 
 export interface SiteAddon { id: string; name: string; price: number; desc?: string }
 
@@ -53,10 +58,21 @@ export const DEFAULT_PUBLIC_SITE: PublicSiteSettings = {
   addons: [],
   deposit_percent: null,
   booking_months: 12,
+  online_booking: true,
+  max_days: 1,
+  special_dates: [],
 };
+
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function specialFor(site: PublicSiteSettings, date: Date): SpecialDate | null {
+  const k = isoDay(date);
+  return site.special_dates.find((s) => s.date === k) || null;
+}
 
 /** Valor da diária para um dia (segunda a quinta, sexta, sábado, domingo); sem valor do dia usa o "a partir de". */
 export function priceForDate(site: PublicSiteSettings, date: Date): number | null {
+  const sp = specialFor(site, date);
+  if (sp && sp.price > 0) return sp.price;
   const d = date.getDay();
   const key: keyof DayPrices = d === 0 ? 'sunday' : d === 6 ? 'saturday' : d === 5 ? 'friday' : 'weekday';
   return site.day_prices[key] ?? site.price_from ?? minDayPrice(site.day_prices);
@@ -101,6 +117,12 @@ export function normalizePublicSite(settings: unknown): PublicSiteSettings {
       : [],
     deposit_percent: (() => { const n = Number(ps.deposit_percent); return Number.isFinite(n) && n > 0 && n <= 100 ? n : null; })(),
     booking_months: (() => { const n = Number(ps.booking_months); return Number.isFinite(n) && n >= 1 && n <= 24 ? Math.round(n) : 12; })(),
+    online_booking: ps.online_booking !== false,
+    max_days: (() => { const n = Number(ps.max_days); return Number.isFinite(n) && n >= 1 && n <= 7 ? Math.round(n) : 1; })(),
+    special_dates: Array.isArray(ps.special_dates)
+      ? ps.special_dates.filter((x: any) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && Number(x.price) > 0).slice(0, 60)
+          .map((x: any) => ({ date: String(x.date), price: Number(x.price), label: x.label ? String(x.label).slice(0, 40) : undefined }))
+      : [],
   };
 }
 

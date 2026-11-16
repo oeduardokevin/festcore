@@ -481,6 +481,7 @@ function mapContract(row: any) {
     cancelledBy: row.cancelled_by,
     visitId: row.visit_id || null,
     source: row.source || "",
+    extras: Array.isArray(row.extras) ? row.extras : [],
     utmSource: row.utm_source || "",
     utmCampaign: row.utm_campaign || "",
     utmMedium: row.utm_medium || "",

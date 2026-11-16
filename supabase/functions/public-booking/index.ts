@@ -279,28 +279,54 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Also check contracts table for event dates
-      let contractsQuery = supabase
-        .from('contracts')
-        .select('event_date, event_date_end')
-        .gte('event_date', start_date)
-        .lte('event_date', end_date)
-        .neq('status', 'cancelled');
-      if (tenantCtx?.tenantId) contractsQuery = contractsQuery.eq('tenant_id', tenantCtx.tenantId);
-      const { data: contracts } = await contractsQuery;
-
-      for (const c of (contracts || [])) {
-        if (c.event_date && !busyDates.includes(c.event_date)) {
-          busyDates.push(c.event_date);
-        }
-        if (c.event_date_end && !busyDates.includes(c.event_date_end)) {
-          busyDates.push(c.event_date_end);
-        }
+      // Contratos válidos (várias diárias inclusas; reserva vencida ou cancelada libera) + bloqueios da agenda
+      const { data: busyRows } = await supabase.rpc('tenant_busy_days', { p_tenant: tenantCtx!.tenantId, p_from: start_date, p_to: end_date });
+      for (const r of (busyRows || []) as { day: string }[]) {
+        if (r.day && !busyDates.includes(r.day)) busyDates.push(r.day);
       }
 
       return new Response(JSON.stringify({ busy_dates: busyDates }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
+    }
+
+    // Reserva online (Etapa L): o banco trava a data, calcula o valor e cria cliente + contrato + link de assinatura
+    if (action === 'reserve-event') {
+      const p = (body.reservation && typeof body.reservation === 'object') ? body.reservation : {};
+      const { data, error } = await supabase.rpc('reserve_event', { p_slug: tenantCtx!.slug, p });
+      if (error) {
+        console.error('reserve_event error:', error);
+        return new Response(JSON.stringify({ ok: false, error: 'Não foi possível reservar agora. Tente de novo em instantes.' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      const r = data as any;
+      if (!r?.ok) {
+        const status = r?.code === 'taken' ? 409 : 400;
+        return new Response(JSON.stringify(r || { ok: false }), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      const notify = async () => {
+        try {
+          const dt = String(r.start).split('-').reverse().join('/');
+          const brl = Number(r.total).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+          await fetch(`${SUPABASE_URL}/functions/v1/manage-push`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` },
+            body: JSON.stringify({
+              action: 'send-notification',
+              title: '🎉 Nova reserva pelo site!',
+              body: `${r.client_name} reservou ${dt} (${brl}). Aguardando assinatura e sinal.`,
+              url: '/contracts',
+              tag: `site-reservation-${r.contract_id}`,
+              tenant_id: r.tenant_id,
+            }),
+          });
+        } catch (e) { console.error('push reserva:', e); }
+      };
+      if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime.waitUntil) EdgeRuntime.waitUntil(notify());
+      else notify().catch(() => {});
+      return new Response(JSON.stringify({
+        ok: true, slug: r.slug, reserved_until: r.reserved_until, hours: r.hours, total: r.total, deposit: r.deposit,
+        deposit_percent: r.deposit_percent, days: r.days, extras: r.extras, start: r.start, end: r.end,
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     if (action === 'get-available-slots') {

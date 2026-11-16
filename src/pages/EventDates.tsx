@@ -5,11 +5,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { addMonths, endOfMonth, format, startOfMonth } from "date-fns";
+import { addDays, addMonths, endOfMonth, format, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
   AlertCircle, ArrowLeft, CalendarCheck, CalendarHeart, Check, ChevronLeft, ChevronRight, Clock, Flame,
-  Loader2, MessageCircle, Minus, PartyPopper, Plus, Sparkles, Users, Zap,
+  Loader2, Lock, MessageCircle, Minus, PartyPopper, Plus, ShieldCheck, Sparkles, Star, Users, Zap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
@@ -17,9 +17,10 @@ import { PublicGallery } from "@/components/public/PublicGallery";
 import { SiteAbout, SiteFaq, SiteHighlights, SiteIncluded, SiteInstagram, SiteLocation, SitePrices } from "@/components/site/SiteSections";
 import { publicPath } from "@/lib/hosts";
 import { track } from "@/lib/track";
+import { captureUtmParams, getUtmForDb } from "@/lib/utmTracker";
 import { designVars, ensureFont, normalizeDesign, publishedDesign, type BlockId, type SiteDesign } from "@/lib/siteDesign";
 import {
-  DAY_PRICE_LABELS, formatBRL, formatEventDays, normalizeGallery, normalizePublicSite, priceForDate, tenantWhatsapp,
+  DAY_PRICE_LABELS, formatBRL, formatEventDays, normalizeGallery, normalizePublicSite, priceForDate, specialFor, tenantWhatsapp,
   type PublicSiteSettings,
 } from "@/lib/publicSite";
 
@@ -59,6 +60,33 @@ function StepDashes({ current }: { current: number }) {
 
 function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`border border-black/[0.06] bg-white p-4 shadow-sm sm:p-5 ${className}`} style={{ borderRadius: "var(--sr)" }}>{children}</section>;
+}
+
+const inputCls = "h-12 w-full rounded-2xl border border-black/10 bg-white px-3 text-[16px] outline-none focus:border-[var(--sp)] focus:ring-2 focus:ring-[color-mix(in_oklab,var(--sp)_25%,transparent)]";
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[13px] font-bold text-stone-600">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-[11.5px] text-stone-400">{hint}</span>}
+    </label>
+  );
+}
+const maskPhone = (v: string) => {
+  const d = v.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 2) return d;
+  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
+};
+const maskCpf = (v: string) => {
+  const d = v.replace(/\D/g, "").slice(0, 11);
+  return d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+};
+function validCpf(v: string) {
+  const c = v.replace(/\D/g, "");
+  if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  const calc = (n: number) => { let s = 0; for (let i = 0; i < n; i++) s += Number(c[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return calc(9) === Number(c[9]) && calc(10) === Number(c[10]);
 }
 
 function PrimaryButton({ children, onClick, disabled, type = "button" }: { children: ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit" }) {
@@ -186,6 +214,11 @@ export default function EventDates() {
   const [hour, setHour] = useState<string>("");
   const [addons, setAddons] = useState<string[]>([]);
   const [clientName, setClientName] = useState("");
+  const [days, setDays] = useState(1);
+  const [form, setForm] = useState({ phone: "", cpf: "", email: "" });
+  const [reserving, setReserving] = useState(false);
+  const [reserveError, setReserveError] = useState<string | null>(null);
+  useEffect(() => { captureUtmParams(); }, []);
   const idx = ORDER.indexOf(step);
   const go = (s: Step) => { setStep(s); track("pagina", s === "data" ? "datas" : s); window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); };
 
@@ -196,10 +229,29 @@ export default function EventDates() {
     go("evento");
   };
 
-  const basePrice = date ? priceForDate(site, date) : null;
+  // Várias diárias: quantos dias seguidos estão livres a partir da data escolhida
+  const maxDaysHere = useMemo(() => {
+    if (!date || site.max_days <= 1) return 1;
+    let n = 1;
+    while (n < site.max_days) {
+      const d = addDays(date, n);
+      if (d > endOfMonth(maxMonth) || busy.has(iso(d))) break;
+      n++;
+    }
+    return n;
+  }, [date, site.max_days, busy, maxMonth]);
+  useEffect(() => { setDays((d) => Math.min(d, maxDaysHere)); }, [maxDaysHere]);
+  const dayList = useMemo(() => (date ? Array.from({ length: days }, (_, i) => addDays(date, i)) : []), [date, days]);
+  const dayPrices = dayList.map((d) => ({ d, price: priceForDate(site, d), special: specialFor(site, d) }));
+  const basePrice = dayPrices.length && dayPrices.every((x) => x.price != null) ? dayPrices.reduce((s, x) => s + (x.price as number), 0) : null;
   const chosenAddons = site.addons.filter((a) => addons.includes(a.id));
   const total = basePrice != null ? basePrice + chosenAddons.reduce((s, a) => s + a.price, 0) : null;
-  const deposit = total != null && site.deposit_percent ? Math.round(total * site.deposit_percent) / 100 : null;
+  // Reserva automática: contrato + sinal pelo site (o servidor confere tudo de novo)
+  const canReserveOnline = !!tenantSlug && site.online_booking && settings.booking_ready !== false && basePrice != null;
+  const depPct = site.deposit_percent ?? (canReserveOnline ? 30 : null);
+  const deposit = total != null && depPct ? Math.round(total * depPct) / 100 : null;
+  const onlineFormOk = clientName.trim().split(/\s+/).length >= 2 && form.phone.replace(/\D/g, "").length >= 10 && validCpf(form.cpf);
+  const holdHours = Number(settings.reservation_hours) > 0 ? Number(settings.reservation_hours) : 24;
 
   const persistPrefill = () => {
     if (!date) return;
@@ -216,7 +268,7 @@ export default function EventDates() {
     if (!date || !whatsapp) return;
     track("reservar");
     const details = [
-      `📅 ${longDate(date)}`,
+      `📅 ${longDate(date)}${days > 1 ? ` (${days} dias, até ${format(addDays(date, days - 1), "dd/MM")})` : ""}`,
       eventType ? `🎉 ${eventType}` : null,
       `👥 ${guests} pessoas`,
       hour ? `🕐 ${hour}` : null,
@@ -225,6 +277,44 @@ export default function EventDates() {
     ].filter(Boolean);
     const msg = [`Olá! Quero reservar uma data no ${name}:`, "", ...details, ...(clientName.trim() ? ["", `Meu nome: ${clientName.trim()}`] : []), "", "Pode me enviar o contrato e o pagamento do sinal?"].join("\n");
     window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  const reserveOnline = async () => {
+    if (!date || !tenantSlug || reserving) return;
+    setReserveError(null);
+    if (isPreview) { setReserveError("Na prévia a reserva não é criada. Abra o site publicado para testar."); return; }
+    setReserving(true);
+    track("reservar", "online");
+    try {
+      const utm = getUtmForDb();
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/public-booking`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY },
+        body: JSON.stringify({
+          action: "reserve-event", tenantSlug,
+          reservation: {
+            date: iso(date), days, event_type: eventType, guests, event_time: hour, addons,
+            name: clientName.trim(), phone: form.phone, cpf: form.cpf, email: form.email,
+            utm_source: utm.utm_source, utm_medium: utm.utm_medium, utm_campaign: utm.utm_campaign, utm_content: utm.utm_content, utm_term: utm.utm_term, fbclid: utm.fbclid,
+          },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        if (json.code === "taken" && json.day) {
+          setBusy((b) => new Set([...b, String(json.day)]));
+          setReserveError(json.error || "Essa data acabou de ser reservada.");
+          return;
+        }
+        setReserveError(json.error || "Não foi possível reservar agora. Tente de novo.");
+        return;
+      }
+      navigate(`${publicPath(tenantSlug)}/assinar/${json.slug}`);
+    } catch {
+      setReserveError("Sem conexão. Confira a internet e tente de novo.");
+    } finally {
+      setReserving(false);
+    }
   };
 
   const priceRows = DAY_PRICE_LABELS.filter(({ key }) => site.day_prices[key]).map(({ key, label }) => ({ label, value: formatBRL(site.day_prices[key] as number) }));
@@ -364,9 +454,10 @@ export default function EventDates() {
                     const taken = open && busy.has(iso(d));
                     const free = open && !taken;
                     const sel = date && iso(date) === iso(d);
+                    const sp = free ? specialFor(site, d) : null;
                     return (
                       <button key={iso(d)} type="button" disabled={!free || loadingDates} onClick={() => pickDate(d)}
-                              aria-label={`${format(d, "d 'de' MMMM", { locale: ptBR })}: ${free ? "livre" : taken ? "reservado" : "sem eventos"}`}
+                              aria-label={`${format(d, "d 'de' MMMM", { locale: ptBR })}: ${free ? "livre" : taken ? "reservado" : "sem eventos"}${sp ? ` — ${sp.label || "data especial"}` : ""}`}
                               className="relative flex aspect-square flex-col items-center justify-center rounded-xl text-[14px] font-bold transition active:scale-95"
                               style={
                                 sel ? { background: "var(--sp)", color: "var(--sp-on)" }
@@ -375,6 +466,7 @@ export default function EventDates() {
                                   : { color: "#d6d3d1" }}>
                         {d.getDate()}
                         {taken && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-red-500" />}
+                        {sp && <Star className="absolute right-0.5 top-0.5 h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />}
                       </button>
                     );
                   })}
@@ -383,7 +475,23 @@ export default function EventDates() {
                 <div className="mt-3 flex items-center justify-center gap-4 text-[11px] font-semibold text-stone-500">
                   <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: "color-mix(in oklab, var(--sp) 35%, white)" }} />Disponível</span>
                   <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-red-400" />Reservado</span>
+                  {site.special_dates.length > 0 && <span className="flex items-center gap-1"><Star className="h-3 w-3 fill-amber-400 text-amber-400" />Data especial</span>}
                 </div>
+                {(() => {
+                  const ym = format(cursor, "yyyy-MM");
+                  const list = site.special_dates.filter((x) => x.date.startsWith(ym));
+                  return list.length ? (
+                    <ul className="mt-3 space-y-1 border-t border-black/[0.06] pt-3">
+                      {list.map((x) => (
+                        <li key={x.date} className="flex items-center gap-2 text-[12.5px] text-stone-600">
+                          <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" />
+                          <b className="text-stone-800">{format(new Date(x.date + "T12:00:00"), "dd/MM")}</b>{x.label ? ` · ${x.label}` : ""}
+                          <span className="ml-auto font-bold text-stone-800">{formatBRL(x.price)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null;
+                })()}
               </Panel>
               <p className="text-center text-[12px] text-stone-500">
                 {eventDays.length < 7 ? `Eventos: ${formatEventDays(eventDays, "long")}. ` : ""}Agenda aberta até <b>{format(endOfMonth(maxMonth), "MMMM 'de' yyyy", { locale: ptBR })}</b>.
@@ -422,6 +530,27 @@ export default function EventDates() {
                 </div>
                 {site.capacity && guests > site.capacity && <p className="mt-2 text-center text-[12.5px] font-semibold text-amber-700">O espaço comporta até {site.capacity} pessoas.</p>}
               </Panel>
+              {site.max_days > 1 && (
+                <Panel>
+                  <p className="mb-2 text-[13px] font-bold text-stone-500">Quantos dias de locação?</p>
+                  <div className="flex flex-wrap gap-2">
+                    {Array.from({ length: site.max_days }, (_, i) => i + 1).map((n) => {
+                      const ok = n <= maxDaysHere;
+                      return (
+                        <button key={n} type="button" disabled={!ok} onClick={() => setDays(n)} aria-pressed={days === n}
+                                className="min-h-[44px] min-w-[64px] rounded-2xl border px-3.5 text-[14px] font-bold transition disabled:opacity-35"
+                                style={days === n ? { background: "var(--sp)", borderColor: "var(--sp)", color: "var(--sp-on)" } : { borderColor: "rgba(0,0,0,.1)", color: "#292524" }}>
+                          {n} {n === 1 ? "dia" : "dias"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 text-[12.5px] text-stone-500">
+                    {days > 1 ? `De ${format(date, "dd/MM")} a ${format(addDays(date, days - 1), "dd/MM")}.` : "Só o dia escolhido."}
+                    {maxDaysHere < site.max_days ? ` O dia ${format(addDays(date, maxDaysHere), "dd/MM")} já está ocupado.` : ""}
+                  </p>
+                </Panel>
+              )}
               {site.event_hours.length > 0 && (
                 <Panel>
                   <p className="mb-2 text-[13px] font-bold text-stone-500"><Clock className="mr-1 inline h-4 w-4" />Horário</p>
@@ -459,9 +588,20 @@ export default function EventDates() {
             <motion.div key="valor" {...slide} className="space-y-3">
               <h2 className="text-center text-[22px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Valor da sua festa</h2>
               <Panel>
-                <p className="text-[13px] font-semibold text-stone-500">{longDate(date)}{eventType ? ` · ${eventType}` : ""}</p>
+                <p className="text-[13px] font-semibold text-stone-500">{longDate(date)}{days > 1 ? ` a ${format(addDays(date, days - 1), "dd/MM")}` : ""}{eventType ? ` · ${eventType}` : ""}</p>
                 {basePrice != null ? (
-                  <div className="mt-2 flex items-center justify-between text-[15px]"><span className="text-stone-700">Diária do espaço</span><b className="text-stone-900">{formatBRL(basePrice)}</b></div>
+                  dayPrices.length > 1 || dayPrices.some((x) => x.special) ? (
+                    <ul className="mt-2 space-y-1.5">
+                      {dayPrices.map(({ d, price, special }) => (
+                        <li key={iso(d)} className="flex items-center justify-between gap-2 text-[14.5px]">
+                          <span className="text-stone-700">{cap(format(d, "EEE dd/MM", { locale: ptBR }).replace(".", ""))}{special ? <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-700"><Star className="h-3 w-3 fill-amber-400 text-amber-400" />{special.label || "Data especial"}</span> : null}</span>
+                          <b className="text-stone-900">{formatBRL(price as number)}</b>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="mt-2 flex items-center justify-between text-[15px]"><span className="text-stone-700">Diária do espaço</span><b className="text-stone-900">{formatBRL(basePrice)}</b></div>
+                  )
                 ) : <p className="mt-2 text-[14px] text-stone-600">O espaço passa o valor certinho pelo WhatsApp.</p>}
               </Panel>
               {site.addons.length > 0 && (
@@ -489,7 +629,7 @@ export default function EventDates() {
                     <div className="flex items-center justify-between text-[16px]"><span className="font-bold text-stone-800">Total</span><b className="text-[20px]" style={{ color: "var(--sp)" }}>{formatBRL(total)}</b></div>
                     {deposit != null && (
                       <>
-                        <div className="flex items-center justify-between text-[14px]"><span className="text-stone-600">Sinal para garantir a data ({site.deposit_percent}%)</span><b className="text-stone-900">{formatBRL(deposit)}</b></div>
+                        <div className="flex items-center justify-between text-[14px]"><span className="text-stone-600">Sinal para garantir a data ({depPct}%)</span><b className="text-stone-900">{formatBRL(deposit)}</b></div>
                         <div className="flex items-center justify-between text-[14px]"><span className="text-stone-600">Restante</span><span className="text-stone-700">{formatBRL(total - deposit)}</span></div>
                       </>
                     )}
@@ -510,11 +650,15 @@ export default function EventDates() {
               <div className="text-center">
                 <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: "color-mix(in oklab, var(--sp) 14%, white)", color: "var(--sp)" }}><PartyPopper className="h-7 w-7" /></span>
                 <h2 className="mt-2 text-[22px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Falta pouco!</h2>
-                <p className="text-[13.5px] text-stone-500">Mande o pedido de reserva. O espaço confirma a data e envia o contrato e o pagamento do sinal.</p>
+                <p className="text-[13.5px] text-stone-500">
+                  {canReserveOnline
+                    ? "Preencha seus dados. Na próxima tela você lê e assina o contrato e paga o sinal para garantir a data."
+                    : "Mande o pedido de reserva. O espaço confirma a data e envia o contrato e o pagamento do sinal."}
+                </p>
               </div>
               <Panel>
                 <ul className="space-y-1.5 text-[14px] text-stone-700">
-                  <li className="flex justify-between gap-3"><span className="text-stone-500">Data</span><b className="text-right">{longDate(date)}</b></li>
+                  <li className="flex justify-between gap-3"><span className="text-stone-500">Data</span><b className="text-right">{longDate(date)}{days > 1 ? ` a ${format(addDays(date, days - 1), "dd/MM")}` : ""}</b></li>
                   {eventType && <li className="flex justify-between gap-3"><span className="text-stone-500">Evento</span><b>{eventType}</b></li>}
                   <li className="flex justify-between gap-3"><span className="text-stone-500">Pessoas</span><b><Users className="mr-1 inline h-3.5 w-3.5" />{guests}</b></li>
                   {hour && <li className="flex justify-between gap-3"><span className="text-stone-500">Horário</span><b>{hour}</b></li>}
@@ -522,18 +666,59 @@ export default function EventDates() {
                   {total != null && <li className="flex justify-between gap-3 border-t border-stone-100 pt-1.5"><span className="text-stone-500">Total</span><b style={{ color: "var(--sp)" }}>{formatBRL(total)}{deposit ? ` · sinal ${formatBRL(deposit)}` : ""}</b></li>}
                 </ul>
               </Panel>
-              <Panel>
-                <label className="block">
-                  <span className="mb-1 block text-[13px] font-bold text-stone-500">Seu nome</span>
-                  <input value={clientName} onChange={(e) => setClientName(e.target.value)} autoComplete="name" placeholder="Como podemos te chamar?"
-                         className="h-12 w-full rounded-2xl border border-black/10 px-3 text-[15px] outline-none focus:ring-2" />
-                </label>
-              </Panel>
-              {whatsapp ? (
-                <PrimaryButton onClick={reserveWhatsApp}><MessageCircle className="h-5 w-5" /> Enviar pedido de reserva</PrimaryButton>
-              ) : <p className="text-center text-[13px] text-stone-500">Este espaço ainda não cadastrou o WhatsApp.</p>}
-              <button type="button" onClick={scheduleVisit} className="flex min-h-[48px] w-full items-center justify-center gap-2 text-[14.5px] font-bold" style={{ color: "var(--sp)" }}>
-                <Sparkles className="h-4 w-4" /> Agendar uma visita
+
+              {canReserveOnline ? (
+                <>
+                  <Panel className="space-y-3">
+                    <Field label="Nome completo" hint="Do jeito que vai no contrato.">
+                      <input value={clientName} onChange={(e) => setClientName(e.target.value)} autoComplete="name" placeholder="Nome e sobrenome" className={inputCls} />
+                    </Field>
+                    <Field label="WhatsApp">
+                      <input value={form.phone} onChange={(e) => setForm({ ...form, phone: maskPhone(e.target.value) })} inputMode="tel" autoComplete="tel" placeholder="(11) 90000-0000" className={inputCls} />
+                    </Field>
+                    <Field label="CPF" hint="Obrigatório no contrato.">
+                      <input value={form.cpf} onChange={(e) => setForm({ ...form, cpf: maskCpf(e.target.value) })} inputMode="numeric" placeholder="000.000.000-00" className={inputCls} />
+                    </Field>
+                    <Field label="E-mail (opcional)">
+                      <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} inputMode="email" autoComplete="email" placeholder="voce@email.com" className={inputCls} />
+                    </Field>
+                  </Panel>
+                  <div className="flex items-start gap-2.5 rounded-2xl px-3 py-2.5 text-[12.5px] text-stone-600" style={{ background: "color-mix(in oklab, var(--sp) 7%, white)" }}>
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--sp)" }} />
+                    <span>Ao continuar, a data fica <b>guardada para você por {holdHours} {holdHours === 1 ? "hora" : "horas"}</b> enquanto você assina e paga o sinal. Depois desse prazo, ela volta a ficar livre.</span>
+                  </div>
+                  <AnimatePresence>
+                    {reserveError && (
+                      <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="alert"
+                                className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] font-semibold text-red-700">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span className="flex-1">{reserveError}</span>
+                        {date && busy.has(iso(date)) && <button type="button" onClick={() => { setDate(null); go("data"); }} className="shrink-0 underline">Escolher outra</button>}
+                      </motion.p>
+                    )}
+                  </AnimatePresence>
+                  <PrimaryButton onClick={reserveOnline} disabled={reserving || !onlineFormOk}>
+                    {reserving ? <><Loader2 className="h-5 w-5 animate-spin" /> Guardando a data…</> : <><ShieldCheck className="h-5 w-5" /> Reservar e ir para o contrato</>}
+                  </PrimaryButton>
+                  {whatsapp && (
+                    <button type="button" onClick={reserveWhatsApp} className="flex min-h-[48px] w-full items-center justify-center gap-2 text-[14.5px] font-bold" style={{ color: "var(--sp)" }}>
+                      <MessageCircle className="h-4 w-4" /> Prefiro falar no WhatsApp
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Panel>
+                    <Field label="Seu nome">
+                      <input value={clientName} onChange={(e) => setClientName(e.target.value)} autoComplete="name" placeholder="Como podemos te chamar?" className={inputCls} />
+                    </Field>
+                  </Panel>
+                  {whatsapp ? (
+                    <PrimaryButton onClick={reserveWhatsApp}><MessageCircle className="h-5 w-5" /> Enviar pedido de reserva</PrimaryButton>
+                  ) : <p className="text-center text-[13px] text-stone-500">Este espaço ainda não cadastrou o WhatsApp.</p>}
+                </>
+              )}
+              <button type="button" onClick={scheduleVisit} className="flex min-h-[48px] w-full items-center justify-center gap-2 text-[14.5px] font-bold text-stone-500">
+                <Sparkles className="h-4 w-4" /> Agendar uma visita antes
               </button>
             </motion.div>
           )}

@@ -109,7 +109,7 @@ export default function ReservationCountdown({ reservedUntil, isGuaranteed, vari
         </div>
         <p className="text-xs text-muted-foreground mt-1">
           Esta data está reservada temporariamente para você.
-          Finalize a assinatura e o pagamento do sinal em até 24 horas para garantir sua reserva.
+          Finalize a assinatura e o pagamento do sinal antes do tempo acabar para garantir sua reserva.
           Após esse prazo, a data poderá ser liberada automaticamente para outros interessados.
         </p>
       </div>

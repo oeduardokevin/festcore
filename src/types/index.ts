@@ -52,7 +52,7 @@ export type EventType =
   | "Evento Corporativo"
   | "Recepção de casamento";
 
-export type RentalType = "Locação (1 dia)" | "Locação (2 dias)";
+export type RentalType = "Locação (1 dia)" | "Locação (2 dias)" | `Locação (${number} dias)`;
 
 export interface Contract {
   id: string;
@@ -71,6 +71,7 @@ export interface Contract {
   status: ContractStatus;
   paymentStatus: PaymentStatus;
   source?: string;
+  extras?: { name: string; price: number }[];
   createdAt: string;
   cancelledAt?: string;
   cancelledBy?: string;

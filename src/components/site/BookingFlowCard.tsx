@@ -1,9 +1,10 @@
 // "Valores e reserva" → como o cliente reserva pelo site: tipos de evento, adicionais com preço,
 // sinal (%) e até quando a agenda fica aberta. Mostra um exemplo do cálculo para quem é leigo.
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarRange, Loader2, PartyPopper, Percent, Plus, Save, ShoppingBag, Trash2, X } from 'lucide-react';
+import { CalendarDays, CalendarRange, Clock, Loader2, PartyPopper, Percent, Plus, Save, ShieldCheck, ShoppingBag, Star, Trash2, X } from 'lucide-react';
+import { Switch } from './BlocksEditor';
 import { supabase } from '@/integrations/supabase/client';
-import { DEFAULT_EVENT_TYPES, formatBRL, normalizePublicSite, type SiteAddon } from '@/lib/publicSite';
+import { DEFAULT_EVENT_TYPES, formatBRL, normalizePublicSite, type SiteAddon, type SpecialDate } from '@/lib/publicSite';
 import { parseSettings } from './useSiteDraft';
 
 const inputCls = 'w-full rounded-2xl border px-3 text-[14.5px] outline-none focus:ring-2';
@@ -20,7 +21,13 @@ function Head({ icon, title, text }: { icon: React.ReactNode; title: string; tex
 }
 
 export default function BookingFlowCard({ tenant, onSaved, showToast }: { tenant: any; onSaved: () => void; showToast: (m: string, t?: 'success' | 'error') => void }) {
-  const base = useMemo(() => normalizePublicSite(parseSettings(tenant?.settings)), [tenant?.settings]);
+  const raw = useMemo(() => parseSettings(tenant?.settings), [tenant?.settings]);
+  const base = useMemo(() => normalizePublicSite(raw), [raw]);
+  const baseHours = Number(raw.reservation_hours) > 0 ? Number(raw.reservation_hours) : 24;
+  const [online, setOnline] = useState(base.online_booking);
+  const [hours, setHours] = useState(baseHours);
+  const [maxDays, setMaxDays] = useState(base.max_days);
+  const [specials, setSpecials] = useState<SpecialDate[]>(base.special_dates);
   const [types, setTypes] = useState<string[]>(base.event_types);
   const [addons, setAddons] = useState<SiteAddon[]>(base.addons);
   const [deposit, setDeposit] = useState<string>(base.deposit_percent ? String(base.deposit_percent) : '');
@@ -29,9 +36,11 @@ export default function BookingFlowCard({ tenant, onSaved, showToast }: { tenant
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     setTypes(base.event_types); setAddons(base.addons); setDeposit(base.deposit_percent ? String(base.deposit_percent) : ''); setMonths(base.booking_months);
-  }, [base]);
+    setOnline(base.online_booking); setHours(baseHours); setMaxDays(base.max_days); setSpecials(base.special_dates);
+  }, [base, baseHours]);
 
-  const dirty = JSON.stringify([types, addons, deposit ? Number(deposit) : null, months]) !== JSON.stringify([base.event_types, base.addons, base.deposit_percent, base.booking_months]);
+  const cleanSpecials = specials.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && Number(x.price) > 0).map((x) => ({ date: x.date, price: Number(x.price), ...(x.label?.trim() ? { label: x.label.trim() } : {}) })).sort((a, b) => a.date.localeCompare(b.date));
+  const dirty = JSON.stringify([types, addons, deposit ? Number(deposit) : null, months, online, hours, maxDays, specials]) !== JSON.stringify([base.event_types, base.addons, base.deposit_percent, base.booking_months, base.online_booking, baseHours, base.max_days, base.special_dates]);
   const addType = () => { const v = newType.trim(); if (v && !types.includes(v) && types.length < 16) setTypes([...types, v]); setNewType(''); };
   const example = base.price_from || Object.values(base.day_prices).find(Boolean) || 1000;
   const dep = Number(deposit) > 0 ? Math.min(100, Number(deposit)) : 0;
@@ -42,7 +51,7 @@ export default function BookingFlowCard({ tenant, onSaved, showToast }: { tenant
     setSaving(true);
     const current = parseSettings(tenant.settings);
     const { error } = await (supabase as any).from('tenants').update({
-      settings: { ...current, public_site: { ...(current.public_site || {}), event_types: types.length ? types : DEFAULT_EVENT_TYPES, addons: cleanAddons, deposit_percent: dep || null, booking_months: months } },
+      settings: { ...current, reservation_hours: hours, public_site: { ...(current.public_site || {}), event_types: types.length ? types : DEFAULT_EVENT_TYPES, addons: cleanAddons, deposit_percent: dep || null, booking_months: months, online_booking: online, max_days: maxDays, special_dates: cleanSpecials } },
     }).eq('id', tenant.id);
     setSaving(false);
     if (error) { showToast('Não foi possível salvar agora.', 'error'); return; }
@@ -53,7 +62,37 @@ export default function BookingFlowCard({ tenant, onSaved, showToast }: { tenant
     <section className="fc-tile fc-rise space-y-5" aria-label="Como o cliente reserva">
       <div>
         <h2 className="text-[17px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Como o cliente reserva</h2>
-        <p className="text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>O cliente escolhe a data, o tipo de festa e os adicionais, vê o total com o sinal e manda o pedido no seu WhatsApp.</p>
+        <p className="text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>O cliente escolhe a data, o tipo de festa e os adicionais e vê o total com o sinal na hora.</p>
+      </div>
+
+      <div className="rounded-[20px] border p-3.5" style={{ borderColor: online ? 'color-mix(in oklab, var(--fc-primary) 35%, var(--fc-line))' : 'var(--fc-line)', background: online ? 'color-mix(in oklab, var(--fc-primary) 5%, transparent)' : 'transparent' }}>
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl" style={{ background: 'color-mix(in oklab, var(--fc-primary) 12%, transparent)', color: 'var(--fc-primary)' }}><ShieldCheck size={18} /></span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Reserva automática pelo site</h3>
+            <p className="text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
+              {online
+                ? 'Ligada: o cliente preenche nome, WhatsApp e CPF, a data fica guardada, o contrato é criado sozinho e ele assina e paga o sinal (Pix, ou cartão se estiver ligado em Recebimentos). Você recebe um aviso.'
+                : 'Desligada: o cliente só manda o pedido pelo seu WhatsApp e você faz o contrato depois.'}
+            </p>
+          </div>
+          <Switch on={online} onChange={setOnline} label="Reserva automática pelo site" />
+        </div>
+        {online && (
+          <div className="mt-3 border-t pt-3" style={{ borderColor: 'var(--fc-line)' }}>
+            <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: 'var(--fc-text-500)' }}><Clock size={14} />Por quanto tempo a data fica guardada esperando assinatura e sinal?</p>
+            <div className="flex flex-wrap gap-2">
+              {[2, 6, 12, 24, 48].map((h) => (
+                <button key={h} type="button" onClick={() => setHours(h)} aria-pressed={hours === h}
+                        className="min-h-[44px] rounded-2xl border px-3.5 text-[13.5px] font-bold"
+                        style={{ borderColor: hours === h ? 'var(--fc-primary)' : 'var(--fc-line)', background: hours === h ? 'color-mix(in oklab, var(--fc-primary) 9%, transparent)' : 'var(--fc-surface)', color: 'var(--fc-text-900)' }}>
+                  {h} horas
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[12px]" style={{ color: 'var(--fc-text-500)' }}>Sem assinatura e sinal nesse prazo, a data volta a ficar livre sozinha. Sem valor configurado para o dia, o site cai no pedido pelo WhatsApp.</p>
+          </div>
+        )}
       </div>
 
       <div className="space-y-2.5">
@@ -92,7 +131,7 @@ export default function BookingFlowCard({ tenant, onSaved, showToast }: { tenant
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2.5">
-          <Head icon={<Percent size={18} />} title="Sinal para garantir a data" text="Deixe vazio para não mostrar sinal." />
+          <Head icon={<Percent size={18} />} title="Sinal para garantir a data" text={online ? "Com a reserva automática, \"Sem sinal\" vira 30%." : "Deixe \"Sem sinal\" para não mostrar sinal."} />
           <div className="flex flex-wrap gap-2">
             {['', '20', '30', '50'].map((v) => (
               <button key={v || 'none'} type="button" onClick={() => setDeposit(v)} aria-pressed={deposit === v}
@@ -116,6 +155,34 @@ export default function BookingFlowCard({ tenant, onSaved, showToast }: { tenant
               </button>
             ))}
           </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2.5">
+          <Head icon={<CalendarDays size={18} />} title="Várias diárias" text="Deixa o cliente reservar dias seguidos (ex.: montagem no dia anterior). Cada dia soma o seu valor." />
+          <div className="flex flex-wrap gap-2">
+            {[1, 2, 3].map((n) => (
+              <button key={n} type="button" onClick={() => setMaxDays(n)} aria-pressed={maxDays === n}
+                      className="min-h-[44px] rounded-2xl border px-3.5 text-[13.5px] font-bold"
+                      style={{ borderColor: maxDays === n ? 'var(--fc-primary)' : 'var(--fc-line)', background: maxDays === n ? 'color-mix(in oklab, var(--fc-primary) 9%, transparent)' : 'transparent', color: 'var(--fc-text-900)' }}>
+                {n === 1 ? 'Só 1 dia' : `Até ${n} dias`}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-2.5">
+          <Head icon={<Star size={18} />} title="Datas especiais" text="Um valor diferente para um dia específico (Réveillon, Natal, Dia das Mães…). Aparece com estrela na agenda." />
+          {specials.map((x, i) => (
+            <div key={i} className="grid grid-cols-[1fr_110px_auto] gap-2">
+              <input type="date" value={x.date} aria-label="Data" onChange={(e) => setSpecials(specials.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} className={`${inputCls} h-11`} style={inputSt} />
+              <label className="relative block h-11"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] font-bold" style={{ color: 'var(--fc-text-500)' }}>R$</span>
+                <input inputMode="decimal" value={x.price || ''} placeholder="0" aria-label="Valor" onChange={(e) => setSpecials(specials.map((y, j) => (j === i ? { ...y, price: Number(e.target.value.replace(',', '.')) || 0 } : y)))} className={`${inputCls} h-11 pl-9 font-bold`} style={inputSt} /></label>
+              <button type="button" onClick={() => setSpecials(specials.filter((_, j) => j !== i))} aria-label="Remover data especial" className="grid h-11 w-11 place-items-center rounded-2xl border" style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-500)' }}><Trash2 size={16} /></button>
+              <input value={x.label || ''} maxLength={40} placeholder="Nome (opcional), ex.: Réveillon" onChange={(e) => setSpecials(specials.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} className={`${inputCls} col-span-3 h-10 text-[13px]`} style={inputSt} />
+            </div>
+          ))}
+          {specials.length < 60 && <button type="button" onClick={() => setSpecials([...specials, { date: '', price: 0 }])} className="flex h-11 items-center gap-1.5 rounded-2xl px-2 text-[13.5px] font-bold" style={{ color: 'var(--fc-primary)' }}><Plus size={16} />Adicionar data especial</button>}
         </div>
       </div>
 

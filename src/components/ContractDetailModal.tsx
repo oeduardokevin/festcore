@@ -401,7 +401,7 @@ export default function ContractDetailModal({ contractId, onClose, onEdit }: Pro
                   <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-sm">
                     <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Informações do Evento</p>
                     <InfoRow icon={Users} label="Cliente" value={client?.name || "—"} />
-                    <InfoRow icon={CalendarDays} label="Data" value={formatDateBR(contract.eventDate)} />
+                    <InfoRow icon={CalendarDays} label="Data" value={`${formatDateBR(contract.eventDate)}${contract.eventDateEnd && contract.eventDateEnd !== contract.eventDate ? ` a ${formatDateBR(contract.eventDateEnd)}` : ""}`} />
                     <InfoRow icon={Clock} label="Horário" value={contract.eventTime || "—"} />
                     <InfoRow icon={FileText} label="Tipo" value={contract.eventType} />
                     <InfoRow icon={Users} label="Convidados" value={String(contract.guestCount)} />
@@ -412,18 +412,24 @@ export default function ContractDetailModal({ contractId, onClose, onEdit }: Pro
                     <InfoRow icon={DollarSign} label="Valor Total" value={fmt(contract.totalValue)} />
                     <InfoRow icon={DollarSign} label="Sinal" value={`${contract.depositPercent}% = ${fmt(contract.depositValue)}`} />
                     <InfoRow icon={DollarSign} label="Restante" value={fmt(contract.remainingValue)} />
+                    {contract.extras && contract.extras.length > 0 && (
+                    <InfoRow icon={FileText} label="Adicionais" value={contract.extras.map((x) => `${x.name}${x.price ? ` (${fmt(x.price)})` : ""}`).join(", ")} />
+                  )}
                   </div>
                 </>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <InfoRow icon={Users} label="Cliente" value={client?.name || "—"} />
-                  <InfoRow icon={CalendarDays} label="Data" value={formatDateBR(contract.eventDate)} />
+                  <InfoRow icon={CalendarDays} label="Data" value={`${formatDateBR(contract.eventDate)}${contract.eventDateEnd && contract.eventDateEnd !== contract.eventDate ? ` a ${formatDateBR(contract.eventDateEnd)}` : ""}`} />
                   <InfoRow icon={CalendarDays} label="Horário" value={contract.eventTime || "—"} />
                   <InfoRow icon={Users} label="Convidados" value={String(contract.guestCount)} />
                   <InfoRow icon={FileText} label="Tipo" value={contract.eventType} />
                   <InfoRow icon={DollarSign} label="Valor Total" value={fmt(contract.totalValue)} />
                   <InfoRow icon={DollarSign} label="Sinal" value={`${contract.depositPercent}% = ${fmt(contract.depositValue)}`} />
                   <InfoRow icon={DollarSign} label="Restante" value={fmt(contract.remainingValue)} />
+                  {contract.extras && contract.extras.length > 0 && (
+                    <InfoRow icon={FileText} label="Adicionais" value={contract.extras.map((x) => `${x.name}${x.price ? ` (${fmt(x.price)})` : ""}`).join(", ")} />
+                  )}
                   {(contract.source || contract.utmSource) && (
                     <div className="flex items-center gap-2 py-2">
                       <Globe size={14} className="text-muted-foreground shrink-0" />

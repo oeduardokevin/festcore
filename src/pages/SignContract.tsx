@@ -49,6 +49,8 @@ interface SignatureData {
   signed_at: string | null;
   user_id: string;
   reserved_until?: string;
+  extras?: { name: string; price: number }[];
+  guest_count?: number | null;
   tenant?: {
     name?: string;
     slug?: string;
@@ -68,9 +70,17 @@ function buildContractText(d: SignatureData, tenantName: string = 'Locador', ten
   const depositValue = (d.total_value * d.deposit_percent) / 100;
   const remainingPercent = 100 - d.deposit_percent;
   const remainingValue = d.total_value - depositValue;
-  const dateClause = d.rental_type === "Locação (2 dias)" && d.event_date_end
-    ? `na modalidade de Locação de 2 (dois) dias, compreendendo os dias ${formatDate(d.event_date)} e ${formatDate(d.event_date_end)}`
-    : `na data ${formatDate(d.event_date)}`;
+  // Várias diárias (Locação de N dias) e adicionais escolhidos no site entram no objeto do contrato
+  const nDays = d.event_date_end ? Math.round((new Date(d.event_date_end + "T12:00:00").getTime() - new Date(d.event_date + "T12:00:00").getTime()) / 86400000) + 1 : 1;
+  const extras = Array.isArray(d.extras) ? d.extras.filter((x) => x && x.name) : [];
+  const extrasClause = extras.length
+    ? `, incluindo os adicionais contratados: ${extras.map((x) => `${x.name}${Number(x.price) > 0 ? ` (${fmt(Number(x.price))})` : ""}`).join("; ")}`
+    : "";
+  const dateClause = (d.event_date_end && nDays > 1
+    ? nDays === 2
+      ? `na modalidade de Locação de 2 (dois) dias, compreendendo os dias ${formatDate(d.event_date)} e ${formatDate(d.event_date_end)}`
+      : `na modalidade de Locação de ${nDays} dias, compreendendo os dias de ${formatDate(d.event_date)} a ${formatDate(d.event_date_end)}`
+    : `na data ${formatDate(d.event_date)}`) + extrasClause;
   const now = new Date();
   const months = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   const sigDate = `${now.getDate()} de ${months[now.getMonth()]} de ${now.getFullYear()}`;
@@ -591,6 +601,8 @@ export default function SignContract() {
                     : formatDate(data.event_date)
                 } />
                 {data.event_time && <Row label="Horário reservado" value={data.event_time} />}
+                {Array.isArray(data.extras) && data.extras.length > 0 && <Row label="Adicionais" value={data.extras.map((x) => x.name).join(", ")} />}
+                {data.guest_count ? <Row label="Convidados" value={String(data.guest_count)} /> : null}
                 <div className="border-t border-border my-2" />
                 <Row label="Valor Total" value={fmt(data.total_value)} bold />
                 <Row label={`Sinal (${data.deposit_percent}%)`} value={fmt(depositValue)} />
