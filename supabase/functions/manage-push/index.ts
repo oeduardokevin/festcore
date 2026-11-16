@@ -322,6 +322,50 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ sent }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
+    // ─── Avisos para o administrador da plataforma (nova empresa, pagamento de assinatura) ───
+    // Chamado pelo banco (gatilhos) com o segredo interno, ou por outra função com a chave do servidor.
+    if (action === 'admin-notify' || action === 'admin-test') {
+      let adminIds: string[] = [];
+      const { data: admins } = await supabase.from('platform_admins').select('user_id');
+      adminIds = (admins || []).map((a: any) => a.user_id);
+      let title = String(body.title || 'FestCore').slice(0, 80);
+      let text = String(body.body || '').slice(0, 200);
+      let url = typeof body.url === 'string' && body.url.startsWith('/') ? body.url : '/admin';
+      let tag = String(body.tag || 'admin');
+      if (action === 'admin-notify') {
+        const callerKey = (req.headers.get('Authorization') || '').replace('Bearer ', '');
+        const { data: sec } = await supabase.from('platform_settings').select('value').eq('key', 'admin_notify_secret').maybeSingle();
+        const okSecret = !!(sec as any)?.value && body.secret === (sec as any).value;
+        if (!okSecret && callerKey !== SUPABASE_SERVICE_ROLE_KEY) {
+          return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
+        }
+      } else {
+        const token = (req.headers.get('Authorization') || '').replace('Bearer ', '');
+        const { data: { user } } = await supabase.auth.getUser(token);
+        if (!user || !adminIds.includes(user.id)) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
+        adminIds = [user.id];
+        title = 'Avisos do admin ligados ✅';
+        text = 'Você vai receber aqui: nova empresa cadastrada, pagamento de assinatura e mensagens do suporte.';
+        url = '/admin'; tag = 'admin-test';
+      }
+      if (!adminIds.length) return new Response(JSON.stringify({ sent: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      const { data: subs } = await supabase.from('push_subscriptions').select('*').in('user_id', adminIds);
+      const config = await getOrCreateVapidKeys(supabase);
+      const payload = JSON.stringify({ title, body: text, url, tag, icon: '/icons/icon-192.png' });
+      let sent = 0;
+      const seen = new Set<string>();
+      for (const sub of subs || []) {
+        if (seen.has(sub.endpoint)) continue; // mesmo aparelho inscrito em mais de uma empresa: um aviso só
+        seen.add(sub.endpoint);
+        try {
+          const r = await sendPush(sub.endpoint, sub.p256dh, sub.auth, payload, config);
+          if (r.ok) sent++;
+          if (r.status === 404 || r.status === 410) await supabase.from('push_subscriptions').delete().eq('id', sub.id);
+        } catch (e) { console.error('[manage-push] admin error', e); }
+      }
+      return new Response(JSON.stringify({ sent }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     // ─── Send notification to the tenant team (internal) ───
     if (action === 'send-notification') {
       // Só o próprio servidor (outras funções) pode disparar notificações

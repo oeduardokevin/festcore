@@ -20,7 +20,11 @@ export interface PublicSiteSettings {
   holidays: LocalHoliday[];      // feriados locais do espaço (os nacionais são calculados)
   holidays_open: boolean;        // feriado conta como dia aberto para festa
   holiday_as_sunday: boolean;    // feriado cobra o valor de domingo
+  packages: SitePackage[];       // pacotes de datas reservadas juntas (ex.: Réveillon 31/12 + 01/01)
 }
+
+/** Pacote de datas: dias seguidos reservados juntos por um valor único. */
+export interface SitePackage { id: string; name: string; date: string; days: number; price: number; yearly: boolean }
 
 export interface SpecialDate { date: string; price: number; label?: string }
 
@@ -68,7 +72,23 @@ export const DEFAULT_PUBLIC_SITE: PublicSiteSettings = {
   holidays: [],
   holidays_open: true,
   holiday_as_sunday: true,
+  packages: [],
 };
+
+/** Pacote que contém o dia (com o início e o fim dessa ocorrência), ou null. */
+export function packageAt(site: PublicSiteSettings, date: Date): { pkg: SitePackage; start: Date; end: Date } | null {
+  const t = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12).getTime();
+  for (const pkg of site.packages) {
+    const [y, m, d] = pkg.date.split('-').map(Number);
+    const years = pkg.yearly ? [date.getFullYear(), date.getFullYear() - 1] : [y];
+    for (const yy of years) {
+      const start = new Date(yy, m - 1, d, 12);
+      const end = new Date(yy, m - 1, d + pkg.days - 1, 12);
+      if (t >= start.getTime() && t <= end.getTime()) return { pkg, start, end };
+    }
+  }
+  return null;
+}
 
 const holidayCache = new WeakMap<object, Map<string, string>>();
 /** Nome do feriado no dia (nacional ou local), ou null. */
@@ -146,6 +166,12 @@ export function normalizePublicSite(settings: unknown): PublicSiteSettings {
     holidays: normalizeLocalHolidays(ps.holidays),
     holidays_open: ps.holidays_open !== false,
     holiday_as_sunday: ps.holiday_as_sunday !== false,
+    packages: Array.isArray(ps.packages)
+      ? ps.packages.filter((x: any) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && String(x.name || '').trim()).slice(0, 20).map((x: any, i: number) => ({
+          id: String(x.id || `p${i}`), name: String(x.name).trim().slice(0, 40), date: String(x.date),
+          days: Math.min(7, Math.max(1, Math.round(Number(x.days) || 2))), price: Math.max(0, Number(x.price) || 0), yearly: x.yearly !== false,
+        }))
+      : [],
   };
 }
 

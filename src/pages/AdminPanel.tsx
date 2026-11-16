@@ -1,6 +1,11 @@
+// Painel do administrador da plataforma (FestCore): visão geral, métricas do site, empresas, mapa,
+// suporte, planos, pagamentos e configurações. Visual limpo; no celular, barra inferior + "Mais".
 import { useState, useEffect } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import StripeSetupCard from '@/components/admin/StripeSetupCard';
 import Payments from './admin/Payments';
+import AdminHome from './admin/AdminHome';
+import AdminSiteMetrics from './admin/AdminSiteMetrics';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTenant } from '@/contexts/TenantContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,7 +14,7 @@ import {
   Settings, LogOut, TrendingUp, Users, Zap,
   DollarSign, Plus, Trash2, ChevronDown,
   CheckCircle2, AlertTriangle, XCircle,
-  Edit2, Eye, X, Save, ArrowLeft
+  Edit2, Eye, X, Save, ArrowLeft, BarChart3, MoreHorizontal, ChevronRight,
 } from 'lucide-react';
 import { FestCoreLogo } from '@/components/ui/fc-components';
 import { AdminSupportDock, AdminSupportInbox, SupportIcon, SupportNavBadge, useAdminTickets } from '@/components/support/AdminSupport';
@@ -37,6 +42,7 @@ interface Tenant {
   longitude?: number;
   is_active: boolean;
   plan_id?: string;
+  stripe_first_paid_at?: string | null;
   plans?: { display_name: string; color: string };
 }
 
@@ -61,21 +67,33 @@ interface SystemFeature {
   sort_order: number;
 }
 
-type AdminTab =
-  | 'overview'
-  | 'map'
-  | 'companies'
-  | 'plans'
-  | 'payments'
-  | 'support'
-  | 'settings';
+type AdminTab = 'overview' | 'metrics' | 'map' | 'companies' | 'plans' | 'payments' | 'support' | 'settings';
+const TAB_IDS: AdminTab[] = ['overview', 'metrics', 'map', 'companies', 'plans', 'payments', 'support', 'settings'];
+
+const NAV: { group: string; items: { id: AdminTab; label: string; icon: any }[] }[] = [
+  { group: 'Painel', items: [{ id: 'overview', label: 'Visão geral', icon: LayoutDashboard }, { id: 'metrics', label: 'Métricas do site', icon: BarChart3 }] },
+  { group: 'Clientes', items: [{ id: 'companies', label: 'Empresas', icon: Building2 }, { id: 'map', label: 'Mapa', icon: Map }, { id: 'support', label: 'Suporte', icon: SupportIcon }] },
+  { group: 'Receita', items: [{ id: 'plans', label: 'Planos', icon: CreditCard }, { id: 'payments', label: 'Pagamentos', icon: DollarSign }] },
+  { group: 'Sistema', items: [{ id: 'settings', label: 'Configurações', icon: Settings }] },
+];
+const ALL_ITEMS = NAV.flatMap((g) => g.items);
+const MOBILE_MAIN: AdminTab[] = ['overview', 'companies', 'metrics', 'support'];
 
 // ── Componente principal ───────────────────────────────────
 export default function AdminPanel() {
   const { isPlatformAdmin, loading: tenantLoading } = useTenant();
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<AdminTab>((searchParams.get('tab') as AdminTab) || 'overview');
+  const initialTab = searchParams.get('tab') as AdminTab;
+  const [activeTab, setActiveTabState] = useState<AdminTab>(TAB_IDS.includes(initialTab) ? initialTab : 'overview');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const setActiveTab = (t: AdminTab) => {
+    setActiveTabState(t); setMoreOpen(false);
+    const next = new URLSearchParams(searchParams); next.set('tab', t); setSearchParams(next, { replace: true });
+    window.scrollTo({ top: 0 });
+    document.getElementById('adm-main')?.scrollTo({ top: 0 });
+  };
   // Suporte: conversas em tempo real + janela flutuante que fica minimizada até encerrar
   const support = useAdminTickets();
   const [chat, setChat] = useState<SupportTicket | null>(null);
@@ -94,13 +112,18 @@ export default function AdminPanel() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [features, setFeatures] = useState<SystemFeature[]>([]);
   const [loading, setLoading] = useState(true);
+  const [me, setMe] = useState<{ name: string; email: string } | null>(null);
 
   useEffect(() => {
     if (!tenantLoading && !isPlatformAdmin) navigate('/');
-  }, [isPlatformAdmin, tenantLoading]);
+  }, [isPlatformAdmin, tenantLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     loadData();
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data.user;
+      if (u) setMe({ name: (u.user_metadata as any)?.full_name || u.email?.split('@')[0] || 'Admin', email: u.email || '' });
+    });
   }, []);
 
   const loadData = async (silent = false) => {
@@ -118,11 +141,9 @@ export default function AdminPanel() {
       (supabase as any).from('system_features').select('*').order('sort_order'),
     ]);
     if (tenantsError) console.error('[AdminPanel] Erro ao carregar tenants:', tenantsError);
-    console.log('[AdminPanel] Tenants carregados:', tenantsData?.length ?? 0);
     if (tenantsData) setTenants(tenantsData as any);
     if (plansData) setPlans(plansData as any);
     if (featuresData) {
-      // BUG #1: filter out Meta/Facebook Pixel features from system_features
       const filtered = (featuresData as any[]).filter(f => {
         const text = `${f.id ?? ''} ${f.name ?? ''} ${f.description ?? ''}`.toLowerCase();
         return !text.includes('pixel') && !text.includes('facebook pixel') && !text.includes('meta_pixel');
@@ -132,7 +153,7 @@ export default function AdminPanel() {
     setLoading(false);
   };
 
-  // Silent refresh — updates data without showing the full-page loading spinner
+  // Atualiza os dados sem mostrar a tela de carregamento
   const refreshData = () => loadData(true);
 
   const handleSignOut = async () => {
@@ -142,214 +163,137 @@ export default function AdminPanel() {
 
   const handleBackToCrm = () => {
     const storedSlug = localStorage.getItem('tenant_slug');
-    const storedTenant = storedSlug
-      ? tenants.find((tenant) => tenant.slug === storedSlug && tenant.is_active !== false)
-      : null;
+    const storedTenant = storedSlug ? tenants.find((tenant) => tenant.slug === storedSlug && tenant.is_active !== false) : null;
     const targetTenant =
       storedTenant ||
       tenants.find((tenant) => tenant.plan_status === 'active' && tenant.is_active !== false) ||
       tenants.find((tenant) => tenant.is_active !== false) ||
       tenants[0];
-
-    if (!targetTenant?.slug) {
-      navigate('/auth', { replace: true });
-      return;
-    }
-
+    if (!targetTenant?.slug) { navigate('/auth', { replace: true }); return; }
     localStorage.setItem('tenant_slug', targetTenant.slug);
     navigate(`/${targetTenant.slug}/dashboard`);
   };
 
-const navItems: {
-  id: AdminTab;
-  label: string;
-  icon: any;
-}[] = [
-
-  {
-    id: 'overview',
-    label: 'Visão Geral',
-    icon: LayoutDashboard,
-  },
-
-  {
-    id: 'map',
-    label: 'Mapa',
-    icon: Map,
-  },
-
-  {
-    id: 'companies',
-    label: 'Empresas',
-    icon: Building2,
-  },
-
-  {
-    id: 'plans',
-    label: 'Planos',
-    icon: CreditCard,
-  },
-
-  {
-    id: 'payments',
-    label: 'Pagamentos',
-    icon: DollarSign,
-  },
-
-  {
-    id: 'support',
-    label: 'Suporte',
-    icon: SupportIcon,
-  },
-
-  {
-    id: 'settings',
-    label: 'Configurações',
-    icon: Settings,
-  },
-
-];
+  const current = ALL_ITEMS.find((i) => i.id === activeTab)!;
+  const NavButton = ({ id, label, icon: Icon }: { id: AdminTab; label: string; icon: any }) => {
+    const active = activeTab === id;
+    return (
+      <button type="button" onClick={() => setActiveTab(id)} aria-current={active ? 'page' : undefined}
+              className="relative flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[14px] transition-colors"
+              style={{ color: active ? '#101828' : '#475467', fontWeight: active ? 600 : 500 }}>
+        {active && <motion.span layoutId="adm-nav" className="absolute inset-0 rounded-xl bg-[#F2F4F7]" transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 40 }} />}
+        <Icon size={18} className="relative" style={{ color: active ? '#5B50F0' : '#98A2B3' }} />
+        <span className="relative">{label}</span>
+        {id === 'support' && <span className="relative ml-auto"><SupportNavBadge count={support.unread} /></span>}
+      </button>
+    );
+  };
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: '#F7F8FA' }}>
-      {/* Sidebar */}
-      <aside className="w-56 flex-shrink-0 flex flex-col py-6 px-3"
-             style={{ background: 'white', borderRight: '1px solid #EAECF0' }}>
-        <div className="px-2 mb-6">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#F9FAFB]">
+      <style>{`.adm-card{background:#fff;border:1px solid #EAECF0;border-radius:20px;box-shadow:0 1px 2px rgba(16,24,40,.04)}`}</style>
+
+      {/* Barra lateral (computador) */}
+      <aside className="hidden w-[248px] shrink-0 flex-col border-r border-[#EAECF0] bg-white px-3 py-5 lg:flex">
+        <div className="mb-6 flex items-center justify-between px-2">
           <FestCoreLogo />
-          <span className="mt-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold"
-                style={{ background: '#EEF0FD', color: '#5B50F0' }}>
-            Admin Global
-          </span>
+          <span className="rounded-md bg-[#F4F3FF] px-1.5 py-0.5 text-[11px] font-semibold text-[#5925DC]">Admin</span>
         </div>
-
-        <nav className="flex-1 space-y-0.5">
-          {navItems.map(item => {
-            const active = activeTab === item.id;
-            return (
-              <button key={item.id} onClick={() => setActiveTab(item.id)}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all"
-                      style={{
-                        background: active ? '#EEF0FD' : 'transparent',
-                        color: active ? '#5B50F0' : '#667085',
-                        fontWeight: active ? 600 : 400,
-                      }}>
-                <item.icon size={17} />
-                {item.label}
-                {item.id === 'support' && <SupportNavBadge count={support.unread} />}
-              </button>
-            );
-          })}
+        <nav className="flex-1 space-y-5 overflow-y-auto">
+          {NAV.map((g) => (
+            <div key={g.group}>
+              <p className="mb-1 px-3 text-[11.5px] font-semibold uppercase tracking-wide text-[#98A2B3]">{g.group}</p>
+              <div className="space-y-0.5">{g.items.map((i) => <NavButton key={i.id} {...i} />)}</div>
+            </div>
+          ))}
         </nav>
-        
-<button
-  onClick={handleBackToCrm}
-  className="mt-2 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all w-full hover:bg-gray-100"
-  style={{ color: '#667085' }}
->
-  <ArrowLeft size={17} />
-  Voltar ao CRM
-</button>
-
-        <button onClick={handleSignOut}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all w-full"
-                style={{ color: '#F63D68' }}>
-          <LogOut size={17} /> Sair
-        </button>
+        <div className="mt-4 space-y-1 border-t border-[#F2F4F7] pt-4">
+          {me && (
+            <div className="mb-2 flex items-center gap-3 px-3">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#F4F3FF] text-[13px] font-semibold text-[#5925DC]">{me.name.slice(0, 1).toUpperCase()}</span>
+              <span className="min-w-0"><span className="block truncate text-[13.5px] font-semibold text-[#101828]">{me.name}</span><span className="block truncate text-[12px] text-[#667085]">{me.email}</span></span>
+            </div>
+          )}
+          <button onClick={handleBackToCrm} className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-[#475467] hover:bg-[#F9FAFB]"><ArrowLeft size={18} className="text-[#98A2B3]" /> Voltar ao CRM</button>
+          <button onClick={handleSignOut} className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-[#B42318] hover:bg-[#FEF3F2]"><LogOut size={18} /> Sair</button>
+        </div>
       </aside>
 
-      {/* Conteúdo */}
-      <main className="flex-1 overflow-y-auto p-8">
-        {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-                 style={{ borderColor: '#5B50F0', borderTopColor: 'transparent' }} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Topo (celular) */}
+        <header className="flex items-center justify-between border-b border-[#EAECF0] bg-white/90 px-4 py-3 backdrop-blur lg:hidden" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
+          <FestCoreLogo />
+          <span className="text-[14px] font-semibold text-[#101828]">{current.label}</span>
+        </header>
+
+        <main id="adm-main" className="flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10">
+            {loading ? (
+              <div className="space-y-4">
+                <div className="h-8 w-48 animate-pulse rounded-lg bg-[#EAECF0]" />
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-[20px] bg-white" />)}</div>
+                <div className="h-64 animate-pulse rounded-[20px] bg-white" />
+              </div>
+            ) : (
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div key={activeTab} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0 }} transition={{ duration: 0.16 }}>
+                  {activeTab === 'overview'  && <AdminHome tenants={tenants as any} plans={plans as any} onGo={(t) => setActiveTab(t as AdminTab)} />}
+                  {activeTab === 'metrics'   && <AdminSiteMetrics />}
+                  {activeTab === 'map'       && <AdminMap tenants={tenants} onRefresh={refreshData} />}
+                  {activeTab === 'companies' && <AdminCompanies tenants={tenants} plans={plans} onRefresh={refreshData} />}
+                  {activeTab === 'plans'     && <AdminPlans plans={plans} features={features} onRefresh={refreshData} />}
+                  {activeTab === 'payments'  && <Payments />}
+                  {activeTab === 'support'   && <AdminSupportInbox data={support} onOpen={openChat} />}
+                  {activeTab === 'settings'  && <AdminSettings />}
+                </motion.div>
+              </AnimatePresence>
+            )}
           </div>
-        ) : (
-          <>
-            {activeTab === 'overview'  && <AdminOverview tenants={tenants} plans={plans} />}
-            {activeTab === 'map'       && <AdminMap tenants={tenants} onRefresh={refreshData} />}
-            {activeTab === 'companies' && <AdminCompanies tenants={tenants} plans={plans} onRefresh={refreshData} />}
-            {activeTab === 'plans'     && <AdminPlans plans={plans} features={features} onRefresh={refreshData} />}
-            {activeTab === 'payments' && <Payments />}
-            {activeTab === 'support'   && <AdminSupportInbox data={support} onOpen={openChat} />}
-            {activeTab === 'settings'  && <AdminSettings />}
-          </>
+        </main>
+
+        {/* Barra inferior (celular) */}
+        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#EAECF0] bg-white/95 backdrop-blur lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="Menu do admin">
+          <div className="grid grid-cols-5">
+            {MOBILE_MAIN.map((id) => {
+              const it = ALL_ITEMS.find((i) => i.id === id)!;
+              const on = activeTab === id;
+              return (
+                <button key={id} type="button" onClick={() => setActiveTab(id)} className="relative flex h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold" style={{ color: on ? '#5B50F0' : '#667085' }}>
+                  <it.icon size={21} />
+                  {it.label.replace('Visão geral', 'Início').replace('Métricas do site', 'Métricas')}
+                  {id === 'support' && support.unread > 0 && <span className="absolute right-[22%] top-2 h-2 w-2 rounded-full bg-[#F04438]" />}
+                </button>
+              );
+            })}
+            <button type="button" onClick={() => setMoreOpen(true)} className="flex h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold" style={{ color: !MOBILE_MAIN.includes(activeTab) ? '#5B50F0' : '#667085' }}>
+              <MoreHorizontal size={21} /> Mais
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      {/* "Mais" (celular) */}
+      <AnimatePresence>
+        {moreOpen && (
+          <motion.div className="fixed inset-0 z-50 flex items-end bg-black/40 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMoreOpen(false)}>
+            <motion.div role="dialog" aria-label="Mais opções" onClick={(e) => e.stopPropagation()} initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                        className="w-full rounded-t-[24px] bg-white p-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
+              <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-[#EAECF0]" />
+              {ALL_ITEMS.filter((i) => !MOBILE_MAIN.includes(i.id)).map((i) => (
+                <button key={i.id} type="button" onClick={() => setActiveTab(i.id)} className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-[#101828] active:bg-[#F9FAFB]">
+                  <i.icon size={19} className="text-[#98A2B3]" /> {i.label} <ChevronRight size={16} className="ml-auto text-[#D0D5DD]" />
+                </button>
+              ))}
+              <div className="my-2 h-px bg-[#F2F4F7]" />
+              <button onClick={handleBackToCrm} className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-[#101828]"><ArrowLeft size={19} className="text-[#98A2B3]" /> Voltar ao CRM</button>
+              <button onClick={handleSignOut} className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-[#B42318]"><LogOut size={19} /> Sair</button>
+            </motion.div>
+          </motion.div>
         )}
-      </main>
+      </AnimatePresence>
+
       <AdminSupportDock ticket={chat} tickets={support.tickets} minimized={chatMin}
                         onMinimize={() => setChatMin(true)} onRestore={() => setChatMin(false)} onClose={() => { setChat(null); setChatMin(false); }} />
-    </div>
-  );
-}
-
-// ── ABA: Visão Geral ───────────────────────────────────────
-function AdminOverview({ tenants, plans }: { tenants: Tenant[]; plans: Plan[] }) {
-  const active   = tenants.filter(t => t.plan_status === 'active').length;
-  const trialing = tenants.filter(t => t.plan_status === 'trial').length;
-  const mrr      = tenants
-    .filter(t => t.plan_status === 'active')
-    .reduce((sum, t) => {
-      const plan = plans.find(p => p.id === t.plan_id);
-      return sum + (plan?.price_monthly ?? 0);
-    }, 0);
-
-  const kpis = [
-    { label: 'Total de empresas', value: tenants.length.toString(), icon: Building2, bg: '#EEF0FD', color: '#5B50F0' },
-    { label: 'Empresas ativas',   value: active.toString(),         icon: CheckCircle2, bg: '#ECFDF3', color: '#16A34A' },
-    { label: 'Em trial',          value: trialing.toString(),       icon: Zap, bg: '#FFFAEB', color: '#F79009' },
-    { label: 'MRR estimado',      value: `R$ ${mrr.toLocaleString('pt-BR')}`, icon: DollarSign, bg: '#FFF6ED', color: '#EF6820' },
-  ];
-
-  return (
-    <div>
-      <div className="mb-7">
-        <h1 className="text-2xl font-extrabold" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
-          Visão Geral da Plataforma
-        </h1>
-        <p className="text-sm mt-1" style={{ color: '#667085' }}>
-          Métricas consolidadas de todas as empresas
-        </p>
-      </div>
-
-      <div className="grid grid-cols-4 gap-4 mb-8">
-        {kpis.map(k => (
-          <div key={k.label} className="bg-white rounded-2xl border p-5 flex items-center gap-4"
-               style={{ borderColor: '#EAECF0', boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}>
-            <div className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0"
-                 style={{ background: k.bg }}>
-              <k.icon size={20} color={k.color} />
-            </div>
-            <div>
-              <p className="text-2xl font-extrabold" style={{ color: '#0F1117' }}>{k.value}</p>
-              <p className="text-xs mt-0.5" style={{ color: '#667085' }}>{k.label}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Distribuição por plano */}
-      <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#EAECF0' }}>
-        <h3 className="font-bold text-sm mb-4" style={{ color: '#0F1117' }}>Distribuição por Plano</h3>
-        <div className="space-y-3">
-          {plans.map(plan => {
-            const count = tenants.filter(t => t.plan_id === plan.id).length;
-            const pct   = tenants.length > 0 ? (count / tenants.length) * 100 : 0;
-            return (
-              <div key={plan.id} className="flex items-center gap-3">
-                <span className="text-sm font-semibold w-24 flex-shrink-0" style={{ color: '#344054' }}>
-                  {plan.display_name}
-                </span>
-                <div className="flex-1 h-2 rounded-full" style={{ background: '#F3F4F6' }}>
-                  <div className="h-2 rounded-full transition-all"
-                       style={{ width: `${pct}%`, background: plan.color || '#5B50F0' }} />
-                </div>
-                <span className="text-sm font-bold w-8 text-right" style={{ color: '#667085' }}>{count}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }
@@ -636,7 +580,7 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
+          <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">
             Mapa de Empresas
           </h1>
           <p className="text-sm mt-1" style={{ color: '#667085' }}>
@@ -801,7 +745,7 @@ function AdminCompanies({
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
+          <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">
             Empresas Cadastradas
           </h1>
           <p className="text-sm mt-1" style={{ color: '#667085' }}>
@@ -985,7 +929,7 @@ function AdminPlans({
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
+          <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">
             Gerenciar Planos
           </h1>
           <p className="text-sm mt-1" style={{ color: '#667085' }}>
@@ -1317,7 +1261,7 @@ function AdminSettings() {
   return (
     <div>
       <div className="mb-7">
-        <h1 className="text-2xl font-extrabold" style={{ color: '#0F1117', letterSpacing: '-0.4px' }}>
+        <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">
           Configurações Globais
         </h1>
         <p className="text-sm mt-1" style={{ color: '#667085' }}>
