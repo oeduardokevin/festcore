@@ -791,3 +791,8 @@ BEGIN
     PERFORM cron.schedule('festcore-central-diaria', '20 7 * * *', 'SELECT public.hq_reconcile(); SELECT public.hq_generate_recurring();');
   END IF;
 END $$;
+
+-- Funções de gatilho não são chamáveis pela API.
+REVOKE EXECUTE ON FUNCTION public.hq_audit() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.hq_track_tenant() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.hq_touch() FROM PUBLIC, anon, authenticated;

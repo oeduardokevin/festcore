@@ -35,3 +35,6 @@ verify_jwt = false
 
 [functions.mp-test-connection]
 verify_jwt = false
+
+[functions.hq-copilot]
+verify_jwt = false
