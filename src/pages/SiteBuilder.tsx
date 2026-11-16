@@ -66,7 +66,7 @@ export default function SiteBuilder() {
   const editingDesign = tab === 'visual' || tab === 'blocos';
 
   const previewNode = (cls: string) => (
-    <SitePreview slug={tenant?.slug} design={api.draft} name={api.name} logo={tenant?.logo_url} reloadKey={reloadKey} building={api.building} className={cls} />
+    <SitePreview slug={tenant?.slug} page={tab === 'visitas' ? 'visita' : 'agenda'} design={api.draft} name={api.name} logo={tenant?.logo_url} reloadKey={reloadKey} building={api.building} className={cls} />
   );
 
   return (

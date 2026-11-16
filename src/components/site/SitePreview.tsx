@@ -11,8 +11,8 @@ const STEPS_IA = ['Juntando os dados do espaço', 'Lendo a logo e olhando as fot
 const STEPS_AUTO = ['Juntando os dados do espaço', 'Lendo a logo e as cores', 'Escolhendo o modelo', 'Escrevendo os textos', 'Montando os blocos e as dúvidas'];
 export const buildSteps = (b: BuildState) => (b?.source === 'auto' ? STEPS_AUTO : STEPS_IA);
 
-export default function SitePreview({ slug, design, name, logo, reloadKey, building, className = '' }: {
-  slug?: string | null; design: SiteDesign | null; name: string; logo?: string | null; reloadKey: string; building: BuildState; className?: string;
+export default function SitePreview({ slug, page = 'agenda', design, name, logo, reloadKey, building, className = '' }: {
+  slug?: string | null; page?: 'agenda' | 'visita'; design: SiteDesign | null; name: string; logo?: string | null; reloadKey: string; building: BuildState; className?: string;
 }) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const post = useCallback(() => {
@@ -26,13 +26,14 @@ export default function SitePreview({ slug, design, name, logo, reloadKey, build
     return () => window.removeEventListener('message', onMsg);
   }, [post]);
 
-  const url = slug ? `${publicBase(slug)}?preview=1` : '';
+  // Aba Visitas: mostra a página de agendar visita, com as mesmas cores do Visual
+  const url = slug ? `${publicBase(slug)}${page === 'visita' ? '/agendar-visita' : ''}?preview=1` : '';
   const steps = buildSteps(building);
   return (
     <div className={`relative mx-auto flex flex-col overflow-hidden rounded-[38px] border-[10px] bg-white shadow-2xl ${className}`} style={{ borderColor: '#111' }}>
       <div className="relative h-7 shrink-0 bg-white" aria-hidden><span className="absolute left-1/2 top-1.5 h-5 w-24 -translate-x-1/2 rounded-full bg-black" /></div>
       {url ? (
-        <iframe key={reloadKey} ref={frame} title="Prévia do seu site" src={url} className="w-full flex-1" onLoad={post} />
+        <iframe key={`${reloadKey}-${page}`} ref={frame} title="Prévia do seu site" src={url} className="w-full flex-1" onLoad={post} />
       ) : <div className="grid h-full place-items-center p-6 text-center text-[13px] text-stone-500">O endereço do seu site ainda não foi criado.</div>}
       <AnimatePresence>
         {building && (

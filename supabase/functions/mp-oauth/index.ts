@@ -42,6 +42,11 @@ async function owner(req: Request, tenantId: string) {
   return user;
 }
 
+function b64url(bytes: Uint8Array) {
+  let bin = ""; bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   const url = new URL(req.url);
@@ -55,12 +60,15 @@ Deno.serve(async (req) => {
     const { data: t } = st ? await admin.from("tenants").select("slug").eq("id", st.tenant_id).maybeSingle() : { data: null };
     const base = safeReturn(st?.return_to) || `${APP_URL}/${t?.slug || ""}/settings?tab=recebimentos`;
     if (!st || Date.now() - new Date(st.created_at).getTime() > 30 * 60_000) return back(base, "expirado");
-    if (!code) return back(base, url.searchParams.get("error") === "access_denied" ? "cancelado" : "erro");
+    if (!code) {
+      console.error("[mp-oauth] retorno sem code", url.searchParams.get("error"), url.searchParams.get("error_description"));
+      return back(base, url.searchParams.get("error") === "access_denied" ? "cancelado" : "erro");
+    }
     try {
       const res = await fetch("https://api.mercadopago.com/oauth/token", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: "authorization_code", code, redirect_uri: REDIRECT_URI }),
+        body: JSON.stringify({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: "authorization_code", code, redirect_uri: REDIRECT_URI, ...(st.code_verifier ? { code_verifier: st.code_verifier } : {}) }),
       });
       const tok = await res.json();
       if (!res.ok || !tok.access_token) { console.error("[mp-oauth] token", tok?.message || tok); return back(base, "erro"); }
@@ -101,13 +109,18 @@ Deno.serve(async (req) => {
       const user = await owner(req, tenantId);
       const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
       await admin.from("mp_oauth_states").delete().lt("created_at", new Date(Date.now() - 3600_000).toISOString());
-      await admin.from("mp_oauth_states").insert({ state, tenant_id: tenantId, user_id: user.id, return_to: safeReturn(body.return_to) });
+      // PKCE (S256): o Mercado Pago exige quando a aplicação está com "código de autorização com PKCE" ligado
+      const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+      const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+      await admin.from("mp_oauth_states").insert({ state, tenant_id: tenantId, user_id: user.id, return_to: safeReturn(body.return_to), code_verifier: verifier });
       const auth = new URL("https://auth.mercadopago.com/authorization");
       auth.searchParams.set("client_id", CLIENT_ID);
       auth.searchParams.set("response_type", "code");
       auth.searchParams.set("platform_id", "mp");
       auth.searchParams.set("state", state);
       auth.searchParams.set("redirect_uri", REDIRECT_URI);
+      auth.searchParams.set("code_challenge", challenge);
+      auth.searchParams.set("code_challenge_method", "S256");
       return json({ url: auth.toString() });
     }
     if (body.action === "test") {

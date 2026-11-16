@@ -6,10 +6,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { GALLERY_MAX_PHOTOS, GALLERY_MAX_VIDEOS, normalizeGallery, type GalleryItem } from '@/lib/publicSite';
 import { Tile } from '@/components/kit/finora';
+import { toBrowserImage } from '@/lib/imageFile';
 
 const VIDEO_MAX_MB = 50;
 
-async function shrinkPhoto(file: File): Promise<Blob> {
+async function shrinkPhoto(original: File): Promise<Blob> {
+  const file = await toBrowserImage(original); // HEIC do iPhone vira JPEG
   try {
     const bmp = await createImageBitmap(file);
     const scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));

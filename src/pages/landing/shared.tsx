@@ -6,6 +6,7 @@ import { ArrowRight, MessageCircle } from 'lucide-react';
 import { trackLead } from '@/lib/tracking';
 import { PLATFORM, platformWhatsApp } from '@/lib/legal';
 import { SEGMENTS } from './segments';
+import { PoweredByFestCore } from '@/components/site/PublicShell';
 
 export const SIGNUP = '/cadastro';
 export const EASE = [0.22, 1, 0.36, 1] as const;
@@ -97,7 +98,7 @@ export function SiteFooter() {
         </div>
         <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t pt-6 text-[12.5px] sm:flex-row" style={{ borderColor: '#EAECF0' }}>
           <span>© {new Date().getFullYear()} FestCore{PLATFORM.legalName ? ` · ${PLATFORM.legalName}` : ''}{PLATFORM.document ? ` · CNPJ ${PLATFORM.document}` : ''}</span>
-          <span>Feito para espaços de festas do Brasil</span>
+          <PoweredByFestCore source="landing_footer" />
         </div>
       </div>
     </footer>

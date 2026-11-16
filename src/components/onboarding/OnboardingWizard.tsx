@@ -306,7 +306,7 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
                   <span className="block text-[15px] font-bold" style={{ color: '#5B50F0' }}>{uploading ? 'Preparando a logo…' : logoUrl ? 'Trocar logo' : 'Escolher imagem'}</span>
                   <span className="block text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>Do celular ou do computador</span>
                 </span>
-                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(e) => uploadLogo(e.target.files?.[0])} disabled={uploading} />
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/heic,image/heif,.heic,.heif" className="hidden" onChange={(e) => uploadLogo(e.target.files?.[0])} disabled={uploading} />
               </label>
               {logoNote && <p className="mt-2 flex items-center gap-1.5 text-[12.5px] font-semibold" style={{ color: '#027A48' }}><Check size={14} /> {logoNote}</p>}
             </Field>

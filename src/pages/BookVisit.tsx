@@ -2,26 +2,18 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { track } from "@/lib/track";
 import { publicPath } from "@/lib/hosts";
 import { tenantWhatsapp } from "@/lib/publicSite";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTenantPublic } from "@/hooks/useTenantPublic";
 import { PublicGallery } from "@/components/public/PublicGallery";
 import { normalizeGallery } from "@/lib/publicSite";
-import { PublicPageHeader } from "@/components/public/PublicPageHeader";
 import { PublicNotFound } from "@/components/public/PublicNotFound";
 import { captureUtmParams, getUtmForDb } from "@/lib/utmTracker";
 import { supabase } from "@/integrations/supabase/client";
-import { format, startOfDay, isBefore } from "date-fns";
+import { addDays, addMonths, endOfMonth, format, startOfDay, startOfMonth, isBefore } from "date-fns";
+import { SiteFooter, SiteLoading, SiteTopBar, readSiteLook, useFontReady } from "@/components/site/PublicShell";
+import { designVars, ensureFont, normalizeDesign, publishedDesign, type SiteDesign } from "@/lib/siteDesign";
 import { ptBR } from "date-fns/locale";
-import { Calendar } from "@/components/ui/calendar";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
-import { CalendarDays, Clock, CheckCircle2, Users, Phone, User, Loader2, MapPin, Sparkles, ChevronRight, CalendarHeart, PartyPopper } from "lucide-react";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { ArrowLeft, ArrowRight, CalendarCheck, Clock, CheckCircle2, Loader2, MapPin, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
 
 export const EVENT_TYPES_OPTIONS = [
   "Aniversário 15 anos", "Aniversário Adulto", "Aniversário Infantil", "Casamento",
@@ -145,13 +137,31 @@ export default function BookVisit() {
   const navigate = useNavigate();
   const { tenantSlug } = useParams<{ tenantSlug?: string }>();
   const { tenant: publicTenant, branding, loading: tenantLoading, notFound: tenantNotFound } = useTenantPublic(tenantSlug);
+  // Prévia ao vivo no editor (aba Visitas): recebe o visual em edição, sem publicar
+  const [searchParams] = useSearchParams();
+  const isPreview = searchParams.get("preview") === "1";
+  const [previewDesign, setPreviewDesign] = useState<SiteDesign | null>(null);
+  const [previewInfo, setPreviewInfo] = useState<{ name?: string; logo_url?: string | null } | null>(null);
+  useEffect(() => {
+    if (!isPreview || window.parent === window) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type !== "fc-site-design") return;
+      setPreviewDesign(e.data.design ? normalizeDesign(e.data.design, e.data.name) : null);
+      setPreviewInfo({ name: e.data.name, logo_url: e.data.logo_url });
+    };
+    window.addEventListener("message", onMsg);
+    window.parent.postMessage({ type: "fc-preview-ready" }, "*");
+    return () => window.removeEventListener("message", onMsg);
+  }, [isPreview]);
+  const design = previewDesign ?? publishedDesign(publicTenant?.settings || {}, publicTenant?.name) ?? normalizeDesign(null, publicTenant?.name);
+  useEffect(() => { ensureFont(design.font); }, [design.font]);
   const [step, setStep] = useState<"date" | "time" | "form" | "success">("date");
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   const [slots, setSlots] = useState<Slot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
-  const [name, setName] = useState("");
+  const [name_, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [interestDate, setInterestDate] = useState("");
   const [guestCount, setGuestCount] = useState("");
@@ -238,7 +248,7 @@ export default function BookVisit() {
   }, [selectedDate, fetchSlots]);
 
   const handleSubmit = async () => {
-    if (!name.trim() || !phone.trim() || !selectedDate || !selectedTime) {
+    if (!name_.trim() || !phone.trim() || !selectedDate || !selectedTime) {
       setError("Preencha todos os campos obrigatórios");
       return;
     }
@@ -253,7 +263,7 @@ export default function BookVisit() {
     try {
       const utm = getUtmForDb();
       const payload = {
-        clientName: name.trim(),
+        clientName: name_.trim(),
         clientPhone: phone.trim(),
         interestEventDate: interestDate || null,
         guestCount: guestCount ? parseInt(guestCount) : 0,
@@ -388,348 +398,247 @@ export default function BookVisit() {
 
   const currentStepIdx = STEPS.indexOf(step as any);
 
-  if (tenantSlug && tenantLoading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: '#F7F8FA' }}>
-      <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-           style={{ borderColor: primaryColor, borderTopColor: 'transparent' }} />
-    </div>
-  );
-  if (tenantSlug && tenantNotFound) return <PublicNotFound />;
+  // ── Visual do site do espaço (mesmo da agenda) + prévia ao vivo no editor ──
+  const vars = designVars(design, publicTenant?.settings?.primary_color);
+  const fontReady = useFontReady(design.font, !!publicTenant || isPreview);
+  const name = publicTenant?.name || previewInfo?.name || "Espaço para eventos";
+  const logo = publicTenant?.logo_url || previewInfo?.logo_url || null;
+  const waHref = whatsappDigits && design.whatsapp_button ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent("Olá! Quero agendar uma visita ao espaço.")}` : null;
+
+  // Calendário do mês
+  const today = startOfDay(new Date());
+  const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
+  const monthCells = useMemo(() => {
+    const first = startOfMonth(cursor);
+    const cells: (Date | null)[] = Array.from({ length: first.getDay() }, () => null);
+    for (let d = 1; d <= endOfMonth(cursor).getDate(); d++) cells.push(new Date(cursor.getFullYear(), cursor.getMonth(), d, 12));
+    return cells;
+  }, [cursor]);
+  const minMonth = startOfMonth(today);
+  const nextOpen = useMemo(() => {
+    for (let i = 0; i < 120; i++) { const d = addDays(today, i); if (!isDateDisabled(d)) return d; }
+    return null;
+  }, [isDateDisabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (tenantSlug && !isPreview && tenantNotFound) return <PublicNotFound />;
+  if (tenantSlug && !isPreview && (tenantLoading || !publicTenant || !fontReady)) return <SiteLoading look={readSiteLook(tenantSlug)} />;
+
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const panel = "border border-black/[0.06] bg-white p-4 shadow-sm sm:p-5";
+  const inputCls = "h-12 w-full rounded-2xl border border-black/10 bg-white px-3 text-[16px] outline-none focus:border-[var(--sp)] focus:ring-2 focus:ring-[color-mix(in_oklab,var(--sp)_25%,transparent)]";
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7]" style={{ '--primary': hexToHsl(primaryColor), '--ring': hexToHsl(primaryColor) } as React.CSSProperties}>
-      {/* Decorative top gradient */}
-      <div className="absolute inset-x-0 top-0 h-72 pointer-events-none" style={{ background: `linear-gradient(to bottom, ${primaryColor}0D, transparent)` }} />
+    <div className="min-h-screen" style={{ ...(vars as React.CSSProperties), background: "var(--sbg)" }}>
+      <SiteTopBar name={name} logo={logo} subtitle="Agende sua visita" whatsappHref={waHref} />
 
-      {/* Header */}
-      {publicTenant ? (
-        <PublicPageHeader
-          tenant={publicTenant}
-          branding={branding}
-          title="Agendar Visita"
-          subtitle="Escolha o melhor dia e horário para conhecer o espaço"
-        />
-      ) : (
-      <header className="relative bg-white/90 backdrop-blur-md border-b border-stone-100 sticky top-0 z-20">
-        <div className="max-w-md mx-auto px-5 py-4 flex items-center gap-3.5">
-          <img src="/images/logo.png" alt={publicTenant?.name || 'Logo'} className="h-11 w-11 rounded-2xl object-cover shadow-sm ring-1 ring-stone-100" />
-          <div>
-            <h1 className="text-base font-bold tracking-tight" style={{ color: primaryColor }}>{publicTenant?.name || 'Agendar Visita'}</h1>
-            <p className="text-[11px] text-stone-400 font-medium tracking-wide uppercase">Agende sua visita</p>
-          </div>
-        </div>
-      </header>
-      )}
-
-      <div className="relative max-w-md mx-auto px-5 pt-6 pb-10 space-y-5">
-
-        {step === "date" && <PublicGallery items={normalizeGallery(publicTenant?.settings)} name={publicTenant?.name} color={primaryColor} />}
-
-        {/* Success */}
-        {step === "success" && confirmData && (
-          <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className="bg-white rounded-3xl shadow-xl shadow-emerald-500/5 border border-emerald-100 overflow-hidden">
-              <div className="bg-gradient-to-br from-emerald-50 to-emerald-100/50 px-6 pt-8 pb-6 text-center">
-                <div className="mx-auto w-16 h-16 bg-white rounded-2xl shadow-lg shadow-emerald-200/50 flex items-center justify-center mb-4">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-                </div>
-                <h2 className="text-xl font-bold text-stone-800">Visita confirmada!</h2>
-                <p className="text-sm text-stone-500 mt-1">Tudo certo, esperamos você</p>
-              </div>
-              <div className="px-6 py-5 space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center"><User className="w-4 h-4" style={{ color: primaryColor }} /></div>
-                  <span className="text-sm font-semibold text-stone-800">{confirmData.clientName}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center"><CalendarDays className="w-4 h-4" style={{ color: primaryColor }} /></div>
-                  <span className="text-sm text-stone-600 capitalize">{format(new Date(confirmData.visitDate + "T12:00:00"), "EEEE, dd 'de' MMMM", { locale: ptBR })}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-stone-50 flex items-center justify-center"><Clock className="w-4 h-4" style={{ color: primaryColor }} /></div>
-                  <span className="text-sm text-stone-600">{confirmData.visitTime}h</span>
+      <main className="mx-auto max-w-md px-4 pb-10 pt-5 lg:max-w-6xl lg:px-8 lg:pt-8">
+        <div className={step === "success" ? "mx-auto max-w-xl" : "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-10"}>
+          {/* Coluna da esquerda (no computador): convite e fotos */}
+          {step !== "success" && (
+            <div className="space-y-3 lg:sticky lg:top-24">
+              <div className="relative overflow-hidden p-5 text-white" style={{ borderRadius: "var(--sr)", background: "linear-gradient(135deg, var(--sp), color-mix(in oklab, var(--sp) 70%, black))" }}>
+                <span className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" aria-hidden />
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white/75"><Sparkles className="h-3.5 w-3.5" /> Agendamento online</p>
+                <h1 className="mt-2 text-[24px] font-extrabold leading-tight text-white lg:text-[30px]" style={{ fontFamily: "var(--sfont)" }}>{bookingSettings.headline}</h1>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/85">{bookingSettings.description}</p>
+                <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-semibold">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1"><MapPin className="h-3.5 w-3.5" /> Presencial</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1"><Clock className="h-3.5 w-3.5" /> {durationLabel}</span>
+                  {bookingSettings.is_free && <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1"><CheckCircle2 className="h-3.5 w-3.5" /> Gratuito</span>}
                 </div>
               </div>
-            </div>
-            {whatsappDigits && <a
-              href={`https://wa.me/${whatsappDigits}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full bg-[#25D366] text-white py-3.5 rounded-2xl font-semibold text-sm shadow-lg shadow-emerald-500/20 hover:brightness-105 transition-all active:scale-[0.98]"
-            >
-              Falar pelo WhatsApp
-            </a>}
-
-            {/* Reschedule / Cancel notice */}
-            {whatsappDigits && <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4 text-center space-y-1.5">
-              <p className="text-xs font-semibold text-amber-800">Precisa remarcar ou cancelar?</p>
-              <p className="text-[11px] text-amber-700 leading-relaxed">
-                Entre em contato pelo WhatsApp:{" "}
-                <a href={`https://wa.me/${whatsappDigits}?text=Olá! Preciso remarcar/cancelar minha visita agendada.`} target="_blank" rel="noopener noreferrer" className="font-bold underline">{whatsappDisplay}</a>
-              </p>
-            </div>}
-          </div>
-        )}
-
-        {step !== "success" && (
-          <>
-            {/* Hero banner */}
-            <div className="rounded-3xl p-5 text-white relative overflow-hidden"
-                 style={{ background: `linear-gradient(135deg, ${cardColor}, ${cardColor}dd)` }}>
-              <div className="absolute -right-6 -top-6 w-28 h-28 bg-white/5 rounded-full" />
-              <div className="absolute -right-2 -bottom-8 w-20 h-20 bg-white/5 rounded-full" />
-              <div className="relative">
-                <div className="flex items-center gap-1.5 text-white/75 text-[11px] font-semibold uppercase tracking-wider mb-2">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Agendamento online
-                </div>
-                <h2 className="text-lg font-bold leading-snug text-white">{bookingSettings.headline}</h2>
-                <p className="text-white/80 text-xs mt-1.5 leading-relaxed">
-                  {bookingSettings.description}
-                </p>
+              <ol className="hidden space-y-3 border border-black/[0.06] bg-white p-5 text-[13.5px] text-stone-600 lg:block" style={{ borderRadius: "var(--sr)" }}>
+                {["Escolha o dia e o horário que ficam melhor para você.", "Deixe seu nome e WhatsApp para confirmarmos.", `Venha conhecer o espaço${bookingSettings.is_free ? " — a visita é gratuita" : ""}.`].map((t, i) => (
+                  <li key={i} className="flex items-start gap-3">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-extrabold" style={{ background: "color-mix(in oklab, var(--sp) 14%, white)", color: "var(--sp)" }}>{i + 1}</span>
+                    <span className="pt-0.5">{t}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className={step === "date" ? "" : "hidden lg:block"}>
+                <PublicGallery items={normalizeGallery(publicTenant?.settings)} name={name} color={vars["--sp"]} />
               </div>
             </div>
+          )}
 
-            {/* Progress */}
-            <div className="flex items-center gap-1 bg-white rounded-2xl p-2 shadow-sm border border-stone-100">
-              {STEPS.map((s, i) => (
-                <div key={s} className="flex-1 relative">
-                  <button
-                    onClick={() => {
-                      if (i < currentStepIdx) {
-                        if (i === 0) { setStep("date"); setSelectedDate(undefined); }
-                        if (i === 1) setStep("time");
-                      }
-                    }}
-                    className={cn(
-                      "w-full py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5",
-                      step === s
-                        ? "text-white shadow-sm"
-                        : currentStepIdx > i
-                        ? "cursor-pointer"
-                        : "text-stone-400 bg-transparent"
-                    )}
-                    style={step === s ? { background: cardColor } : currentStepIdx > i ? { color: cardColor, background: cardSoftColor } : undefined}
-                  >
-                    {currentStepIdx > i && <CheckCircle2 className="w-3 h-3" />}
-                    {STEP_LABELS[i]}
-                  </button>
+          {/* Coluna da direita: passos */}
+          <div className={step === "success" ? "" : "mt-5 lg:mt-0"}>
+            {step !== "success" && (
+              <div className="mb-5" aria-label={`Passo ${currentStepIdx + 1} de 3: ${STEP_LABELS[currentStepIdx]}`}>
+                <div className="mx-auto flex max-w-[220px] items-center gap-1.5">
+                  {STEPS.map((st, i) => (
+                    <div key={st} className="h-[5px] flex-1 overflow-hidden rounded-full bg-black/[0.08]">
+                      <div className="h-full rounded-full transition-all duration-300" style={{ background: "var(--sp)", width: i <= currentStepIdx ? "100%" : "0%" }} />
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+                <p className="mt-2 text-center text-[12px] font-semibold text-stone-500">{STEP_LABELS[currentStepIdx]} · passo {currentStepIdx + 1} de 3</p>
+              </div>
+            )}
 
-            {/* Step 1: Date */}
+            {/* 1. Data */}
             {step === "date" && (
-              <div className="bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300">
-                <div className="px-5 pt-5 pb-2 text-center">
-                  <h2 className="text-base font-bold text-stone-800">Qual dia prefere visitar?</h2>
-                  <p className="text-xs text-stone-400 mt-0.5">Selecione {availableDaysText}</p>
+              <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <div className="text-center">
+                  <h2 className="text-[26px] font-extrabold leading-tight text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Qual dia prefere visitar?</h2>
+                  <p className="mt-1 text-[13.5px] text-stone-500">Visitas {availableDaysText === "dia disponível" ? "nos dias disponíveis" : `às ${availableDaysText.replace(/-feira/g, "s")}`}.</p>
                 </div>
-                <div className="flex justify-center px-2 pb-4">
-                  <Calendar
-                    mode="single"
-                    selected={selectedDate}
-                    onSelect={setSelectedDate}
-                    disabled={isDateDisabled}
-                    locale={ptBR}
-                    className="p-3 pointer-events-auto"
-                    fromDate={new Date()}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Step 2: Time */}
-            {step === "time" && (
-              <div className="bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300">
-                <div className="px-5 pt-5 pb-3">
-                  <h2 className="text-base font-bold text-stone-800 text-center">Escolha o horário</h2>
-                  {selectedDate && (
-                    <p className="text-xs text-stone-400 mt-0.5 text-center capitalize">
-                      {format(selectedDate, "EEEE, dd 'de' MMMM", { locale: ptBR })}
-                    </p>
-                  )}
-                </div>
-
-                <div className="px-5 pb-5">
-                  {loadingSlots ? (
-                    <div className="flex flex-col items-center justify-center py-10 gap-2">
-                      <Loader2 className="w-6 h-6 animate-spin" style={{ color: cardColor }} />
-                      <span className="text-xs text-stone-400">Verificando disponibilidade...</span>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-3 gap-2">
-                        {slots.map(slot => (
-                          <button
-                            key={slot.time}
-                            disabled={!slot.available}
-                            onClick={() => setSelectedTime(slot.time)}
-                            className={cn(
-                              "relative py-3 rounded-xl text-sm font-semibold transition-all border-2",
-                              slot.available
-                                ? selectedTime === slot.time
-                                  ? "text-white shadow-md shadow-emerald-900/10"
-                                  : "bg-white text-stone-700 border-stone-100 hover:bg-emerald-50/50 active:scale-[0.97]"
-                                : "bg-stone-50 text-stone-300 border-transparent cursor-not-allowed"
-                            )}
-                            style={slot.available && selectedTime === slot.time ? { background: cardColor, borderColor: cardColor } : undefined}
-                          >
-                            {slot.time}
-                            {!slot.available && <span className="absolute inset-0 flex items-center justify-center"><span className="w-8 h-px bg-stone-300 rotate-[-20deg]" /></span>}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-4 mt-3 px-1">
-                        <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-                          <span className="w-2.5 h-2.5 rounded-full bg-white border-2 border-stone-200" /> Disponível
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-                          <span className="w-2.5 h-2.5 rounded-full bg-stone-200" /> Ocupado
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-                          <span className="w-2.5 h-2.5 rounded-full" style={{ background: cardColor }} /> Selecionado
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <div className="flex gap-2.5 px-5 pb-5">
-                  <Button variant="outline" onClick={() => { setStep("date"); setSelectedDate(undefined); }} className="flex-1 rounded-xl h-11">
-                    Voltar
-                  </Button>
-                  <Button
-                    onClick={() => selectedTime && setStep("form")}
-                    disabled={!selectedTime}
-                    className="flex-1 rounded-xl h-11 text-white shadow-md shadow-emerald-900/10"
-                    style={{ background: cardColor }}
-                  >
-                    Continuar <ChevronRight className="w-4 h-4 ml-1" />
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* Step 3: Form */}
-            {step === "form" && (
-              <div className="bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300">
-                {/* Summary badge */}
-                <div className="mx-5 mt-5 mb-4 flex items-center gap-3 bg-emerald-50/70 rounded-xl px-4 py-2.5 border border-emerald-100">
-                  <CalendarHeart className="w-5 h-5 shrink-0" style={{ color: cardColor }} />
-                  <div className="text-xs">
-                    <span className="font-semibold text-stone-700 capitalize">
-                      {selectedDate && format(selectedDate, "EEEE, dd/MM", { locale: ptBR })}
+                {nextOpen && (
+                  <div className="flex items-center gap-3 border bg-white p-3" style={{ borderRadius: "var(--sr)", borderColor: "color-mix(in oklab, var(--sp) 35%, transparent)" }}>
+                    <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-white" style={{ background: "var(--sp)" }}>
+                      <span className="text-[9px] font-bold uppercase leading-none opacity-85">{format(nextOpen, "MMM", { locale: ptBR }).replace(".", "")}</span>
+                      <span className="text-[19px] font-extrabold leading-none">{nextOpen.getDate()}</span>
                     </span>
-                    <span className="text-stone-400 mx-1.5">•</span>
-                    <span className="font-semibold" style={{ color: cardColor }}>{selectedTime}h</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wide" style={{ color: "var(--sp)" }}>Próximo dia de visita</p>
+                      <p className="truncate text-[15px] font-bold text-stone-900">{cap(format(nextOpen, "EEEE, d 'de' MMM", { locale: ptBR }))}</p>
+                    </div>
+                    <button type="button" onClick={() => setSelectedDate(nextOpen)} className="flex min-h-[40px] shrink-0 items-center gap-0.5 rounded-full px-3.5 text-[13.5px] font-bold" style={{ background: "var(--sp)", color: "var(--sp-on)" }}>
+                      Quero <ChevronRight className="h-4 w-4" />
+                    </button>
                   </div>
-                </div>
-
-                {error && (
-                  <div className="mx-5 bg-red-50 border border-red-100 rounded-xl px-4 py-2.5 text-sm text-red-600 font-medium">{error}</div>
                 )}
-
-                <div className="px-5 pb-5 space-y-3.5">
-                  <div>
-                    <Label htmlFor="name" className="text-xs font-semibold text-stone-600">Nome completo *</Label>
-                    <div className="relative mt-1.5">
-                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-300" />
-                      <Input id="name" value={name} onChange={e => setName(e.target.value)} placeholder="Seu nome completo" className="pl-10 h-11 rounded-xl bg-stone-50/50 border-stone-200 focus:bg-white" />
-                    </div>
+                <section className={panel} style={{ borderRadius: "var(--sr)" }}>
+                  <div className="mb-3 flex items-center justify-between">
+                    <button type="button" onClick={() => setCursor(addMonths(cursor, -1))} disabled={cursor <= minMonth} aria-label="Mês anterior" className="grid h-11 w-11 place-items-center rounded-2xl border border-black/[0.08] disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
+                    <p className="flex-1 text-center text-[18px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>{cap(format(cursor, "MMMM 'de' yyyy", { locale: ptBR }))}</p>
+                    <button type="button" onClick={() => setCursor(addMonths(cursor, 1))} aria-label="Próximo mês" className="grid h-11 w-11 place-items-center rounded-2xl border border-black/[0.08]"><ChevronRight className="h-5 w-5" /></button>
                   </div>
-
-                  <div>
-                    <Label htmlFor="phone" className="text-xs font-semibold text-stone-600">Telefone *</Label>
-                    <div className="relative mt-1.5">
-                      <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-300" />
-                      <Input id="phone" value={phone} onChange={e => setPhone(phoneMask(e.target.value))} placeholder="(00) 00000-0000" className="pl-10 h-11 rounded-xl bg-stone-50/50 border-stone-200 focus:bg-white" />
-                    </div>
+                  <div className="grid grid-cols-7 gap-1 text-center">
+                    {["D", "S", "T", "Q", "Q", "S", "S"].map((w, i) => <span key={i} className="pb-1 text-[11px] font-bold text-stone-400">{w}</span>)}
+                    {monthCells.map((d, i) => {
+                      if (!d) return <span key={`e${i}`} />;
+                      const off = isDateDisabled(d);
+                      const sel = selectedDate && format(selectedDate, "yyyy-MM-dd") === format(d, "yyyy-MM-dd");
+                      return (
+                        <button key={d.toISOString()} type="button" disabled={off} onClick={() => setSelectedDate(d)}
+                                aria-label={`${format(d, "d 'de' MMMM", { locale: ptBR })}${off ? ": sem visitas" : ""}`}
+                                className="flex aspect-square items-center justify-center rounded-xl text-[14px] font-bold transition active:scale-95"
+                                style={sel ? { background: "var(--sp)", color: "var(--sp-on)" }
+                                  : !off ? { background: "color-mix(in oklab, var(--sp) 9%, white)", color: "#1c1917", boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--sp) 22%, transparent)" }
+                                  : { color: "#d6d3d1" }}>
+                          {d.getDate()}
+                        </button>
+                      );
+                    })}
                   </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', width: '100%' }}>
-                    <div className="min-w-0 overflow-hidden">
-                      <Label htmlFor="interestDate" className="text-xs font-semibold text-stone-600">Data do evento</Label>
-                      <div className="relative mt-1.5">
-                        <CalendarDays className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-300 pointer-events-none z-10" />
-                        <Input id="interestDate" type="date" value={interestDate} onChange={e => setInterestDate(e.target.value)} className="pl-10 h-11 rounded-xl bg-stone-50/50 border-stone-200 focus:bg-white text-sm w-full box-border" />
-                      </div>
-                    </div>
-                    <div className="min-w-0 overflow-hidden">
-                      <Label htmlFor="guests" className="text-xs font-semibold text-stone-600">Nº de pessoas</Label>
-                      <div className="relative mt-1.5">
-                        <Users className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-300 pointer-events-none z-10" />
-                        <Input id="guests" type="number" min="1" value={guestCount} onChange={e => setGuestCount(e.target.value)} placeholder="Ex: 100" className="pl-10 h-11 rounded-xl bg-stone-50/50 border-stone-200 focus:bg-white w-full box-border" />
-                      </div>
-                    </div>
+                  <div className="mt-3 flex items-center justify-center gap-4 text-[11px] font-semibold text-stone-500">
+                    <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: "color-mix(in oklab, var(--sp) 35%, white)" }} />Dia de visita</span>
+                    <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-stone-200" />Sem visitas</span>
                   </div>
+                </section>
+              </div>
+            )}
 
-                  <div>
-                    <Label htmlFor="eventType" className="text-xs font-semibold text-stone-600">Tipo de evento</Label>
-                    <div className="mt-1.5">
-                      <Select value={eventType} onValueChange={setEventType}>
-                        <SelectTrigger className="h-11 rounded-xl bg-stone-50/50 border-stone-200 focus:bg-white">
-                          <div className="flex items-center gap-2">
-                            <PartyPopper className="w-4 h-4 text-stone-300" />
-                            <SelectValue placeholder="Selecione o tipo de evento" />
-                          </div>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {EVENT_TYPES_OPTIONS.map((t) => (
-                            <SelectItem key={t} value={t}>{t}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <Label htmlFor="notes" className="text-xs font-semibold text-stone-600">Observações</Label>
-                    <Textarea id="notes" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Preferências, detalhes..." className="mt-1.5 rounded-xl bg-stone-50/50 border-stone-200 focus:bg-white resize-none" rows={2} />
-                  </div>
+            {/* 2. Horário */}
+            {step === "time" && (
+              <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <div className="text-center">
+                  <h2 className="text-[26px] font-extrabold leading-tight text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Escolha o horário</h2>
+                  {selectedDate && <p className="mt-1 text-[13.5px] text-stone-500">{cap(format(selectedDate, "EEEE, d 'de' MMMM", { locale: ptBR }))}</p>}
                 </div>
+                <section className={panel} style={{ borderRadius: "var(--sr)" }}>
+                  {loadingSlots ? (
+                    <p className="flex items-center justify-center gap-2 py-10 text-[13px] text-stone-400"><Loader2 className="h-5 w-5 animate-spin" style={{ color: "var(--sp)" }} /> Vendo os horários livres…</p>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2">
+                      {slots.map((sl) => {
+                        const on = selectedTime === sl.time;
+                        return (
+                          <button key={sl.time} type="button" disabled={!sl.available} onClick={() => setSelectedTime(sl.time)} aria-pressed={on}
+                                  className="h-12 rounded-2xl border text-[15px] font-bold transition active:scale-[0.97] disabled:cursor-not-allowed disabled:line-through disabled:opacity-40"
+                                  style={on ? { background: "var(--sp)", borderColor: "var(--sp)", color: "var(--sp-on)" } : { borderColor: "rgba(0,0,0,.1)", color: "#292524", background: "#fff" }}>
+                            {sl.time}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
 
-                <div className="flex gap-2.5 px-5 pb-5">
-                  <Button variant="outline" onClick={() => setStep("time")} className="flex-1 rounded-xl h-12">
-                    Voltar
-                  </Button>
-                  <Button onClick={handleSubmit} disabled={submitting}
-                          className="flex-1 rounded-xl h-12 text-white shadow-lg shadow-emerald-900/10 text-sm font-semibold"
-                          style={{ background: cardColor }}>
-                    {submitting ? <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Agendando...</> : "Confirmar agendamento"}
-                  </Button>
+            {/* 3. Dados */}
+            {step === "form" && (
+              <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <div className="text-center">
+                  <h2 className="text-[26px] font-extrabold leading-tight text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Seus dados</h2>
+                  <p className="mt-1 text-[13.5px] text-stone-500">
+                    {selectedDate && cap(format(selectedDate, "EEEE, d 'de' MMMM", { locale: ptBR }))} · <b style={{ color: "var(--sp)" }}>{selectedTime}h</b>
+                  </p>
                 </div>
+                {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] font-semibold text-red-700">{error}</p>}
+                <section className={`${panel} space-y-3`} style={{ borderRadius: "var(--sr)" }}>
+                  <label className="block"><span className="mb-1 block text-[13px] font-bold text-stone-600">Nome completo *</span>
+                    <input value={name_} onChange={(e) => setName(e.target.value)} placeholder="Seu nome completo" autoComplete="name" className={inputCls} /></label>
+                  <label className="block"><span className="mb-1 block text-[13px] font-bold text-stone-600">WhatsApp *</span>
+                    <input value={phone} onChange={(e) => setPhone(phoneMask(e.target.value))} placeholder="(00) 00000-0000" inputMode="tel" autoComplete="tel" className={inputCls} /></label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block min-w-0"><span className="mb-1 block text-[13px] font-bold text-stone-600">Data do evento</span>
+                      <input type="date" value={interestDate} onChange={(e) => setInterestDate(e.target.value)} className={inputCls} /></label>
+                    <label className="block min-w-0"><span className="mb-1 block text-[13px] font-bold text-stone-600">Convidados</span>
+                      <input type="number" min="1" inputMode="numeric" value={guestCount} onChange={(e) => setGuestCount(e.target.value)} placeholder="Ex.: 100" className={inputCls} /></label>
+                  </div>
+                  <label className="block"><span className="mb-1 block text-[13px] font-bold text-stone-600">Tipo de evento</span>
+                    <select value={eventType} onChange={(e) => setEventType(e.target.value)} className={`${inputCls} appearance-none bg-[length:16px] bg-[right_14px_center] bg-no-repeat pr-10`}
+                            style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
+                      <option value="">Selecione</option>
+                      {EVENT_TYPES_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select></label>
+                  <label className="block"><span className="mb-1 block text-[13px] font-bold text-stone-600">Observações</span>
+                    <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Preferências, dúvidas…" className={`${inputCls} h-auto resize-none py-2.5`} /></label>
+                </section>
                 {tenantSlug && (
-                  <p className="px-5 pb-5 -mt-2 text-[11px] text-center text-stone-400 leading-relaxed">
-                    Ao confirmar, você concorda com a{" "}
-                    <a href={`${publicPath(tenantSlug)}/privacidade`} target="_blank" rel="noopener noreferrer" className="underline">política de privacidade</a>
-                    {publicTenant?.name ? ` de ${publicTenant.name}` : ""}.
+                  <p className="text-center text-[11.5px] leading-relaxed text-stone-400">
+                    Ao confirmar, você concorda com a <a href={`${publicPath(tenantSlug)}/privacidade`} target="_blank" rel="noopener noreferrer" className="underline">política de privacidade</a> de {name}.
                   </p>
                 )}
               </div>
             )}
 
-            {/* Trust indicators */}
-            <div className="flex items-center justify-center gap-4 pt-1 pb-4">
-              <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-                <MapPin className="w-3 h-3" /> Presencial
+            {/* Confirmada */}
+            {step === "success" && confirmData && (
+              <div className="space-y-3 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <section className={`${panel} text-center`} style={{ borderRadius: "var(--sr)" }}>
+                  <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl text-white" style={{ background: "var(--sp)" }}><CheckCircle2 className="h-8 w-8" /></span>
+                  <h2 className="mt-4 text-[24px] font-extrabold text-stone-900" style={{ fontFamily: "var(--sfont)" }}>Visita confirmada!</h2>
+                  <p className="mt-1 text-[14px] text-stone-500">Esperamos você, {confirmData.clientName.split(" ")[0]}.</p>
+                  <p className="mt-3 text-[15px] font-bold text-stone-800">{cap(format(new Date(confirmData.visitDate + "T12:00:00"), "EEEE, d 'de' MMMM", { locale: ptBR }))} · {confirmData.visitTime}h</p>
+                </section>
+                {whatsappDigits && (
+                  <a href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent("Olá! Preciso remarcar/cancelar minha visita agendada.")}`} target="_blank" rel="noopener noreferrer"
+                     className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] text-[15px] font-bold text-white">Remarcar ou falar pelo WhatsApp</a>
+                )}
               </div>
-              <div className="w-px h-3 bg-stone-200" />
-              <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-                <Clock className="w-3 h-3" /> {durationLabel}
-              </div>
-              {bookingSettings.is_free && (
-                <>
-                  <div className="w-px h-3 bg-stone-200" />
-                  <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-                    <CheckCircle2 className="w-3 h-3" /> Gratuito
-                  </div>
-                </>
-              )}
+            )}
+          </div>
+        </div>
+
+        <SiteFooter name={name} privacyHref={tenantSlug ? `${publicPath(tenantSlug)}/privacidade` : null} hideBranding={!!publicTenant?.settings?.hide_branding} />
+      </main>
+
+      {/* Barra inferior: voltar · resumo · continuar */}
+      {(step === "time" || step === "form") && selectedDate && (
+        <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+          <div className="mx-auto flex max-w-md items-center gap-2 rounded-full border border-black/[0.06] bg-white/90 p-2 shadow-[0_12px_40px_-12px_rgba(0,0,0,.35)] backdrop-blur-xl lg:max-w-xl">
+            <button type="button" onClick={() => { if (step === "form") setStep("time"); else { setStep("date"); setSelectedDate(undefined); } }} aria-label="Voltar" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-black/[0.05]"><ArrowLeft className="h-5 w-5" /></button>
+            <div className="min-w-0 flex-1 px-1">
+              <p className="truncate text-[11.5px] font-semibold text-stone-500">Visita</p>
+              <p className="truncate text-[16px] font-bold text-stone-900">{cap(format(selectedDate, "EEE, d 'de' MMM", { locale: ptBR }).replace(/\./g, ""))}{selectedTime ? ` · ${selectedTime}` : ""}</p>
             </div>
-          </>
-        )}
-      </div>
+            {step === "time" ? (
+              <button type="button" onClick={() => selectedTime && setStep("form")} disabled={!selectedTime} className="flex h-12 shrink-0 items-center gap-1.5 rounded-full px-5 text-[15px] font-bold disabled:opacity-45" style={{ background: "var(--sp)", color: "var(--sp-on)" }}>
+                Continuar <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <button type="button" onClick={() => { if (isPreview) { setError("Na prévia a visita não é agendada. Abra o site publicado para testar."); return; } void handleSubmit(); }} disabled={submitting}
+                      className="flex h-12 shrink-0 items-center gap-1.5 rounded-full px-5 text-[15px] font-bold disabled:opacity-45" style={{ background: "var(--sp)", color: "var(--sp-on)" }}>
+                {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> Agendando…</> : <><CalendarCheck className="h-4 w-4" /> Confirmar</>}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

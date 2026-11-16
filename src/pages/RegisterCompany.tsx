@@ -302,8 +302,8 @@ export default function RegisterCompany() {
                           <div className="space-y-1.5">
                             <label htmlFor="fc-uf" className="block text-[13px] font-semibold" style={{ color: "#344054" }}>Estado</label>
                             <select id="fc-uf" value={uf} onChange={(e) => { setUf(e.target.value); touch("uf"); }} autoComplete="address-level1"
-                                    className="block h-12 w-full rounded-2xl border bg-white px-3 text-[15px] font-semibold outline-none focus:border-[#5B50F0] focus:ring-4 focus:ring-[rgb(91_80_240/0.12)]"
-                                    style={{ borderColor: show("uf") ? "#FDA29B" : "#D0D5DD", color: uf ? "#101828" : "#98A2B3" }}>
+                                    className="block h-12 w-full appearance-none rounded-2xl border bg-white bg-[length:16px] bg-[right_12px_center] bg-no-repeat pl-3 pr-9 text-[15px] font-semibold outline-none focus:border-[#5B50F0] focus:ring-4 focus:ring-[rgb(91_80_240/0.12)]"
+                                    style={{ borderColor: show("uf") ? "#FDA29B" : "#D0D5DD", color: uf ? "#101828" : "#98A2B3", backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
                               <option value="">UF</option>
                               {UFS.map((u) => <option key={u} value={u}>{u}</option>)}
                             </select>

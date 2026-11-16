@@ -1,3 +1,4 @@
+import { toBrowserImage } from '@/lib/imageFile';
 // Ferramentas da logo do espaço, tudo no próprio navegador (a imagem não vai para nenhum serviço externo):
 // - tirar o fundo liso (branco ou de uma cor só) e salvar como PNG transparente;
 // - ler as cores principais para sugerir a cor da marca.
@@ -28,7 +29,8 @@ export interface CleanLogo {
  * Se a logo tiver um fundo liso nas bordas (ex.: branco), tira esse fundo a partir das bordas
  * (só a área ligada à borda, para não apagar partes brancas dentro do desenho) e devolve um PNG.
  */
-export async function removeSolidBackground(file: File, tolerance = 38): Promise<CleanLogo> {
+export async function removeSolidBackground(input: File, tolerance = 38): Promise<CleanLogo> {
+  const file = await toBrowserImage(input); // HEIC do iPhone vira JPEG
   const original: CleanLogo = { file, url: URL.createObjectURL(file), removed: false, alreadyTransparent: false };
   if (file.type === 'image/svg+xml') return original;
   let img: HTMLImageElement;

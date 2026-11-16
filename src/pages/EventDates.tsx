@@ -18,6 +18,8 @@ import { SiteAbout, SiteFaq, SiteHighlights, SiteIncluded, SiteInstagram, SiteLo
 import { publicPath } from "@/lib/hosts";
 import { track } from "@/lib/track";
 import { captureUtmParams, getUtmForDb } from "@/lib/utmTracker";
+import { SiteFooter, SiteLoading, readSiteLook, saveSiteLook, useFontReady } from "@/components/site/PublicShell";
+import { PublicNotFound } from "@/components/public/PublicNotFound";
 import { designVars, ensureFont, normalizeDesign, publishedDesign, type BlockId, type SiteDesign } from "@/lib/siteDesign";
 import {
   DAY_PRICE_LABELS, formatBRL, formatEventDays, normalizeGallery, normalizePublicSite, priceForDate, specialFor, holidayFor, packageAt, tenantWhatsapp,
@@ -165,7 +167,7 @@ export default function EventDates() {
   const { tenantSlug: slugParam } = useParams<{ tenantSlug?: string }>();
   const [searchParams] = useSearchParams();
   const tenantSlug = slugParam || searchParams.get("tenant") || null;
-  const { tenant: publicTenant } = useTenantPublic(tenantSlug || undefined);
+  const { tenant: publicTenant, loading: tenantLoading, notFound: tenantNotFound } = useTenantPublic(tenantSlug || undefined);
 
   // ── Prévia ao vivo: o editor manda o desenho e os ajustes do site em edição ──
   const isPreview = searchParams.get("preview") === "1";
@@ -193,6 +195,11 @@ export default function EventDates() {
   const design = previewDesign ?? publishedDesign(settings, publicTenant?.name) ?? normalizeDesign(null, publicTenant?.name);
   useEffect(() => { ensureFont(design.font); }, [design.font]);
   const vars = designVars(design, settings.primary_color);
+  // Sem "piscar": só mostra a página com o visual e a fonte do espaço já carregados
+  const fontReady = useFontReady(design.font, !!publicTenant || isPreview);
+  useEffect(() => {
+    if (publicTenant && tenantSlug) saveSiteLook(tenantSlug, { name: publicTenant.name, logo: publicTenant.logo_url || null, primary: vars["--sp"], bg: vars["--sbg"] });
+  }, [publicTenant, tenantSlug, vars["--sp"], vars["--sbg"]]);
   const name = publicTenant?.name || previewInfo?.name || "Espaço para eventos";
   const logo = publicTenant?.logo_url || previewInfo?.logo_url || null;
   const whatsapp = publicTenant ? tenantWhatsapp(publicTenant) : "";
@@ -443,7 +450,11 @@ export default function EventDates() {
     }
   };
 
+  const hasBlocks = design.blocks.some((b) => b.on);
   const slide = reduce ? {} : { initial: { opacity: 0, x: 28 * dir }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -20 * dir }, transition: { type: "spring" as const, stiffness: 320, damping: 32 } };
+
+  if (tenantSlug && !isPreview && tenantNotFound) return <PublicNotFound />;
+  if (tenantSlug && !isPreview && (tenantLoading || !publicTenant || !fontReady)) return <SiteLoading look={readSiteLook(tenantSlug)} />;
 
   // Plano Grátis (Etapa S): o site de reservas fica fora do ar; mostra só o contato do espaço
   if (!isPreview && publicTenant && (settings as any).site_enabled === false) {
@@ -471,7 +482,7 @@ export default function EventDates() {
     <div className="min-h-screen" style={{ ...(vars as React.CSSProperties), background: "var(--sbg)" }}>
       {/* Topo com o botão fixo de Mensagem */}
       <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3 lg:max-w-6xl lg:px-8">
           {logo && <img src={logo} alt="" className="h-10 w-10 rounded-xl object-cover ring-1 ring-black/5" />}
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-extrabold" style={{ color: "var(--sp)", fontFamily: "var(--sfont)" }}>{name}</p>
@@ -488,13 +499,14 @@ export default function EventDates() {
         </div>
       </header>
 
-      <main className={`mx-auto max-w-md px-4 pt-5 ${step === "data" ? "pb-16" : "pb-32"}`}>
+      <main className={`mx-auto max-w-md px-4 pt-5 lg:max-w-6xl lg:px-8 lg:pt-8 ${step === "data" ? "pb-16" : "pb-32"}`}>
         <StepDashes current={idx} />
 
         <AnimatePresence mode="wait" initial={false}>
           {/* ── 1. DATA (primeiro quadro) ── */}
           {step === "data" && (
-            <motion.div key="data" {...slide} className="space-y-3">
+            <motion.div key="data" {...slide} className={hasBlocks ? "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-10" : "lg:mx-auto lg:max-w-xl"}>
+              <div className="space-y-3 lg:sticky lg:top-24">
               <div className="text-center">
                 <h1 className="text-[26px] font-extrabold leading-tight text-stone-900" style={{ fontFamily: "var(--sfont)" }}>{design.headline}</h1>
                 <p className="mt-1 text-[13.5px] text-stone-500">Toque numa data livre para ver o valor na hora.</p>
@@ -648,16 +660,20 @@ export default function EventDates() {
                 {eventDays.length < 7 ? `Eventos: ${formatEventDays(eventDays, "long")}. ` : ""}Agenda aberta até <b>{format(endOfMonth(maxMonth), "MMMM 'de' yyyy", { locale: ptBR })}</b>.
               </p>
 
-              {/* Blocos escolhidos pelo espaço */}
-              <div className="space-y-3 pt-2">
-                {design.blocks.filter((b) => b.on).map((b) => renderBlock(b.id))}
               </div>
+
+              {/* Blocos escolhidos pelo espaço (no computador, ao lado da agenda) */}
+              {hasBlocks && (
+                <div className="space-y-3 pt-5 lg:pt-0">
+                  {design.blocks.filter((b) => b.on).map((b) => renderBlock(b.id))}
+                </div>
+              )}
             </motion.div>
           )}
 
           {/* ── 2. SEU EVENTO: horário, dias e adicionais ── */}
           {step === "evento" && date && (
-            <motion.div key="evento" {...slide}>
+            <motion.div key="evento" {...slide} className="lg:mx-auto lg:max-w-xl">
               <StepHeading title="Sobre o seu evento" subtitle={longDate(date)} />
               {site.event_hours.length > 0 && (
                 <Panel className="mb-3">
@@ -734,7 +750,7 @@ export default function EventDates() {
 
           {/* ── 3. O ESPAÇO ── */}
           {step === "espaco" && date && (
-            <motion.div key="espaco" {...slide}>
+            <motion.div key="espaco" {...slide} className="lg:mx-auto lg:max-w-xl">
               <StepHeading title="Conheça o espaço" subtitle={`${weekday}, ${rangeLabel}${hour ? ` · ${hour}` : ""}`} />
               {(() => {
                 const trust = [
@@ -789,7 +805,7 @@ export default function EventDates() {
 
           {/* ── 4. VALOR ── */}
           {step === "valor" && date && (
-            <motion.div key="valor" {...slide}>
+            <motion.div key="valor" {...slide} className="lg:mx-auto lg:max-w-xl">
               <StepHeading title="O valor da sua data" subtitle={`${weekday}, ${rangeLabel}${days === 1 ? ` de ${format(date, "yyyy")}` : ""}`} />
               {total != null ? (
                 <div className="relative overflow-hidden px-5 pb-5 pt-6 text-center shadow-lg" style={{ borderRadius: "calc(var(--sr) + 6px)", background: "linear-gradient(145deg, var(--sp), color-mix(in oklab, var(--sp) 72%, black))", color: "var(--sp-on)" }}>
@@ -831,7 +847,7 @@ export default function EventDates() {
 
           {/* ── 5. SEUS DADOS ── */}
           {step === "dados" && date && (
-            <motion.div key="dados" {...slide}>
+            <motion.div key="dados" {...slide} className="lg:mx-auto lg:max-w-xl">
               <StepHeading title="Seus dados" subtitle={canReserveOnline ? "Eles vão direto para o contrato. O endereço se completa sozinho pelo CEP." : "Para o espaço falar com você e confirmar a reserva."} />
               <Panel className="space-y-3">
                 <Field label="Nome completo"><input value={clientName} onChange={(e) => setClientName(e.target.value)} autoComplete="name" placeholder="Nome e sobrenome" className={inputCls} /></Field>
@@ -871,7 +887,7 @@ export default function EventDates() {
 
           {/* ── 6. REVISÃO ── */}
           {step === "revisao" && date && (
-            <motion.div key="revisao" {...slide}>
+            <motion.div key="revisao" {...slide} className="lg:mx-auto lg:max-w-xl">
               <StepHeading title="Confira e reserve" subtitle={canReserveOnline ? "Está tudo certo? No próximo passo você lê as regras e assina." : "Está tudo certo? Enviamos o pedido pelo WhatsApp do espaço."} />
               <Panel className="mb-3">
                 <div className="flex items-center gap-4">
@@ -953,12 +969,7 @@ export default function EventDates() {
           )}
         </AnimatePresence>
 
-        {tenantSlug && (
-          <p className="mt-8 text-center text-[11px] text-stone-400">
-            © {new Date().getFullYear()} {name} · <a href={`${publicPath(tenantSlug)}/privacidade`} className="underline-offset-2 hover:underline">Privacidade</a>
-            {!settings.hide_branding && <> · Feito com <a href="https://festcore.com.br" className="font-semibold">FestCore</a></>}
-          </p>
-        )}
+        <SiteFooter name={name} privacyHref={tenantSlug ? `${publicPath(tenantSlug)}/privacidade` : null} hideBranding={!!settings.hide_branding} />
       </main>
 
       {/* Barra inferior fixa: voltar · resumo · continuar */}
@@ -966,7 +977,7 @@ export default function EventDates() {
         {step !== "data" && date && (
           <motion.div key="bar" initial={{ y: 90, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 90, opacity: 0 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}
                       className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
-            <div className="mx-auto flex max-w-md items-center gap-2 rounded-full border border-black/[0.06] bg-white/90 p-2 shadow-[0_12px_40px_-12px_rgba(0,0,0,.35)] backdrop-blur-xl">
+            <div className="mx-auto flex max-w-md items-center gap-2 rounded-full border border-black/[0.06] bg-white/90 p-2 lg:max-w-xl shadow-[0_12px_40px_-12px_rgba(0,0,0,.35)] backdrop-blur-xl">
               <motion.button type="button" whileTap={{ scale: 0.92 }} onClick={back} aria-label="Voltar" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-black/[0.05]"><ArrowLeft className="h-5 w-5" /></motion.button>
               <div className="min-w-0 flex-1 px-1">
                 <p className="truncate text-[11.5px] font-semibold text-stone-500">

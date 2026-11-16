@@ -76,7 +76,7 @@ export function GettingStarted() {
             <li key={it.id}>
               <button type="button" onClick={it.action} disabled={it.done}
                       className="group flex h-full w-full items-center gap-3 rounded-2xl border p-3 text-left transition hover:-translate-y-0.5 disabled:hover:translate-y-0 lg:flex-col lg:items-start"
-                      style={{ borderColor: it.done ? 'rgba(18,183,106,0.25)' : 'var(--fc-border, #EAECF0)', background: it.done ? 'rgba(18,183,106,0.05)' : 'rgba(255,255,255,0.5)' }}>
+                      style={{ borderColor: it.done ? 'rgba(18,183,106,0.25)' : 'var(--fc-border, #EAECF0)', background: it.done ? 'rgba(18,183,106,0.05)' : 'var(--fc-surface)' }}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                       style={it.done ? { background: '#12B76A', color: '#fff' } : { background: 'rgba(91,80,240,0.08)', color: '#5B50F0' }}>
                   {it.done ? <Check size={17} /> : <it.icon size={17} />}

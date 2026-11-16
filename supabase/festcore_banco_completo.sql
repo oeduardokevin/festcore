@@ -6837,3 +6837,5 @@ ALTER TABLE public.hq_goals DROP CONSTRAINT IF EXISTS hq_goals_metric_check;
 ALTER TABLE public.hq_goals ADD CONSTRAINT hq_goals_metric_check CHECK (metric IN (
   'new_paying', 'active_customers', 'mrr', 'revenue_received', 'signups', 'landing_visitors',
   'leads', 'demos', 'trial_conversion', 'churn_rate', 'operating_result', 'cac', 'custom', 'qualified_leads', 'contacts'));
+-- Mercado Pago: guarda o code_verifier do PKCE durante o "Conectar Mercado Pago"
+ALTER TABLE public.mp_oauth_states ADD COLUMN IF NOT EXISTS code_verifier text;
