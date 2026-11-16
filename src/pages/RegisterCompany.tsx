@@ -10,12 +10,12 @@ import { trackTrialStart } from "@/lib/metaPixel";
 import AuthShowcase from "@/components/auth/AuthShowcase";
 import { AuthField, PasswordField, PrimaryButton } from "@/components/auth/AuthFields";
 import { OtpInput } from "@/components/auth/OtpInput";
+import { CityCombobox, StateSelect } from "@/components/form/RegionFields";
 
 // Cadastro de alta conversão: só o essencial, em 2 passos.
 // Passo 1: nome, e-mail e senha. Passo 2: nome do espaço, WhatsApp e cidade/UF.
 // CNPJ, endereço, logo e o resto ficam para o primeiro acesso (onboarding).
 
-const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const BLOCKED_DOMAINS = ["tempmail.com", "10minutemail.com", "guerrillamail.com", "mailinator.com", "trashmail.com", "yopmail.com"];
 
 function phoneMask(v: string) {
@@ -60,7 +60,6 @@ export default function RegisterCompany() {
   const [whatsapp, setWhatsapp] = useState("");
   const [city, setCity] = useState("");
   const [uf, setUf] = useState("");
-  const [cities, setCities] = useState<string[]>([]);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -84,17 +83,6 @@ export default function RegisterCompany() {
       if (user.user_metadata?.full_name) setName(user.user_metadata.full_name);
     });
   }, []);
-
-  // Sugestões de cidade da UF escolhida (IBGE). Se falhar, o campo continua livre.
-  useEffect(() => {
-    if (!uf) { setCities([]); return; }
-    const ctrl = new AbortController();
-    fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios?orderBy=nome`, { signal: ctrl.signal })
-      .then((r) => r.json())
-      .then((list: any[]) => setCities(Array.isArray(list) ? list.map((c) => c.nome) : []))
-      .catch(() => setCities([]));
-    return () => ctrl.abort();
-  }, [uf]);
 
   const errors = useMemo(() => ({
     name: name.trim().length < 3 ? "Digite seu nome completo." : "",
@@ -326,21 +314,12 @@ export default function RegisterCompany() {
                                    value={whatsapp} onChange={(e) => setWhatsapp(phoneMask(e.target.value))} onBlur={() => touch("whatsapp")}
                                    error={show("whatsapp")} valid={touched.whatsapp && !errors.whatsapp}
                                    hint="Seus clientes vão falar com você por este número." />
-                        <div className="grid grid-cols-[1fr_96px] gap-3">
-                          <AuthField label="Cidade" icon={MapPin} autoComplete="address-level2" placeholder="Sua cidade" list="fc-cities"
-                                     value={city} onChange={(e) => setCity(e.target.value)} onBlur={() => touch("city")}
-                                     error={show("city")} />
-                          <div className="space-y-1.5">
-                            <label htmlFor="fc-uf" className="block text-[13px] font-semibold" style={{ color: "#344054" }}>Estado</label>
-                            <select id="fc-uf" value={uf} onChange={(e) => { setUf(e.target.value); touch("uf"); }} autoComplete="address-level1"
-                                    className="block h-12 w-full appearance-none rounded-2xl border bg-white bg-[length:16px] bg-[right_12px_center] bg-no-repeat pl-3 pr-9 text-[15px] font-semibold outline-none focus:border-[#5B50F0] focus:ring-4 focus:ring-[rgb(91_80_240/0.12)]"
-                                    style={{ borderColor: show("uf") ? "#FDA29B" : "#D0D5DD", color: uf ? "#101828" : "#98A2B3", backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
-                              <option value="">UF</option>
-                              {UFS.map((u) => <option key={u} value={u}>{u}</option>)}
-                            </select>
-                          </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <StateSelect value={uf} error={show("uf")} onBlurField={() => touch("uf")}
+                                       onChange={(v) => { setUf(v); setCity(""); touch("uf"); }} />
+                          <CityCombobox uf={uf} value={city} onChange={setCity}
+                                        error={show("city")} onBlurField={() => touch("city")} />
                         </div>
-                        <datalist id="fc-cities">{cities.map((c) => <option key={c} value={c} />)}</datalist>
 
                         <label className="flex cursor-pointer select-none items-start gap-3 rounded-2xl p-3.5" style={{ background: "#FFFFFF", border: "1px solid #EAECF0" }}>
                           <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors"

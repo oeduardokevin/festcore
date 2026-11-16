@@ -26,6 +26,8 @@ import { FestCoreLogo } from '@/components/ui/fc-components';
 import { Sheet } from '@/components/kit/Sheet';
 import { PillTabs } from '@/components/kit/finora';
 import { AdminSupportDock, AdminSupportInbox, SupportIcon, SupportNavBadge, useAdminTickets } from '@/components/support/AdminSupport';
+import TenantsMap, { type MapPoint, type TenantsMapHandle } from '@/components/admin/TenantsMap';
+import { geocodeAddress, isBrazilCoordinate, onlyDigits, ufName } from '@/lib/brazilLocations';
 import type { SupportTicket } from '@/lib/support';
 
 // ── Tipos ─────────────────────────────────────────────────
@@ -389,290 +391,130 @@ export default function AdminPanel() {
   );
 }
 
-const normalizeCep = (cep?: string) => (cep || '').replace(/\D/g, '');
+const hasCoordinates = (tenant: Tenant) => isBrazilCoordinate(Number(tenant.latitude), Number(tenant.longitude));
 
-const isBrazilCoordinate = (lat: number, lng: number) =>
-  Number.isFinite(lat) &&
-  Number.isFinite(lng) &&
-  lat >= -34.2 &&
-  lat <= 6.0 &&
-  lng >= -74.0 &&
-  lng <= -32.0;
+const addressOf = (tenant: Tenant) => ({
+  cep: tenant.cep, street: tenant.street, number: tenant.number,
+  neighborhood: tenant.neighborhood, city: tenant.city, state: tenant.state,
+});
 
-const hasCoordinates = (tenant: Tenant) => {
-  const lat = Number(tenant.latitude);
-  const lng = Number(tenant.longitude);
-  return isBrazilCoordinate(lat, lng);
-};
+const getTenantAddressText = (tenant: Tenant) =>
+  [tenant.street, tenant.number, tenant.neighborhood, tenant.city, tenant.state, tenant.cep].filter(Boolean).join(', ');
 
-const getTenantAddressParts = (tenant: Tenant) => [
-  tenant.street,
-  tenant.number,
-  tenant.neighborhood,
-  tenant.city,
-  tenant.state,
-  tenant.cep,
-].filter(Boolean).map(String);
-
-const getTenantAddressText = (tenant: Tenant) => getTenantAddressParts(tenant).join(', ');
-
+/** Tem endereço suficiente para procurar no mapa: CEP, ou rua + cidade, ou cidade + estado. */
 const hasGeocodableAddress = (tenant: Tenant) =>
-  Boolean(tenant.cep || (tenant.street && tenant.number && tenant.city && tenant.state));
-
-const parseCoordinate = (value: unknown) => {
-  if (typeof value === 'number') return value;
-  if (typeof value === 'string') return Number(value.replace(',', '.'));
-  return Number.NaN;
-};
-
-const fromBrazilApiCep = async (cep: string) => {
-  const response = await fetch(`https://brasilapi.com.br/api/cep/v2/${cep}`, {
-    headers: { Accept: 'application/json' },
-  });
-  if (!response.ok) return null;
-
-  const data = await response.json();
-  const lat = parseCoordinate(data?.location?.coordinates?.latitude);
-  const lng = parseCoordinate(data?.location?.coordinates?.longitude);
-
-  if (isBrazilCoordinate(lat, lng)) return { lat, lng };
-  return null;
-};
-
-const fromNominatim = async (tenant: Tenant, addressOverride?: Partial<Tenant>) => {
-  const source = { ...tenant, ...addressOverride };
-  const postalcode = normalizeCep(source.cep);
-  const street = [source.street, source.number].filter(Boolean).join(' ');
-  const city = source.city || '';
-  const state = source.state || 'MG';
-
-  const structuredAttempts = [
-    { street, city, state, postalcode, country: 'Brasil' },
-    { postalcode, country: 'Brasil' },
-  ].filter(params => Object.values(params).some(Boolean));
-
-  for (const params of structuredAttempts) {
-    const search = new URLSearchParams({
-      format: 'jsonv2',
-      limit: '1',
-      countrycodes: 'br',
-      addressdetails: '1',
-      ...Object.fromEntries(Object.entries(params).filter(([, value]) => Boolean(value))),
-    });
-
-    try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?${search.toString()}`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (!response.ok) continue;
-
-      const data = await response.json();
-      const first = Array.isArray(data) ? data[0] : null;
-      const lat = parseCoordinate(first?.lat);
-      const lng = parseCoordinate(first?.lon);
-
-      if (isBrazilCoordinate(lat, lng)) return { lat, lng };
-    } catch (error) {
-      console.warn('[AdminMap] Nominatim geocoding failed:', error);
-    }
-  }
-
-  return null;
-};
-
-async function geocodeTenantAddress(tenant: Tenant): Promise<{ lat: number; lng: number } | null> {
-  const cep = normalizeCep(tenant.cep);
-
-  if (cep.length === 8) {
-    try {
-      const coords = await fromBrazilApiCep(cep);
-      if (coords) return coords;
-    } catch (error) {
-      console.warn('[AdminMap] BrasilAPI geocoding failed:', error);
-    }
-
-    try {
-      const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (response.ok) {
-        const viaCep = await response.json();
-        if (!viaCep?.erro) {
-          const coords = await fromNominatim(tenant, {
-            cep,
-            street: viaCep.logradouro || tenant.street,
-            neighborhood: viaCep.bairro || tenant.neighborhood,
-            city: viaCep.localidade || tenant.city,
-            state: viaCep.uf || tenant.state,
-          });
-          if (coords) return coords;
-        }
-      }
-    } catch (error) {
-      console.warn('[AdminMap] ViaCEP geocoding failed:', error);
-    }
-  }
-
-  return fromNominatim(tenant);
-}
+  onlyDigits(tenant.cep).length === 8 || Boolean(tenant.city && tenant.state) || Boolean(tenant.street && tenant.city);
 
 // ── ABA: Mapa ──────────────────────────────────────────────
+type Sit = 'paying' | 'trial' | 'off';
+const SIT_COLOR: Record<Sit, string> = { paying: '#12B76A', trial: '#F79009', off: '#98A2B3' };
+const SIT_LABEL: Record<Sit, string> = { paying: 'Pagante', trial: 'Teste grátis', off: 'Vencida' };
+
+const sitOf = (t: Tenant): Sit => {
+  const exp = (t as any).plan_expires_at ? new Date((t as any).plan_expires_at).getTime() : null;
+  if (['active', 'past_due'].includes(t.plan_status) && (!exp || exp > Date.now())) return 'paying';
+  if (t.plan_status === 'trial' && t.trial_ends_at && new Date(t.trial_ends_at).getTime() > Date.now()) return 'trial';
+  return 'off';
+};
+
 function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => void }) {
-  const [isGeocoding, setIsGeocoding] = useState(false);
-  const [geocodeMessage, setGeocodeMessage] = useState<string | null>(null);
-  const tenantsWithCoords = tenants.filter(hasCoordinates);
-  const tenantsMissingCoords = tenants.filter(t => !hasCoordinates(t) && hasGeocodableAddress(t));
-  const tenantsWithAddress = tenants.filter(hasGeocodableAddress);
-  const mapKey = tenantsWithCoords
-    .map(t => `${t.id}:${Number(t.latitude).toFixed(6)},${Number(t.longitude).toFixed(6)}`)
-    .join('|');
-
-  const updateCoordinates = async (forceRefresh = false) => {
-    const targets = forceRefresh ? tenantsWithAddress : tenantsMissingCoords;
-    if (targets.length === 0 || isGeocoding) return;
-
-    setIsGeocoding(true);
-    setGeocodeMessage(`Atualizando ${targets.length} localização${targets.length !== 1 ? 's' : ''}...`);
-
-    let updated = 0;
-    for (const tenant of targets) {
-      const coords = await geocodeTenantAddress(tenant);
-      if (!coords) continue;
-
-      const { error } = await (supabase as any)
-        .from('tenants')
-        .update({
-          latitude: coords.lat,
-          longitude: coords.lng,
-        })
-        .eq('id', tenant.id);
-
-      if (error) {
-        console.error('[AdminMap] Erro ao salvar coordenadas:', error);
-        continue;
-      }
-      updated += 1;
-    }
-
-    if (updated > 0) {
-      setGeocodeMessage(`${updated} localização${updated !== 1 ? 's' : ''} atualizada${updated !== 1 ? 's' : ''}.`);
-      onRefresh();
-    } else {
-      setGeocodeMessage('Não foi possível encontrar coordenadas para os endereços cadastrados.');
-    }
-
-    setIsGeocoding(false);
-  };
-
-  useEffect(() => {
-    updateCoordinates(false);
-  }, [tenantsMissingCoords.map(t => `${t.id}:${getTenantAddressText(t)}`).join('|')]);
-
-  // ── Mapa (Leaflet, mapa claro da CARTO) ──
-  type Sit = 'paying' | 'trial' | 'off';
-  const sitOf = (t: Tenant): Sit => {
-    const exp = (t as any).plan_expires_at ? new Date((t as any).plan_expires_at).getTime() : null;
-    if (['active', 'past_due'].includes(t.plan_status) && (!exp || exp > Date.now())) return 'paying';
-    if (t.plan_status === 'trial' && t.trial_ends_at && new Date(t.trial_ends_at).getTime() > Date.now()) return 'trial';
-    return 'off';
-  };
-  const SIT_COLOR: Record<Sit, string> = { paying: '#12B76A', trial: '#F79009', off: '#98A2B3' };
-  const SIT_LABEL: Record<Sit, string> = { paying: 'Pagante', trial: 'Teste grátis', off: 'Vencida' };
   const [filter, setFilter] = useState<'all' | Sit>('all');
   const [q, setQ] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
-  const mapEl = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<any>(null);
-  const LRef = useRef<any>(null);
-  const layerRef = useRef<any>(null);
-  const markers = useRef<Record<string, any>>({});
-  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const mapApi = useRef<TenantsMapHandle | null>(null);
+  const alreadyTried = useRef<Set<string>>(new Set());
 
-  const visible = useMemo(() => tenantsWithCoords.filter((t) => filter === 'all' || sitOf(t) === filter), [mapKey, filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  const located = useMemo(() => tenants.filter(hasCoordinates), [tenants]);
+  const missing = useMemo(() => tenants.filter((t) => !hasCoordinates(t) && hasGeocodableAddress(t)), [tenants]);
+  const noAddress = useMemo(() => tenants.filter((t) => !hasCoordinates(t) && !hasGeocodableAddress(t)), [tenants]);
+  const geocodable = useMemo(() => tenants.filter(hasGeocodableAddress), [tenants]);
+
+  const visible = useMemo(
+    () => located.filter((t) => filter === 'all' || sitOf(t) === filter),
+    [located, filter],
+  );
+
+  // Chave estável: só refaz os pinos quando as empresas do mapa mudam de verdade.
+  const pointsKey = visible.map((t) => `${t.id}:${Number(t.latitude).toFixed(5)},${Number(t.longitude).toFixed(5)}`).join('|');
+  const points: MapPoint[] = useMemo(() => visible.map((t) => {
+    const sit = sitOf(t);
+    return {
+      id: t.id,
+      name: t.name,
+      lat: Number(t.latitude),
+      lng: Number(t.longitude),
+      color: SIT_COLOR[sit],
+      badge: SIT_LABEL[sit],
+      subtitle: [t.city, t.state].filter(Boolean).join(' - '),
+      logoUrl: t.logo_url,
+      href: t.slug ? `/${t.slug}` : undefined,
+    };
+  }), [pointsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const listed = useMemo(() => {
     const term = q.trim().toLowerCase();
-    return visible.filter((t) => !term || t.name.toLowerCase().includes(term) || (t.city || '').toLowerCase().includes(term) || (t.state || '').toLowerCase().includes(term))
+    return visible
+      .filter((t) => !term || t.name.toLowerCase().includes(term) || (t.city || '').toLowerCase().includes(term) || (t.state || '').toLowerCase().includes(term))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [visible, q]);
+
   const byState = useMemo(() => {
     const m: Record<string, number> = {};
-    tenants.forEach((t) => { const k = (t.state || '').toUpperCase() || '—'; m[k] = (m[k] || 0) + 1; });
-    return Object.entries(m).filter(([k]) => k !== '—').sort((a, b) => b[1] - a[1]);
+    tenants.forEach((t) => { const k = (t.state || '').toUpperCase(); if (k) m[k] = (m[k] || 0) + 1; });
+    return Object.entries(m).sort((a, b) => b[1] - a[1]);
   }, [tenants]);
-  const cities = useMemo(() => new Set(tenants.filter((t) => t.city).map((t) => `${t.city}-${t.state}`)).size, [tenants]);
+  const cityCount = useMemo(() => new Set(tenants.filter((t) => t.city).map((t) => `${t.city}-${t.state}`)).size, [tenants]);
 
-  const esc = (v?: string | null) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  // Procura as coordenadas de quem tem endereço e ainda não está no mapa.
+  const locate = async (all = false) => {
+    const targets = all ? geocodable : missing.filter((t) => !alreadyTried.current.has(`${t.id}:${getTenantAddressText(t)}`));
+    if (!targets.length || busy) return;
 
-  // Cria o mapa uma vez
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!mapEl.current || mapRef.current) return;
-      const L = (await import('leaflet')).default ?? (await import('leaflet'));
-      await import('leaflet/dist/leaflet.css');
-      if (cancelled || !mapEl.current) return;
-      LRef.current = L;
-      const map = L.map(mapEl.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false }).setView([-15.78, -47.93], 4);
-      L.control.zoom({ position: 'bottomright' }).addTo(map);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '© OpenStreetMap · © CARTO', subdomains: 'abcd', maxZoom: 19,
-      }).addTo(map);
-      map.on('click', () => setSelected(null));
-      mapRef.current = map;
-      layerRef.current = L.layerGroup().addTo(map);
-      setReady(true);
-      setTimeout(() => map.invalidateSize(), 200);
-    })();
-    return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
-  }, [tenantsWithCoords.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+    setBusy(true);
+    setMessage(`Procurando ${targets.length} endereço${targets.length !== 1 ? 's' : ''} no mapa…`);
+    let saved = 0;
+    let failed = 0;
 
-  // Marcadores conforme o filtro
-  useEffect(() => {
-    const L = LRef.current, map = mapRef.current, layer = layerRef.current;
-    if (!ready || !L || !map || !layer) return;
-    layer.clearLayers();
-    markers.current = {};
-    visible.forEach((t) => {
-      const sit = sitOf(t);
-      const color = SIT_COLOR[sit];
-      const initial = esc(t.name.trim().charAt(0).toUpperCase());
-      const icon = L.divIcon({
-        className: '',
-        html: `<div style="position:relative;width:38px;height:46px">
-                 <div style="width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:0 6px 16px -4px rgba(16,24,40,.35);display:grid;place-items:center;border:2.5px solid ${color};overflow:hidden">
-                   ${t.logo_url ? `<img src="${esc(t.logo_url)}" style="width:100%;height:100%;object-fit:contain;padding:3px"/>` : `<span style="font:800 15px 'Plus Jakarta Sans',sans-serif;color:${color}">${initial}</span>`}
-                 </div>
-                 <div style="position:absolute;left:50%;bottom:0;width:10px;height:10px;transform:translateX(-50%) rotate(45deg);background:${color};border-radius:2px"></div>
-               </div>`,
-        iconSize: [38, 46], iconAnchor: [19, 46], popupAnchor: [0, -44],
-      });
-      const m = L.marker([Number(t.latitude), Number(t.longitude)], { icon, title: t.name })
-        .bindPopup(`<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:190px">
-            <p style="font-weight:800;font-size:14px;color:#101828;margin:0">${esc(t.name)}</p>
-            <p style="font-size:12px;color:#667085;margin:2px 0 8px">${esc([t.city, t.state].filter(Boolean).join(' - '))}</p>
-            <span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:${color}22;color:${color}">${SIT_LABEL[sit]}</span>
-            <a href="/${esc(t.slug)}" target="_blank" rel="noopener" style="display:block;margin-top:10px;font-size:12.5px;font-weight:700;color:#5B50F0;text-decoration:none">Ver site →</a>
-          </div>`, { closeButton: false, maxWidth: 260 })
-        .on('click', () => setSelected(t.id))
-        .addTo(layer);
-      markers.current[t.id] = m;
-    });
-    if (visible.length) {
-      const b = L.latLngBounds(visible.map((t) => [Number(t.latitude), Number(t.longitude)]));
-      map.fitBounds(b.pad(0.25), { maxZoom: 12 });
+    for (const tenant of targets) {
+      alreadyTried.current.add(`${tenant.id}:${getTenantAddressText(tenant)}`);
+      const coords = await geocodeAddress(addressOf(tenant)).catch(() => null);
+      if (!coords) { failed += 1; continue; }
+
+      const { error } = await (supabase as any)
+        .from('tenants')
+        .update({ latitude: coords.lat, longitude: coords.lng })
+        .eq('id', tenant.id);
+
+      if (error) {
+        console.error('[AdminMap] erro ao salvar coordenadas:', error);
+        failed += 1;
+        continue;
+      }
+      saved += 1;
+      // Os serviços gratuitos de busca pedem no máximo uma consulta por segundo.
+      if (targets.length > 1) await new Promise((r) => setTimeout(r, 1100));
     }
-  }, [ready, visible]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    setBusy(false);
+    if (saved > 0) {
+      setMessage(`${saved} empresa${saved !== 1 ? 's' : ''} colocada${saved !== 1 ? 's' : ''} no mapa${failed ? ` · ${failed} sem endereço encontrado` : ''}.`);
+      onRefresh();
+    } else {
+      setMessage('Nenhum endereço novo foi encontrado. Confira o CEP e a cidade em Empresas.');
+    }
+  };
+
+  useEffect(() => { void locate(false); }, [missing.map((t) => t.id).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const focus = (t: Tenant) => {
     setSelected(t.id);
-    const map = mapRef.current, m = markers.current[t.id];
-    if (!map || !m) return;
-    map.flyTo([Number(t.latitude), Number(t.longitude)], Math.max(map.getZoom(), 13), { duration: 0.6 });
-    setTimeout(() => m.openPopup(), 650);
-    if (window.innerWidth < 1024) mapEl.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    mapApi.current?.focus(t.id);
+    if (window.innerWidth < 1024) document.getElementById('fc-admin-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const countBy = (f: 'all' | Sit) => tenantsWithCoords.filter((t) => f === 'all' || sitOf(t) === f).length;
+  const countBy = (f: 'all' | Sit) => located.filter((t) => f === 'all' || sitOf(t) === f).length;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4">
@@ -680,20 +522,21 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
         <div>
           <h1 className="text-[clamp(1.7rem,6vw,2.2rem)] font-extrabold leading-tight tracking-[-.035em]" style={{ color: 'var(--fc-text-900)' }}>Mapa das empresas</h1>
           <p className="mt-1 text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>
-            {tenantsWithCoords.length} no mapa · {byState.length} {byState.length === 1 ? 'estado' : 'estados'} · {cities} {cities === 1 ? 'cidade' : 'cidades'}
+            {located.length} no mapa · {byState.length} {byState.length === 1 ? 'estado' : 'estados'} · {cityCount} {cityCount === 1 ? 'cidade' : 'cidades'}
           </p>
-          {geocodeMessage && <p className="mt-1 text-[12px]" style={{ color: isGeocoding ? 'var(--fc-primary)' : 'var(--fc-text-500)' }}>{geocodeMessage}</p>}
+          {message && <p className="mt-1 text-[12px]" style={{ color: busy ? 'var(--fc-primary)' : 'var(--fc-text-500)' }}>{message}</p>}
         </div>
-        <button type="button" onClick={() => updateCoordinates(true)} disabled={isGeocoding || tenantsWithAddress.length === 0}
+        <button type="button" onClick={() => locate(true)} disabled={busy || geocodable.length === 0}
                 className="inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[13.5px] font-bold disabled:opacity-50"
                 style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)', background: 'var(--fc-surface)' }}>
-          <RefreshCw size={15} className={isGeocoding ? 'animate-spin' : ''} /> {isGeocoding ? 'Atualizando…' : 'Atualizar localizações'}
+          <RefreshCw size={15} className={busy ? 'animate-spin' : ''} /> {busy ? 'Procurando…' : 'Atualizar localizações'}
         </button>
       </header>
 
-      {tenantsMissingCoords.length > 0 && !isGeocoding && (
+      {(missing.length > 0 || noAddress.length > 0) && !busy && (
         <p className="fc-rise rounded-2xl px-4 py-3 text-[13px]" style={{ background: 'color-mix(in oklab, var(--fc-pending) 10%, transparent)', color: 'var(--fc-text-700)' }}>
-          {tenantsMissingCoords.length} {tenantsMissingCoords.length === 1 ? 'empresa tem endereço mas ainda não foi localizada' : 'empresas têm endereço mas ainda não foram localizadas'}. Toque em “Atualizar localizações”.
+          {missing.length > 0 && <>{missing.length} com endereço ainda fora do mapa — toque em “Atualizar localizações”. </>}
+          {noAddress.length > 0 && <>{noAddress.length} sem endereço cadastrado: {noAddress.slice(0, 3).map((t) => t.name).join(', ')}{noAddress.length > 3 ? '…' : ''}.</>}
         </p>
       )}
 
@@ -702,57 +545,61 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
         { value: 'trial', label: `Em teste ${countBy('trial')}` }, { value: 'off', label: `Vencidas ${countBy('off')}` },
       ]} />
 
-      {tenantsWithCoords.length === 0 ? (
-        <section className="fc-tile fc-rise py-14 text-center">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: 'color-mix(in oklab, var(--fc-primary) 12%, transparent)', color: 'var(--fc-primary)' }}><MapPin size={26} /></span>
-          <p className="mt-3 text-[15px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Nenhuma empresa no mapa ainda</p>
-          <p className="mx-auto mt-1 max-w-sm text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Aparecem aqui as empresas que cadastram endereço com CEP em Configurações → Dados do espaço.</p>
-        </section>
-      ) : (
-        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <section className="fc-tile fc-rise relative !p-0 overflow-hidden">
-            <div ref={mapEl} className="h-[380px] w-full sm:h-[460px] lg:h-[calc(100dvh-260px)] lg:min-h-[520px]" role="region" aria-label="Mapa das empresas" />
-            <div className="pointer-events-none absolute left-3 top-3 z-[400] flex flex-wrap gap-1.5">
-              {(['paying', 'trial', 'off'] as Sit[]).map((k) => (
-                <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11.5px] font-bold shadow-sm backdrop-blur" style={{ color: '#344054' }}>
-                  <i className="h-2.5 w-2.5 rounded-full" style={{ background: SIT_COLOR[k] }} />{SIT_LABEL[k]}
-                </span>
-              ))}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section id="fc-admin-map" className="fc-tile fc-rise relative !p-0 overflow-hidden">
+          <TenantsMap points={points} onSelect={setSelected} onReady={(api) => { mapApi.current = api; }}
+                      className="h-[380px] w-full sm:h-[460px] lg:h-[calc(100dvh-260px)] lg:min-h-[520px]" />
+          <div className="pointer-events-none absolute left-3 top-3 z-[400] flex flex-wrap gap-1.5">
+            {(['paying', 'trial', 'off'] as Sit[]).map((k) => (
+              <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11.5px] font-bold shadow-sm backdrop-blur" style={{ color: '#344054' }}>
+                <i className="h-2.5 w-2.5 rounded-full" style={{ background: SIT_COLOR[k] }} />{SIT_LABEL[k]}
+              </span>
+            ))}
+          </div>
+          {located.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 z-[500] grid place-items-center p-6">
+              <div className="pointer-events-auto max-w-sm rounded-2xl bg-white/95 p-5 text-center shadow-lg backdrop-blur">
+                <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl" style={{ background: 'color-mix(in oklab, var(--fc-primary) 12%, transparent)', color: 'var(--fc-primary)' }}><MapPin size={22} /></span>
+                <p className="mt-2.5 text-[15px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Nenhuma empresa no mapa ainda</p>
+                <p className="mt-1 text-[13px]" style={{ color: 'var(--fc-text-500)' }}>
+                  Elas aparecem assim que cadastram o endereço — no primeiro acesso ou em Configurações → Dados do espaço.
+                </p>
+              </div>
             </div>
-          </section>
+          )}
+        </section>
 
-          <section className="fc-tile fc-rise flex min-h-0 flex-col lg:h-[calc(100dvh-260px)] lg:min-h-[520px]">
-            <label className="relative block">
-              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--fc-text-300)' }} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar empresa ou cidade" aria-label="Buscar empresa ou cidade"
-                     className="h-11 w-full rounded-full border bg-transparent pl-9 pr-3 text-[14px] outline-none focus:ring-2 focus:ring-[var(--fc-primary)]/30"
-                     style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }} />
-            </label>
-            <ul className="-mx-2 mt-2 max-h-[360px] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
-              {listed.length === 0 && <li className="py-8 text-center text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Nenhuma empresa encontrada.</li>}
-              {listed.map((t) => {
-                const sit = sitOf(t);
-                return (
-                  <li key={t.id}>
-                    <button type="button" onClick={() => focus(t)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-black/[0.03]"
-                            style={selected === t.id ? { background: 'color-mix(in oklab, var(--fc-primary) 8%, transparent)' } : undefined}>
-                      <span className="relative">
-                        <Avatar name={t.name} logo={t.logo_url} />
-                        <i className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white" style={{ background: SIT_COLOR[sit] }} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{t.name}</span>
-                        <span className="block truncate text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{[t.city, t.state].filter(Boolean).join(' - ') || '—'}</span>
-                      </span>
-                      <Navigation size={15} style={{ color: 'var(--fc-text-300)' }} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        </div>
-      )}
+        <section className="fc-tile fc-rise flex min-h-0 flex-col lg:h-[calc(100dvh-260px)] lg:min-h-[520px]">
+          <label className="relative block">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--fc-text-300)' }} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar empresa ou cidade" aria-label="Buscar empresa ou cidade"
+                   className="h-11 w-full rounded-full border bg-transparent pl-9 pr-3 text-[14px] outline-none focus:ring-2 focus:ring-[var(--fc-primary)]/30"
+                   style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }} />
+          </label>
+          <ul className="-mx-2 mt-2 max-h-[360px] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
+            {listed.length === 0 && <li className="py-8 text-center text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Nenhuma empresa encontrada.</li>}
+            {listed.map((t) => {
+              const sit = sitOf(t);
+              return (
+                <li key={t.id}>
+                  <button type="button" onClick={() => focus(t)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-black/[0.03]"
+                          style={selected === t.id ? { background: 'color-mix(in oklab, var(--fc-primary) 8%, transparent)' } : undefined}>
+                    <span className="relative">
+                      <Avatar name={t.name} logo={t.logo_url} />
+                      <i className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white" style={{ background: SIT_COLOR[sit] }} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{t.name}</span>
+                      <span className="block truncate text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{[t.city, t.state].filter(Boolean).join(' - ') || '—'}</span>
+                    </span>
+                    <Navigation size={15} style={{ color: 'var(--fc-text-300)' }} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
 
       {byState.length > 0 && (
         <section className="fc-tile fc-rise">
@@ -760,7 +607,7 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
           <div className="mt-3 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
             {byState.slice(0, 12).map(([uf, n]) => (
               <div key={uf} className="flex items-center gap-3">
-                <span className="w-9 shrink-0 text-[13px] font-extrabold" style={{ color: 'var(--fc-text-700)' }}>{uf}</span>
+                <span className="w-9 shrink-0 text-[13px] font-extrabold" style={{ color: 'var(--fc-text-700)' }} title={ufName(uf)}>{uf}</span>
                 <div className="fc-track flex-1"><i style={{ width: `${(n / byState[0][1]) * 100}%`, background: 'var(--fc-primary)' }} /></div>
                 <span className="w-8 text-right text-[13.5px] font-extrabold fc-num" style={{ color: 'var(--fc-text-900)' }}>{n}</span>
               </div>

@@ -24,6 +24,8 @@ import { cnpjMask, phoneMask, cepMask } from '@/lib/masks';
 import { DEFAULT_CONTRACT_RULES, DEFAULT_CONTRACT_TEMPLATE, normalizeContractHighlights, type ContractHighlight, type ContractRule } from '@/lib/contractSettings';
 import { readContractWithAI } from '@/lib/contractAi';
 import CatalogSettingsTab from '@/components/CatalogSettingsTab';
+import { CityCombobox, StateSelect } from '@/components/form/RegionFields';
+import { geocodeAddress, lookupCep, type Coords } from '@/lib/brazilLocations';
 import NotificationSettings from '@/components/settings/NotificationSettings';
 import BillingPanel from '@/components/billing/BillingPanel';
 import PaymentsTab from '@/components/settings/PaymentsTab';
@@ -368,6 +370,8 @@ function CompanyTab({ tenant, onSave }: { tenant: any; onSave: () => void }) {
   const [logoBgRemoved, setLogoBgRemoved] = useState(false);
   const [logoWorking, setLogoWorking] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Localização do endereço: vem do CEP e vai junto no salvar, para o espaço aparecer no mapa.
+  const addressCoords = useRef<Coords | null>(null);
 
 useEffect(() => {
       if (!tenant) return;
@@ -432,16 +436,16 @@ useEffect(() => {
     const clean = cep.replace(/\D/g, '');
     if (clean.length !== 8) return;
     try {
-      const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
-      const data = await res.json();
-      if (!data.erro) {
+      const info = await lookupCep(clean);
+      if (info) {
         setForm(prev => ({
           ...prev,
-          street: data.logradouro || prev.street,
-          neighborhood: data.bairro || prev.neighborhood,
-          city: data.localidade || prev.city,
-          state: data.uf || prev.state,
+          street: info.street || prev.street,
+          neighborhood: info.neighborhood || prev.neighborhood,
+          city: info.city || prev.city,
+          state: info.state || prev.state,
         }));
+        addressCoords.current = info.coords;
       }
     } catch {}
   };
@@ -511,10 +515,15 @@ if (file.size > 5 * 1024 * 1024) {
         reservation_hours: parseInt(reservationHours, 10) || 24
       };
       
-      const { data, error } = await (supabase as any).from('tenants').update({ 
-        ...rest, 
-        logo_url, 
-        settings: updatedSettings 
+      // Coordenadas do endereço (CEP ou busca), para o espaço entrar no mapa do FestCore.
+      const point = addressCoords.current
+        || (await geocodeAddress({ cep: rest.cep, street: rest.street, number: rest.number, neighborhood: rest.neighborhood, city: rest.city, state: rest.state }).catch(() => null));
+
+      const { data, error } = await (supabase as any).from('tenants').update({
+        ...rest,
+        logo_url,
+        settings: updatedSettings,
+        ...(point ? { latitude: point.lat, longitude: point.lng } : {}),
       }).eq('id', tenant.id).select();
       
       if (!error && (!data || data.length === 0)) {
@@ -675,9 +684,11 @@ if (file.size > 5 * 1024 * 1024) {
             {field('Complemento', 'complement', 'text', 'Apto, bloco... (opcional)')}
             {field('Bairro', 'neighborhood')}
           </div>
-          <div className="grid grid-cols-3 gap-4">
-            <div className="col-span-2">{field('Cidade', 'city')}</div>
-            {field('UF', 'state', 'text', 'MG')}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <StateSelect value={form.state} label="Estado"
+                         onChange={(v) => { setForm(prev => ({ ...prev, state: v, city: '' })); addressCoords.current = null; }} />
+            <CityCombobox uf={form.state} value={form.city} label="Cidade"
+                          onChange={(v) => { setForm(prev => ({ ...prev, city: v })); addressCoords.current = null; }} />
           </div>
         </div>
       </div>

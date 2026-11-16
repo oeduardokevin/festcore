@@ -21,6 +21,8 @@ import { TenantLogo } from '@/components/ui/TenantLogo';
 import { readContractWithAI } from '@/lib/contractAi';
 import { DEFAULT_CONTRACT_RULES, normalizeContractHighlights, normalizeContractRules, type ContractHighlight, type ContractRule } from '@/lib/contractSettings';
 import PhoneMock from '@/pages/landing/PhoneMock';
+import { CityCombobox, StateSelect } from '@/components/form/RegionFields';
+import { cepMask, geocodeAddress, lookupCep, onlyDigits, type Coords } from '@/lib/brazilLocations';
 import SitePreview from './SitePreview';
 import type { useOnboarding } from '@/hooks/useOnboarding';
 
@@ -128,6 +130,8 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
   const [street, setStreet] = useState<string>(t?.street || '');
   const [number, setNumber] = useState<string>(t?.number || '');
   const [neighborhood, setNeighborhood] = useState<string>(t?.neighborhood || '');
+  const [complement, setComplement] = useState<string>(t?.complement || '');
+  const [coords, setCoords] = useState<Coords | null>(null);
   const [capacity, setCapacity] = useState<string>(site.capacity ? String(site.capacity) : '');
   const [days, setDays] = useState<number[]>(site.event_days.length === 7 ? [5, 6, 0] : site.event_days);
   const [hourFrom, setHourFrom] = useState(() => (site.event_hours[0]?.match(/(\d{1,2}:\d{2})/g) || [])[0] || '12:00');
@@ -224,13 +228,20 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
   };
 
   // CEP → endereço (ViaCEP)
-  const lookupCep = async (v: string) => {
-    const d = v.replace(/\D/g, '');
+  // CEP preenche rua, bairro, cidade e estado — e já traz a localização para o mapa.
+  const fillFromCep = async (v: string) => {
+    const d = onlyDigits(v);
     if (d.length !== 8) return;
     setCepBusy(true);
     try {
-      const r = await fetch(`https://viacep.com.br/ws/${d}/json/`).then((x) => x.json());
-      if (!r?.erro) { setCity(r.localidade || city); setUf(r.uf || uf); setStreet(r.logradouro || street); setNeighborhood(r.bairro || neighborhood); }
+      const info = await lookupCep(d);
+      if (info) {
+        if (info.street) setStreet(info.street);
+        if (info.neighborhood) setNeighborhood(info.neighborhood);
+        if (info.state) setUf(info.state.toUpperCase());
+        if (info.city) setCity(info.city);
+        setCoords(info.coords);
+      }
     } catch { /* sem internet: preenche à mão */ }
     finally { setCepBusy(false); }
   };
@@ -372,38 +383,53 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
     space: {
       skippable: true, highlight: 'space', preview: true,
       onNext: () => run('space', async () => {
+        if (!uf) throw new Error('escolha o estado do seu espaço');
+        if (city.trim().length < 2) throw new Error('escolha a cidade do seu espaço');
+        if (!street.trim() || !number.trim()) throw new Error('preencha a rua e o número do seu espaço');
         if (!days.length) throw new Error('escolha pelo menos um dia de festa');
-        await saveTenant({ cep: cep.replace(/\D/g, '') || null, city: city.trim(), state: uf.trim().toUpperCase(), street: street.trim(), number: number.trim(), neighborhood: neighborhood.trim() },
-          { public_site: { event_days: days, event_hours: hourFrom && hourTo ? [`${hourFrom} às ${hourTo}`] : [], capacity: Number(capacity) || null } });
+        const address = {
+          cep: onlyDigits(cep) || null,
+          city: city.trim(),
+          state: uf.trim().toUpperCase(),
+          street: street.trim(),
+          number: number.trim(),
+          complement: complement.trim() || null,
+          neighborhood: neighborhood.trim() || null,
+        };
+        // Guarda a localização junto do endereço: é o que coloca o espaço no mapa.
+        const point = coords || (await geocodeAddress(address).catch(() => null));
+        await saveTenant(
+          { ...address, ...(point ? { latitude: point.lat, longitude: point.lng } : {}) },
+          { public_site: { event_days: days, event_hours: hourFrom && hourTo ? [`${hourFrom} às ${hourTo}`] : [], capacity: Number(capacity) || null } },
+        );
       }),
       body: (
         <div>
-          <Title title="Onde e quando" text="O cliente vê isso antes de reservar. O endereço também vai para os contratos." />
+          <Title title="Onde e quando" text="Endereço completo do espaço: vai nos contratos, no seu site e ajuda o cliente a chegar." />
           <div className="mt-6 space-y-5">
-            <div className="grid grid-cols-[140px_1fr] gap-3">
-              <Field label="CEP">
+            <div className="grid grid-cols-[150px_1fr] gap-3">
+              <Field label="CEP" hint="Preenche o resto sozinho.">
                 <div className="relative">
                   <input value={cep} inputMode="numeric" maxLength={9} placeholder="00000-000"
-                         onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 8); setCep(v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v); if (v.length === 8) lookupCep(v); }}
+                         onChange={(e) => { const v = cepMask(e.target.value); setCep(v); setCoords(null); if (onlyDigits(v).length === 8) fillFromCep(v); }}
                          className={inputCls} style={inputStyle} />
                   {cepBusy && <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-[#5B50F0]" />}
                 </div>
               </Field>
-              <div className="grid grid-cols-[1fr_72px] gap-3">
-                <Field label="Cidade"><input value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} style={inputStyle} /></Field>
-                <Field label="UF"><input value={uf} maxLength={2} onChange={(e) => setUf(e.target.value.toUpperCase())} className={`${inputCls} uppercase`} style={inputStyle} /></Field>
-              </div>
+              <Field label="Rua"><input value={street} onChange={(e) => { setStreet(e.target.value); setCoords(null); }} className={inputCls} style={inputStyle} placeholder="Rua ou avenida" /></Field>
             </div>
-            <div className="grid grid-cols-[1fr_96px] gap-3">
-              <Field label="Rua"><input value={street} onChange={(e) => setStreet(e.target.value)} className={inputCls} style={inputStyle} placeholder="Rua ou avenida" /></Field>
-              <Field label="Número"><input value={number} onChange={(e) => setNumber(e.target.value)} className={inputCls} style={inputStyle} /></Field>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Número"><input value={number} onChange={(e) => { setNumber(e.target.value); setCoords(null); }} className={inputCls} style={inputStyle} placeholder="Nº" /></Field>
+              <Field label="Complemento" hint="Opcional."><input value={complement} onChange={(e) => setComplement(e.target.value)} className={inputCls} style={inputStyle} placeholder="Galpão, bloco…" /></Field>
+              <Field label="Bairro"><input value={neighborhood} onChange={(e) => { setNeighborhood(e.target.value); setCoords(null); }} className={inputCls} style={inputStyle} /></Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Bairro"><input value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)} className={inputCls} style={inputStyle} /></Field>
-              <Field label="Capacidade" hint="Máximo de convidados.">
-                <input value={capacity} inputMode="numeric" onChange={(e) => setCapacity(e.target.value.replace(/\D/g, ''))} className={inputCls} style={inputStyle} placeholder="Ex.: 120" />
-              </Field>
+              <StateSelect tone="app" value={uf} onChange={(v) => { setUf(v); setCity(''); setCoords(null); }} />
+              <CityCombobox tone="app" uf={uf} value={city} onChange={(v) => { setCity(v); setCoords(null); }} />
             </div>
+            <Field label="Capacidade" hint="Máximo de convidados.">
+              <input value={capacity} inputMode="numeric" onChange={(e) => setCapacity(e.target.value.replace(/\D/g, ''))} className={inputCls} style={inputStyle} placeholder="Ex.: 120" />
+            </Field>
             <Field group label="Dias de festa">
               <div className="flex flex-wrap gap-2">
                 {WEEK.map(({ d, l }) => {
