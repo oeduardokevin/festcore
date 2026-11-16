@@ -37,7 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Dinheiro',
     items: [
       { screen: 'financeiro', to: '/financial', label: 'Financeiro', hint: 'Entradas, despesas e saldo do mês', icon: Wallet, feature: 'tab_financial' },
-      { screen: 'financeiro', to: '/financial-ai', label: 'Consultor com IA', hint: 'Pergunte sobre o caixa, a agenda e os clientes', icon: Sparkles },
+      { screen: 'financeiro', to: '/financial-ai', label: 'Consultor com IA', hint: 'Pergunte sobre o caixa, a agenda e os clientes', icon: Sparkles, feature: 'tab_financial_ai' },
     ],
   },
   {
@@ -49,7 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Seu site',
     items: [
-      { screen: 'site', to: '/site', label: 'Site de reservas', hint: 'Monte seu site com modelos ou com a IA, com prévia ao vivo', icon: Globe },
+      { screen: 'site', to: '/site', label: 'Site de reservas', hint: 'Monte seu site com modelos ou com a IA, com prévia ao vivo', icon: Globe, feature: 'online_booking' },
       { screen: 'site', to: '/site-metrics', label: 'Métricas do site', hint: 'Quantas pessoas visitam seu site, de onde vêm e o que fazem', icon: Activity, feature: 'site_metrics' },
     ],
   },

@@ -63,6 +63,17 @@ serve(async (req) => {
       });
     }
 
+    // Cartão no sinal só no plano Elite (ou no teste grátis)
+    if (contract.tenant_id) {
+      const { data: cardOk } = await supabase.rpc("tenant_has_feature", { p_tenant_id: contract.tenant_id, p_feature_id: "integration_mercadopago" });
+      if (cardOk !== true) {
+        return new Response(JSON.stringify({ error: "O pagamento no cartão não está disponível para este espaço. Use o Pix." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
     // Conta Mercado Pago do espaço (conectada em Configurações → Recebimentos); contas antigas por usuário ainda valem
     let { data: mpSettings } = await supabase
       .from("mercado_pago_settings")

@@ -227,11 +227,11 @@ export default function PaymentsTab() {
 
       <MethodCard i={1} icon={<CreditCard size={22} />} tone="var(--fc-receivable)" title="Cartão de crédito e débito"
                   text="Pelo Mercado Pago do seu espaço. O cliente pode parcelar e o dinheiro cai na sua conta Mercado Pago."
-                  chips={<><Chip>Taxa e prazo da sua conta Mercado Pago</Chip><Chip>Impulso e Elite</Chip></>}
+                  chips={<><Chip>Taxa e prazo da sua conta Mercado Pago</Chip><Chip>Plano Elite</Chip></>}
                   on={cardOn && !!mp?.connected} onToggle={setCardOn} toggleDisabled={!cardAllowed || !mp?.connected}>
         {!cardAllowed ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5" style={{ background: 'color-mix(in oklab, var(--fc-text-900) 4%, transparent)' }}>
-            <span className="flex items-center gap-2 text-[13.5px] font-semibold" style={{ color: 'var(--fc-text-700)' }}><Lock size={16} /> Cartão no sinal está nos planos Impulso e Elite.</span>
+            <span className="flex items-center gap-2 text-[13.5px] font-semibold" style={{ color: 'var(--fc-text-700)' }}><Lock size={16} /> Cartão no sinal está no plano Elite.</span>
             <button type="button" onClick={() => navigate(`/${tenant?.slug}/settings?tab=plan`)} className="h-11 rounded-full px-4 text-[13.5px] font-bold text-white" style={{ background: 'var(--fc-primary)' }}>Ver planos</button>
           </div>
         ) : mp === null ? (

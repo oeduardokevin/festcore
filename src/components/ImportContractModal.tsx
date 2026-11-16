@@ -180,6 +180,7 @@ export default function ImportContractModal({ open, onOpenChange, onImported }: 
         depositPercent: form.percentualSinal,
         status: "signed",
         paymentStatus: "pending",
+        source: "Importado", // contratos de antes do FestCore não contam no limite do plano
       });
 
       // Attach PDF as document

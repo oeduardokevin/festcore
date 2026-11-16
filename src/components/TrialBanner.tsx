@@ -1,69 +1,87 @@
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
 import { useTenant } from '@/contexts/TenantContext';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, Globe, X, Clock } from 'lucide-react';
 import { useState } from 'react';
 
+type Tone = 'red' | 'amber' | 'neutral';
+const TONES: Record<Tone, { bg: string; fg: string; btn: string; border: string }> = {
+  red: { bg: '#FEF3F2', fg: '#B42318', btn: '#D92D20', border: '#FECDCA' },
+  amber: { bg: '#FFFAEB', fg: '#B54708', btn: '#DC6803', border: '#FEDF89' },
+  neutral: { bg: 'var(--fc-surface, #FFFFFF)', fg: 'var(--fc-text-700, #344054)', btn: '#5B50F0', border: 'var(--fc-border, #E4E7EC)' },
+};
+
+const DAY = 86400000;
+const plural = (n: number) => `${n} dia${n === 1 ? '' : 's'}`;
+
+/**
+ * Aviso do plano no topo do app (Etapa S):
+ * - teste grátis acabando; plano no Pix perto de vencer; plano vencido (3 dias de tolerância);
+ * - plano Grátis: lembra que o site está fora do ar.
+ */
 export function TrialBanner() {
-  const { isExpiringSoon, isTrialExpired, trialDaysLeft } = usePlanFeatures();
-  const { isTrialing, tenant } = useTenant();
-  const [dismissed, setDismissed] = useState(false);
+  const { isFree, trialDaysLeft } = usePlanFeatures();
+  const { isTrialing, tenant, isPlatformAdmin } = useTenant();
+  const [dismissed, setDismissed] = useState(() => {
+    try { return sessionStorage.getItem('fc_plan_banner_off') === '1'; } catch { return false; }
+  });
+  if (!tenant || isPlatformAdmin) return null;
 
-  if (dismissed) return null;
+  const t: any = tenant;
+  const href = `/${tenant.slug}/settings?tab=plan`;
+  let tone: Tone = 'neutral';
+  let text = '';
+  let cta = 'Ver planos';
+  let canClose = true;
+  let Icon = AlertTriangle;
 
-  // Plano pago com Pix: avisa 5 dias antes de vencer
-  const tt: any = tenant;
-  if (tt?.billing_method === 'pix' && tt?.plan_status === 'active' && tt?.plan_expires_at) {
-    const left = Math.ceil((new Date(tt.plan_expires_at).getTime() - Date.now()) / 86400000);
-    if (left > 5 || left < 0) return null;
-    const red = left <= 2;
-    return (
-      <div className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-sm font-medium shrink-0"
-           style={{ background: red ? 'linear-gradient(90deg, #F63D68, #E11D48)' : 'linear-gradient(90deg, #F79009, #DC6803)', color: 'white' }} role="status">
-        <div className="flex items-center gap-2">
-          <AlertTriangle size={16} className="shrink-0" />
-          {left === 0 ? 'Seu plano vence hoje.' : `Seu plano vence em ${left} dia${left > 1 ? 's' : ''}.`} Pague com Pix para continuar usando.
-        </div>
-        <div className="flex items-center gap-3">
-          <a href={tenant?.slug ? `/${tenant.slug}/settings?tab=plan` : '/auth'}
-             className="whitespace-nowrap px-3 py-1 rounded-lg text-xs font-bold hover:opacity-90"
-             style={{ background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.4)' }}>
-            Pagar com Pix
-          </a>
-          {!red && <button onClick={() => setDismissed(true)} aria-label="Fechar aviso" className="opacity-70 hover:opacity-100"><X size={16} /></button>}
-        </div>
-      </div>
-    );
+  const expires = t.plan_expires_at ? new Date(t.plan_expires_at).getTime() : null;
+  const paid = ['active', 'past_due'].includes(t.plan_status);
+
+  if (isFree) {
+    tone = 'neutral'; Icon = Globe;
+    text = 'Você está no plano Grátis: agenda, clientes e até 3 contratos por mês. Seu site de reservas está fora do ar.';
+    cta = 'Assinar e reativar o site';
+  } else if (paid && expires && expires < Date.now()) {
+    const left = Math.max(0, Math.ceil((expires + 3 * DAY - Date.now()) / DAY));
+    tone = 'red'; canClose = false;
+    text = `Seu plano venceu. Pague em até ${plural(left)} para não voltar ao plano Grátis (o site de reservas sai do ar).`;
+    cta = t.billing_method === 'pix' ? 'Pagar com Pix' : 'Regularizar';
+  } else if (t.plan_status === 'past_due') {
+    tone = 'red'; canClose = false;
+    text = 'Não conseguimos cobrar seu cartão. Atualize o pagamento para não voltar ao plano Grátis.';
+    cta = 'Atualizar pagamento';
+  } else if (t.billing_method === 'pix' && t.plan_status === 'active' && expires) {
+    const left = Math.ceil((expires - Date.now()) / DAY);
+    if (left > 5) return null;
+    tone = left <= 2 ? 'red' : 'amber'; Icon = Clock;
+    text = left <= 0 ? 'Seu plano vence hoje.' : `Seu plano vence em ${plural(left)}.`;
+    text += ' Pague com Pix para continuar com tudo liberado.';
+    cta = 'Pagar com Pix';
+  } else if (isTrialing && trialDaysLeft > 0 && trialDaysLeft <= 3) {
+    tone = trialDaysLeft <= 1 ? 'red' : 'amber'; Icon = Clock;
+    text = `Seu teste grátis termina em ${plural(trialDaysLeft)}. Depois, sem assinar, a conta passa para o plano Grátis e o site sai do ar.`;
+    cta = 'Escolher plano';
+  } else {
+    return null;
   }
-  if (!isExpiringSoon && !isTrialExpired && !(isTrialing && trialDaysLeft <= 7)) return null;
 
-  // Trial expirado — tratado pelo TrialExpiredScreen
-  if (isTrialExpired) return null;
-
-  const urgent = isExpiringSoon; // 2 dias ou menos
+  if (dismissed && canClose) return null;
+  const c = TONES[tone];
 
   return (
-    <div className="w-full px-4 py-2.5 flex items-center justify-between text-sm font-medium shrink-0"
-         style={{
-           background: urgent
-             ? 'linear-gradient(90deg, #F63D68, #E11D48)'
-             : 'linear-gradient(90deg, #F79009, #DC6803)',
-           color: 'white',
-         }}>
-      <div className="flex items-center gap-2">
-        <AlertTriangle size={16} />
-        {urgent
-          ? `⚡ Seu trial expira em ${trialDaysLeft === 0 ? 'hoje' : `${trialDaysLeft} dia${trialDaysLeft > 1 ? 's' : ''}`}! Assine um plano para não perder o acesso.`
-          : `🕐 Seu trial gratuito termina em ${trialDaysLeft} dias.`
-        }
+    <div role="status" className="mb-4 flex flex-col gap-2 rounded-2xl border px-4 py-3 text-[13.5px] sm:flex-row sm:items-center sm:justify-between"
+         style={{ background: c.bg, borderColor: c.border, color: c.fg }}>
+      <div className="flex min-w-0 items-start gap-2.5">
+        <Icon size={17} className="mt-0.5 shrink-0" />
+        <span className="font-medium leading-snug">{text}</span>
       </div>
-      <div className="flex items-center gap-3">
-        <a href={tenant?.slug ? `/${tenant.slug}/settings?tab=plano` : "/auth"}
-           className="px-3 py-1 rounded-lg text-xs font-bold transition-all hover:opacity-90"
-           style={{ background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.4)' }}>
-          Ver Planos
+      <div className="flex shrink-0 items-center gap-2 pl-7 sm:pl-0">
+        <a href={href} className="whitespace-nowrap rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-white hover:opacity-90" style={{ background: c.btn }}>
+          {cta}
         </a>
-        {!urgent && (
-          <button onClick={() => setDismissed(true)} className="opacity-70 hover:opacity-100 transition-opacity">
+        {canClose && (
+          <button type="button" aria-label="Fechar aviso" className="rounded-lg p-1 opacity-60 hover:opacity-100"
+                  onClick={() => { try { sessionStorage.setItem('fc_plan_banner_off', '1'); } catch { /* sem storage */ } setDismissed(true); }}>
             <X size={16} />
           </button>
         )}

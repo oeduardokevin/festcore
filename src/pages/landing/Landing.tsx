@@ -31,7 +31,7 @@ const FEATURES = [
   { icon: ScanLine, title: 'Comprovante lido por IA', text: 'Tire foto do Pix e o lançamento sai pronto: valor, data e quem pagou.', tone: '#5B50F0' },
   { icon: Users, title: 'Clientes e visitas', text: 'O histórico de cada cliente e lembrete das visitas marcadas.', tone: '#F79009' },
   { icon: Bell, title: 'Avisos no celular', text: 'Instale como app e saiba na hora de cada visita, contrato e pagamento.', tone: '#EC4899' },
-  { icon: Smartphone, title: 'Cartão no sinal', text: 'O cliente paga o sinal no cartão pelo Mercado Pago do seu espaço.', tone: '#0BA5EC', plan: 'A partir do Impulso' },
+  { icon: Smartphone, title: 'Cartão no sinal', text: 'O cliente paga o sinal no cartão pelo Mercado Pago do seu espaço.', tone: '#0BA5EC', plan: 'No Elite' },
   { icon: Sparkles, title: 'Consultor com IA', text: 'Pergunte sobre o caixa, a agenda e os clientes e receba a resposta na hora.', tone: '#C026D3', plan: 'No Elite' },
 ];
 

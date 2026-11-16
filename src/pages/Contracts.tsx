@@ -29,6 +29,8 @@ import { NumericInput } from "@/components/NumericInput";
 import { DateInput } from "@/components/DateInput";
 import { FieldLabel, FieldError } from "@/components/FieldLabel";
 import ImportContractModal from "@/components/ImportContractModal";
+import { usePlanUsage } from "@/hooks/usePlanUsage";
+import { ContractUsageMeter } from "@/components/billing/ContractUsageMeter";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { AttributionBadge } from "@/components/AttributionBadge";
@@ -82,6 +84,7 @@ const emptyForm = {
 export default function Contracts() {
   const isMobile = useIsMobile();
   const { tenant } = useTenant();
+  const { usage, reload: reloadUsage } = usePlanUsage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -143,6 +146,7 @@ export default function Contracts() {
     try {
       const [c, cl] = await Promise.all([getContracts(), getClients()]);
       setContracts(c); setClients(cl);
+      reloadUsage();
     } catch {} finally {
       setPageLoading(false);
     }
@@ -362,7 +366,15 @@ export default function Contracts() {
         }
       }
       setOpen(false); await load(false);
-    } catch (e: any) { toast.error(getSafeErrorMessage(e)); }
+    } catch (e: any) {
+      const m = getSafeErrorMessage(e);
+      if (m.startsWith("Limite do plano")) {
+        toast.error("Limite de contratos do mês atingido", {
+          description: m.replace(/^Limite do plano: /, ""),
+          action: { label: "Ver planos", onClick: () => { window.location.href = `/${tenant?.slug ?? ""}/settings?tab=plan`; } },
+        });
+      } else toast.error(m);
+    }
   };
 
   const set = (field: string, value: any) => setForm((p) => ({ ...p, [field]: value }));
@@ -435,6 +447,8 @@ export default function Contracts() {
           </button>
         </div>
       </div>
+
+      <ContractUsageMeter usage={usage} />
 
       {/* Dinheiro dos contratos */}
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">

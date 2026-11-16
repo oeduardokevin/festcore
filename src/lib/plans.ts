@@ -33,6 +33,7 @@ export const PLANS: PlanInfo[] = [
       'Financeiro: entradas, despesas e saldo',
       'Leitura de comprovantes por IA: tire foto do Pix e o lançamento sai pronto',
       'Avisos no celular de visitas e pagamentos',
+      'Até 30 contratos novos por mês',
       'Até 2 usuários',
     ],
   },
@@ -48,9 +49,9 @@ export const PLANS: PlanInfo[] = [
     whyMore: [
       { title: 'Orçamentos', gain: 'envie propostas com link para o cliente aprovar' },
       { title: 'Relatórios em PDF', gain: 'financeiro do mês e locações futuras prontos em 1 clique' },
+      { title: 'Até 100 contratos novos por mês', gain: 'espaço para a temporada cheia sem travar' },
       { title: 'Até 5 usuários', gain: 'sua equipe trabalhando junto no sistema' },
       { title: 'Site sem a marca FestCore', gain: 'só a marca do seu espaço para o cliente' },
-      { title: 'Cartão de crédito no sinal', gain: 'o cliente parcela pelo Mercado Pago', soon: true },
       { title: 'Funil de interessados', gain: 'nenhum contato esquecido no WhatsApp', soon: true },
       { title: 'Pixel da Meta e Google Agenda', gain: 'anúncios mais certeiros e eventos no seu calendário', soon: true },
     ],
@@ -64,6 +65,8 @@ export const PLANS: PlanInfo[] = [
     users: 15,
     highlights: ['Tudo do Impulso, e mais:'],
     whyMore: [
+      { title: 'Contratos sem limite', gain: 'feche quantas reservas quiser no mês' },
+      { title: 'Cartão de crédito no sinal', gain: 'o cliente parcela pelo Mercado Pago', soon: true },
       { title: 'Relatório para o contador', gain: 'caixa, competência e clientes com CPF do mês, pronto para enviar' },
       { title: 'Métricas do site', gain: 'veja quantas pessoas visitam seu site, de onde vêm e quantas agendam' },
       { title: 'Consultor financeiro com IA', gain: 'pergunte sobre caixa, agenda e clientes e receba dicas com os seus números' },
@@ -94,7 +97,7 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
       { label: 'Datas livres e reserva online', values: [true, true, true] },
       { label: 'Pix do sinal na reserva', values: [true, true, true] },
       { label: 'Agendamento de visitas', values: [true, true, true] },
-      { label: 'Cartão de crédito no sinal (Mercado Pago)', hint: 'Em breve', values: [false, true, true] },
+      { label: 'Cartão de crédito no sinal (Mercado Pago)', hint: 'Em breve', values: [false, false, true] },
       { label: 'Site sem a marca FestCore', values: [false, true, true] },
       { label: 'Domínio próprio (www.seuespaco.com.br)', hint: 'Em breve', values: [false, false, true] },
     ],
@@ -102,6 +105,7 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
   {
     group: 'Contratos e clientes',
     rows: [
+      { label: 'Contratos novos por mês', hint: 'Importados não contam', values: ['30', '100', 'Sem limite'] },
       { label: 'Contrato digital assinado no celular', values: [true, true, true] },
       { label: 'Modelo de contrato personalizado', values: [true, true, true] },
       { label: 'Clientes com histórico completo', values: [true, true, true] },
@@ -154,6 +158,8 @@ export const PRICING_FAQ = [
   { q: 'Posso trocar de plano depois?', a: 'Pode, quando quiser. Ao subir de plano os recursos são liberados na hora e você paga só a diferença proporcional. Ao descer, a mudança vale na próxima renovação.' },
   { q: 'Tem fidelidade ou multa para cancelar?', a: 'Não. Você cancela quando quiser e continua usando até o fim do período já pago.' },
   { q: 'Quais as formas de pagamento?', a: 'Cartão de crédito, com renovação automática, ou Pix. No cartão a cobrança é automática todo mês (ou todo ano). No Pix você não precisa de cartão: paga 1 mês (ou 1 ano) por vez, o plano é liberado assim que o Pix cai e avisamos antes de vencer para você pagar o próximo. No plano anual você ganha 2 meses grátis nas duas formas.' },
+  { q: 'E se eu não pagar? Perco meus dados?', a: 'Não. Se o teste acabar ou o plano vencer sem pagamento, sua conta passa para o plano Grátis: agenda, clientes, visitas, financeiro simples e até 3 contratos novos por mês, com 1 usuário. Nada é apagado. O que sai do ar é o site de reservas e as funções pagas — assine de novo e tudo volta na hora. Depois do vencimento você ainda tem 3 dias de tolerância.' },
+  { q: 'Existe limite de contratos?', a: 'Sim, de contratos novos por mês: 30 no Essencial, 100 no Impulso e sem limite no Elite. Contratos importados de antes do FestCore não contam. Avisamos quando estiver perto do limite.' },
   { q: 'Posso assinar sem cartão de crédito?', a: 'Pode. Escolha "Pagar com Pix" no plano: você lê o QR Code no app do banco e o plano é liberado na hora. Não tem renovação automática, então você paga o próximo mês quando quiser, antes de vencer.' },
 ];
 

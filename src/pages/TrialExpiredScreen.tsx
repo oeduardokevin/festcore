@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Lock, LogOut, AlertTriangle, Loader2, ExternalLink } from 'lucide-react';
+import { Lock, LogOut, AlertTriangle, Loader2, ExternalLink, ArrowRight, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTenant } from '@/contexts/TenantContext';
 import { useAuth } from '@/hooks/useAuth';
@@ -8,7 +8,7 @@ import { billing, type Cycle, type PlanInfo } from '@/lib/plans';
 import { CycleToggle, Guarantees, PlanCards, type PlanAction } from '@/components/billing/PricingTable';
 
 /** Tela quando o teste grátis acabou ou o plano venceu: escolher um plano e voltar a usar. */
-export function TrialExpiredScreen() {
+export function TrialExpiredScreen({ onContinueFree }: { onContinueFree?: () => void } = {}) {
   const { tenant } = useTenant();
   const { signOut } = useAuth();
   const [cycle, setCycle] = useState<Cycle>('monthly');
@@ -57,7 +57,7 @@ export function TrialExpiredScreen() {
           <p className="mt-3 text-[15px] leading-relaxed" style={{ color: 'var(--fc-text-500)' }}>
             {pastDue
               ? <>Não conseguimos cobrar a assinatura de <b>{tenant?.name}</b>. Atualize o cartão para liberar o acesso de novo.</>
-              : <>Escolha um plano para continuar usando o FestCore em <b>{tenant?.name}</b>. Todos os seus dados — clientes, contratos e agenda — continuam guardados. Pode pagar no cartão ou no Pix, sem cartão.</>}
+              : <>Escolha um plano para continuar com tudo em <b>{tenant?.name}</b>. Se preferir, siga no <b>plano Grátis</b>: seus clientes, contratos e agenda continuam guardados, mas o site de reservas fica fora do ar. Pode pagar no cartão ou no Pix, sem cartão.</>}
           </p>
           {(pastDue || wasSubscriber) && tenant && (
             <button type="button" onClick={() => go('portal', () => billing.portal(tenant.id))} disabled={busy === 'portal'}
@@ -69,6 +69,8 @@ export function TrialExpiredScreen() {
           )}
         </motion.div>
 
+        {onContinueFree && <FreePlanCard onContinue={onContinueFree} />}
+
         {!pastDue && (
           <>
             <div className="mb-8 mt-10 flex justify-center"><CycleToggle cycle={cycle} onChange={setCycle} /></div>
@@ -78,5 +80,34 @@ export function TrialExpiredScreen() {
         )}
       </div>
     </div>
+  );
+}
+
+const FREE_YES = ['Agenda, clientes e visitas', 'Até 3 contratos novos por mês, com assinatura digital', 'Financeiro simples', '1 usuário'];
+const FREE_NO = ['Site de reservas (fica fora do ar)', 'Orçamentos, relatórios e IA'];
+
+/** Opção de seguir no plano Grátis sem perder nada. */
+function FreePlanCard({ onContinue }: { onContinue: () => void }) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}
+                className="mx-auto mt-8 max-w-2xl rounded-3xl border bg-white/80 p-5 sm:p-6"
+                style={{ borderColor: 'var(--fc-border, #E4E7EC)' }}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-[12px] font-bold uppercase tracking-wider" style={{ color: 'var(--fc-text-500)' }}>Plano Grátis · R$ 0</p>
+          <p className="mt-1 text-[17px] font-extrabold tracking-tight" style={{ color: 'var(--fc-text-900)' }}>Ainda não quer assinar?</p>
+          <p className="mt-1 text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Continue usando o básico. Assine quando quiser e tudo volta na hora.</p>
+        </div>
+        <button type="button" onClick={onContinue}
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl border px-4 text-[14px] font-bold transition hover:bg-black/[0.03]"
+                style={{ borderColor: 'var(--fc-border, #D0D5DD)', color: 'var(--fc-text-900)' }}>
+          Continuar no Grátis <ArrowRight size={16} />
+        </button>
+      </div>
+      <div className="mt-4 grid gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2">
+        {FREE_YES.map((t) => <span key={t} className="flex items-start gap-2" style={{ color: 'var(--fc-text-700, #344054)' }}><Check size={15} className="mt-0.5 shrink-0" color="#12B76A" />{t}</span>)}
+        {FREE_NO.map((t) => <span key={t} className="flex items-start gap-2" style={{ color: 'var(--fc-text-500)' }}><X size={15} className="mt-0.5 shrink-0" color="#98A2B3" />{t}</span>)}
+      </div>
+    </motion.div>
   );
 }

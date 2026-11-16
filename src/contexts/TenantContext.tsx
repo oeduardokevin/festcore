@@ -236,7 +236,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
       const { data: planData, error: planErr } = await (supabase as any)
         .from("plans")
-        .select("id, name, display_name, price_monthly, features, feature_ids, max_users, max_users_count, color, description")
+        .select("id, name, display_name, price_monthly, features, feature_ids, max_users, max_users_count, max_contracts_month, color, description")
         .eq("id", loadedTenant.plan_id)
         .maybeSingle();
 

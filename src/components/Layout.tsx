@@ -22,6 +22,8 @@ import { useTenant } from "@/contexts/TenantContext";
 import { TenantLogo } from "@/components/ui/TenantLogo";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TrialExpiredGuard } from "@/components/TrialExpiredGuard";
+import { TrialBanner } from "@/components/TrialBanner";
+import { PlanLockedPage } from "@/components/billing/PlanLockedPage";
 import { usePlanFeatures } from "@/hooks/usePlanFeatures";
 import { toast } from "sonner";
 import { OnboardingHost } from "@/components/onboarding/OnboardingHost";
@@ -86,7 +88,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
   const { tenant, isTrialing, trialDaysLeft, canScreen, loading: tenantLoading } = useTenant();
-  const { canAccess } = usePlanFeatures();
+  const { canAccess, requiredPlan } = usePlanFeatures();
   useContractNotifications();
 
   const brandSettings = parseSettings(tenant?.settings);
@@ -247,7 +249,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 : "px-6 lg:px-8 py-6"
             }`}
           >
-            {blocked ? null : children}
+            {!blocked && <TrialBanner />}
+            {blocked ? null : current && isLocked(current)
+              ? <PlanLockedPage item={current} plan={requiredPlan(current.feature!)} plansHref={tenantPath("/settings?tab=plan")} />
+              : children}
           </div>
         </main>
 

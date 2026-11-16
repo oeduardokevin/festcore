@@ -104,7 +104,7 @@ const mode = () => (STRIPE_KEY.startsWith("sk_live_") || STRIPE_KEY.startsWith("
 
 // ─────────── setup (admin) ───────────
 async function setup() {
-  const { data: plans } = await admin.from("plans").select("*").eq("is_active", true).order("sort_order");
+  const { data: plans } = await admin.from("plans").select("*").eq("is_active", true).gt("price_monthly", 0).order("sort_order"); // plano Grátis não vai para a Stripe
   const productEntries: { product: string; prices: string[] }[] = [];
   const result: Record<string, unknown>[] = [];
 
@@ -241,7 +241,7 @@ async function ensureCustomer(tenant: any, email: string) {
 }
 
 async function priceFor(planName: string, cycle: string) {
-  const { data: plan } = await admin.from("plans").select("*").eq("name", planName).eq("is_active", true).maybeSingle();
+  const { data: plan } = await admin.from("plans").select("*").eq("name", planName).eq("is_active", true).gt("price_monthly", 0).maybeSingle();
   if (!plan) throw Object.assign(new Error("Plano não encontrado."), { status: 400 });
   const price = cycle === "yearly" ? (plan as any).stripe_price_id_yearly : (plan as any).stripe_price_id_monthly;
   if (!price) throw Object.assign(new Error("A cobrança ainda está sendo configurada. Tente novamente em instantes."), { status: 503 });
@@ -319,7 +319,7 @@ Deno.serve(async (req) => {
     if (action === "pix") {
       const { user, tenant } = await loadContext(req, body.tenant_id, true);
       const cycle = body.cycle === "yearly" ? "yearly" : "monthly";
-      const { data: plan } = await admin.from("plans").select("*").eq("name", String(body.plan || "")).eq("is_active", true).maybeSingle();
+      const { data: plan } = await admin.from("plans").select("*").eq("name", String(body.plan || "")).eq("is_active", true).gt("price_monthly", 0).maybeSingle();
       if (!plan) return json({ error: "Plano não encontrado." }, 400);
       if (hasLiveSubscription(tenant) && tenant.billing_method !== "pix") {
         return json({ error: "Você já assina com cartão. Para passar para o Pix, cancele a renovação em \"Cartão, faturas e cancelamento\" e pague com Pix quando o período terminar." }, 400);

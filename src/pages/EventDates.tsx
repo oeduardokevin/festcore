@@ -445,6 +445,28 @@ export default function EventDates() {
 
   const slide = reduce ? {} : { initial: { opacity: 0, x: 28 * dir }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -20 * dir }, transition: { type: "spring" as const, stiffness: 320, damping: 32 } };
 
+  // Plano Grátis (Etapa S): o site de reservas fica fora do ar; mostra só o contato do espaço
+  if (!isPreview && publicTenant && (settings as any).site_enabled === false) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center px-5" style={{ ...(vars as React.CSSProperties), background: "var(--sbg)" }}>
+        <div className="w-full max-w-sm rounded-3xl bg-white p-7 text-center shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)] ring-1 ring-black/5">
+          {logo
+            ? <img src={logo} alt="" className="mx-auto h-16 w-16 rounded-2xl object-cover ring-1 ring-black/5" />
+            : <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-2xl font-extrabold text-white" style={{ background: "var(--sp)" }}>{name.slice(0, 1)}</span>}
+          <h1 className="mt-4 text-[20px] font-extrabold leading-tight" style={{ color: "var(--sp)", fontFamily: "var(--sfont)" }}>{name}</h1>
+          <p className="mt-2 text-[14.5px] leading-relaxed text-stone-500">As reservas pelo site estão pausadas no momento. Fale com o espaço para ver datas e valores.</p>
+          {whatsapp && (
+            <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent("Olá! Quero saber sobre datas disponíveis.")}`} target="_blank" rel="noreferrer"
+               className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold text-white" style={{ background: "#25D366" }}>
+              <MessageCircle className="h-5 w-5" /> Chamar no WhatsApp
+            </a>
+          )}
+          {address && <p className="mt-4 text-[12.5px] text-stone-400">{address}</p>}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen" style={{ ...(vars as React.CSSProperties), background: "var(--sbg)" }}>
       {/* Topo com o botão fixo de Mensagem */}

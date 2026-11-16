@@ -7,6 +7,8 @@ import { useTenant } from '@/contexts/TenantContext';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { PLANS, billing, brl, planByKey, type BillingStatus, type Cycle, type PlanInfo } from '@/lib/plans';
+import { ContractUsageMeter } from './ContractUsageMeter';
+import { usePlanUsage } from '@/hooks/usePlanUsage';
 import { ComparisonTable, CycleToggle, Guarantees, PixIcon, PlanCards, PricingFAQ, type PlanAction } from './PricingTable';
 
 const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }) : '');
@@ -33,6 +35,7 @@ export default function BillingPanel() {
   const [refundOpen, setRefundOpen] = useState(false);
   const [refundReason, setRefundReason] = useState(REFUND_REASONS[0]);
   const polling = useRef(false);
+  const { usage } = usePlanUsage();
 
   const t: any = tenant;
   const planKey = (t?.plan || (plan as any)?.name) as string | undefined;
@@ -180,7 +183,7 @@ export default function BillingPanel() {
                           ? `Pago com Pix até ${fmtDate(t?.plan_expires_at)} (${daysLeft <= 0 ? 'vence hoje' : `faltam ${daysLeft} dia${daysLeft > 1 ? 's' : ''}`}). Pague o próximo ${t?.billing_cycle === 'yearly' ? 'ano' : 'mês'} para continuar usando.`
                           : `Pago com Pix até ${fmtDate(t?.plan_expires_at)}. Sem renovação automática: avisamos antes de vencer.`)
                       : pastDue
-                      ? `O último pagamento não foi aprovado. Atualize o cartão até ${fmtDate(t?.plan_expires_at)} para não perder o acesso.`
+                      ? `O último pagamento não foi aprovado. Atualize o cartão até ${fmtDate(t?.plan_expires_at)} para não voltar ao plano Grátis.`
                       : sub?.cancel_at_period_end
                         ? `Assinatura cancelada. Você usa até ${fmtDate(sub.current_period_end)}.`
                         : sub?.status === 'trialing'
@@ -195,8 +198,8 @@ export default function BillingPanel() {
                 </>
               ) : (
                 <>
-                  <p className="text-[18px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Nenhum plano ativo</p>
-                  <p className="mt-0.5 text-[14px]" style={{ color: 'var(--fc-text-500)' }}>Escolha um plano abaixo para voltar a usar o FestCore. Seus dados continuam guardados.</p>
+                  <p className="text-[18px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Plano Grátis</p>
+                  <p className="mt-0.5 text-[14px]" style={{ color: 'var(--fc-text-500)' }}>Agenda, clientes, visitas, financeiro simples e até 3 contratos novos por mês. O site de reservas está fora do ar. Assine abaixo e tudo volta na hora — seus dados continuam guardados.</p>
                 </>
               )}
             </div>
@@ -223,6 +226,8 @@ export default function BillingPanel() {
             </div>
           )}
         </div>
+
+        {usage?.contracts_limit != null && <div className="mt-5"><ContractUsageMeter usage={usage} compact /></div>}
 
         {status?.can_refund && isOwner && (
           <div className="mt-5 flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between" style={{ background: 'var(--fc-bg)' }}>

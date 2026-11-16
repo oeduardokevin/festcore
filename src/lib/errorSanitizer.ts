@@ -10,6 +10,9 @@ export function getSafeErrorMessage(error: any): string {
 
   const msg = raw.toLowerCase();
 
+  // Limite do plano (Etapa S): a mensagem do servidor já é amigável
+  if (raw.startsWith('Limite do plano')) return raw;
+
   if (msg.includes('invalid login credentials') || msg.includes('invalid_credentials'))
     return 'E-mail ou senha incorretos.';
   if (msg.includes('email not confirmed'))
