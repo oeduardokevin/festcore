@@ -31,6 +31,7 @@ import { APP_ORIGIN, SITE_ORIGIN, crossTo, hostKind } from "@/lib/hosts";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Landing = lazy(() => import("@/pages/landing/Landing"));
+const MarketingTags = lazy(() => import("@/components/MarketingTags"));
 const Clients = lazy(() => import("@/pages/Clients"));
 const Contracts = lazy(() => import("@/pages/Contracts"));
 const Financial = lazy(() => import("@/pages/Financial"));
@@ -159,6 +160,7 @@ function LegacyPublicPath() {
 function SiteRoutes() {
   return (
     <Suspense fallback={<SiteFallback />}>
+      <Suspense fallback={null}><MarketingTags /></Suspense>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/termos" element={<LegalPage kind="termos" />} />

@@ -1,0 +1,97 @@
+/**
+ * Pixel da Meta + API de Conversões, SÓ para a apresentação do FestCore (festcore.com.br).
+ *
+ * - Nunca roda no sistema (app.festcore.com.br), nos sites dos espaços (festcore.com.br/nome-do-espaco),
+ *   nem para quem está logado, robôs ou prévias.
+ * - Só carrega depois que a pessoa aceita ("Aceitar tudo"). Sem aceite, nada é enviado à Meta.
+ * - Cada evento tem um `event_id`; o navegador e o servidor mandam o mesmo id para a Meta não contar duas vezes.
+ */
+import { hostKind } from '@/lib/hosts';
+import { slugFromPath, trackingDisabled } from '@/lib/track';
+
+export const PIXEL_ID = '4676097116043504';
+const CONSENT_KEY = 'fc-consent';
+const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/+$/, '');
+const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+
+type Fbq = ((...a: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[]; loaded?: boolean; version?: string; push?: unknown };
+type W = Window & { fbq?: Fbq; _fbq?: Fbq };
+
+export type Consent = 'all' | 'essential' | null;
+
+export function getConsent(): Consent {
+  try { const v = localStorage.getItem(CONSENT_KEY); return v === 'all' || v === 'essential' ? v : null; } catch { return null; }
+}
+export function setConsent(v: 'all' | 'essential') {
+  try { localStorage.setItem(CONSENT_KEY, v); } catch { /* sem armazenamento */ }
+  if (v === 'all') { initPixel(); pageView(); } else { removePixel(); }
+}
+
+/** Esta página é da apresentação do FestCore (e não de um espaço ou do sistema)? */
+export function isMarketingPage(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (hostKind() !== 'site') return false;
+  if (slugFromPath() !== null) return false;
+  return /^\/(planos|para\/[^/]+|seguranca)?\/?$/.test(location.pathname);
+}
+export function pixelAllowed(): boolean {
+  return isMarketingPage() && !trackingDisabled();
+}
+
+let ready = false;
+export function initPixel() {
+  if (ready || !pixelAllowed() || getConsent() !== 'all') return;
+  const w = window as W;
+  if (!w.fbq) {
+    const n: Fbq = function (...a: unknown[]) { if (n.callMethod) n.callMethod(...a); else (n.queue as unknown[]).push(a); } as Fbq;
+    if (!w._fbq) w._fbq = n;
+    n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+    w.fbq = n;
+    const s = document.createElement('script');
+    s.async = true; s.src = 'https://connect.facebook.net/en_US/fbevents.js'; s.id = 'fc-fbevents';
+    document.head.appendChild(s);
+  }
+  w.fbq!('init', PIXEL_ID);
+  ready = true;
+}
+function removePixel() {
+  ready = false;
+  try { document.getElementById('fc-fbevents')?.remove(); delete (window as W).fbq; delete (window as W)._fbq; } catch { /* nada */ }
+}
+
+const eid = () => (crypto as Crypto & { randomUUID?: () => string }).randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+function cookie(name: string): string | undefined {
+  return document.cookie.split('; ').find((c) => c.startsWith(name + '='))?.split('=')[1];
+}
+function fbc(): string | undefined {
+  const c = cookie('_fbc'); if (c) return c;
+  const id = new URLSearchParams(location.search).get('fbclid');
+  return id ? `fb.1.${Date.now()}.${id}` : undefined;
+}
+
+type Std = 'PageView' | 'ViewContent' | 'Lead';
+
+/** Evento padrão ou personalizado: Pixel no navegador + API de Conversões no servidor, com o mesmo event_id. */
+export function sendPixelEvent(name: string, custom: Record<string, unknown> = {}, standard = true) {
+  try {
+    if (!pixelAllowed() || getConsent() !== 'all') return;
+    initPixel();
+    const w = window as W;
+    const event_id = eid();
+    w.fbq?.(standard ? 'track' : 'trackCustom', name, custom, { eventID: event_id });
+    if (!URL_ || !KEY) return;
+    void fetch(`${URL_}/functions/v1/fc-capi`, {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
+      body: JSON.stringify({ event_name: name, event_id, event_source_url: location.href.split('#')[0], fbp: cookie('_fbp'), fbc: fbc(), custom_data: custom }),
+    }).catch(() => undefined);
+  } catch { /* medição nunca atrapalha o site */ }
+}
+
+export function pageView() {
+  sendPixelEvent('PageView');
+  if (/^\/(planos|para\/)/.test(location.pathname)) {
+    sendPixelEvent('ViewContent', { content_name: location.pathname.startsWith('/planos') ? 'Planos' : 'Página por tipo de espaço', content_category: location.pathname });
+  }
+}
+export type { Std };
