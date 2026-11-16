@@ -21,7 +21,8 @@ import { useTenant } from '@/contexts/TenantContext';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
 import { cnpjMask, phoneMask, cepMask } from '@/lib/masks';
-import { DEFAULT_CONTRACT_RULES, DEFAULT_CONTRACT_TEMPLATE, type ContractRule } from '@/lib/contractSettings';
+import { DEFAULT_CONTRACT_RULES, DEFAULT_CONTRACT_TEMPLATE, normalizeContractHighlights, type ContractHighlight, type ContractRule } from '@/lib/contractSettings';
+import { readContractWithAI } from '@/lib/contractAi';
 import CatalogSettingsTab from '@/components/CatalogSettingsTab';
 import NotificationSettings from '@/components/settings/NotificationSettings';
 import BillingPanel from '@/components/billing/BillingPanel';
@@ -123,13 +124,12 @@ const SECTIONS: Section[] = [
   { id: 'company', group: 'Seu espaço', title: 'Dados do espaço', text: 'Nome, WhatsApp, endereço e CNPJ', icon: Building2, tone: '#5B50F0', keywords: 'empresa nome telefone whatsapp email endereco endereço cep cnpj dados' },
   { id: 'payments', group: 'Seu espaço', title: 'Recebimentos', text: 'Pix, cartão pelo Mercado Pago e dinheiro', icon: Wallet, tone: '#12B76A', keywords: 'pix chave qr code banco cartao cartão credito crédito debito débito mercado pago conectar dinheiro especie espécie receber recebimento pagamento sinal' },
   { id: 'branding', group: 'Seu espaço', title: 'Logo, cores e redes', text: 'Marca que aparece no site e nos contratos', icon: Palette, tone: '#EC4899', keywords: 'logo marca cor cores branding instagram facebook redes sociais slogan descricao' },
-  { id: 'contract', group: 'Contratos', title: 'Modelo de contrato', text: 'Texto do contrato e regras do espaço', icon: FileText, tone: '#7A5AF8', keywords: 'contrato modelo regras clausula cláusula texto assinatura termo chaves' },
+  { id: 'contract', group: 'Contratos', title: 'Contrato e regras', text: 'Modelo do contrato e regras que o cliente aceita ao assinar', icon: FileText, tone: '#7A5AF8', keywords: 'contrato modelo regras clausula cláusula texto assinatura termo chaves' },
   { id: 'catalog', group: 'Contratos', title: 'Catálogo de itens', text: 'Adicionais e itens usados nos orçamentos', icon: Package, tone: '#F79009', keywords: 'catalogo catálogo itens adicionais orçamento orcamento produtos servicos serviços' },
   { id: 'team', group: 'Equipe e avisos', title: 'Equipe', text: 'Quem usa o sistema e o que cada um acessa', icon: Users, tone: '#12B76A', keywords: 'equipe funcionarios funcionários usuarios usuários convite acesso permissao permissão' },
   { id: 'notifications', group: 'Equipe e avisos', title: 'Notificações', text: 'Avisos no celular e horário de silêncio', icon: Bell, tone: '#EF6820', keywords: 'notificacao notificação avisos push celular silencio silêncio alerta' },
   { id: 'plan', group: 'Conta', title: 'Plano e cobrança', text: 'Seu plano, faturas, troca de plano e reembolso', icon: CreditCard, tone: '#0F1117', keywords: 'plano assinatura cobranca cobrança pagamento cartao cartão fatura reembolso cancelar anual mensal stripe' },
   { id: 'backup', group: 'Conta', title: 'Backup dos dados', text: 'Cópia automática todo dia e download em planilha', icon: DatabaseBackup, tone: '#12B76A', keywords: 'backup copia cópia seguranca segurança dados baixar exportar planilha excel restaurar' },
-  { id: 'integrations', group: 'Conta', title: 'Integrações', text: 'Google Agenda e outros', icon: Link2, tone: '#0BA5EC', keywords: 'integracao integração mercado pago google agenda calendario calendário pixel meta whatsapp conectar' },
 ];
 const GROUPS = ['Seu espaço', 'Contratos', 'Equipe e avisos', 'Conta'];
 const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -185,7 +185,7 @@ export default function Settings() {
   const tabMap: Record<string, SettingsTab> = {
     plano: 'plan', plan: 'plan', empresa: 'company', company: 'company', branding: 'branding', marca: 'branding',
     contrato: 'contract', contratos: 'contract', contract: 'contract',
-    catalogo: 'catalog', 'catálogo': 'catalog', catalog: 'catalog', integracoes: 'integrations', integrations: 'integrations',
+    catalogo: 'catalog', 'catálogo': 'catalog', catalog: 'catalog', integracoes: 'payments', integrations: 'payments',
     recebimentos: 'payments', payments: 'payments', pagamentos: 'payments', pix: 'payments', 'mercado-pago': 'payments',
     backup: 'backup', dados: 'backup', exportar: 'backup',
     equipe: 'team', team: 'team', notificacoes: 'notifications', notifications: 'notifications',
@@ -1374,6 +1374,8 @@ function ContractTab({
   const [template, setTemplate] = useState(DEFAULT_CONTRACT_TEMPLATE);
   const [footer, setFooter] = useState('');
   const [rules, setRules] = useState<ContractRule[]>(DEFAULT_CONTRACT_RULES);
+  const [highlights, setHighlights] = useState<ContractHighlight[]>([]);
+  const [notes, setNotes] = useState<string[]>([]);
   const [eventTimes, setEventTimes] = useState<ContractEventTime[]>(DEFAULT_CONTRACT_EVENT_TIMES);
   const [eventStart, setEventStart] = useState('09:00');
   const [eventEnd, setEventEnd] = useState('21:00');
@@ -1391,8 +1393,11 @@ function ContractTab({
           id: String(rule.id || `rule-${index + 1}`),
           title: String(rule.title || ''),
           description: String(rule.description || ''),
+          icon: rule.icon ? String(rule.icon) : undefined,
         }))
       : DEFAULT_CONTRACT_RULES);
+    setHighlights(normalizeContractHighlights(currentSettings));
+    setNotes(Array.isArray(currentSettings.contract_notes) ? currentSettings.contract_notes.map((n: any) => String(n || '')).filter(Boolean) : []);
     setEventTimes(Array.isArray(currentSettings.contract_event_times) && currentSettings.contract_event_times.length
       ? currentSettings.contract_event_times
           .map((item: any) => ({
@@ -1432,30 +1437,39 @@ function ContractTab({
     setEventTimes(prev => prev.filter((_, i) => i !== index));
   };
 
+  const applyAi = (r: { template: string; rules: ContractRule[]; highlights: ContractHighlight[]; notes: string[] }) => {
+    if (r.template && r.template.length > 200) setTemplate(r.template);
+    if (r.rules.length) setRules(r.rules);
+    if (r.highlights.length) setHighlights(r.highlights);
+    if (r.notes.length) setNotes(r.notes);
+  };
+
   const handleAnalyzeContract = async () => {
     if (!tenant || !contractFile) {
-      showToast('Escolha um arquivo de contrato primeiro.', 'error');
+      showToast('Escolha o PDF do contrato primeiro.', 'error');
       return;
     }
-
     setAnalyzing(true);
     try {
-      const formData = new FormData();
-      formData.append('file', contractFile);
-      formData.append('tenant_id', tenant.id);
-
-      const { data, error } = await supabase.functions.invoke('parse-contract-pdf', { body: formData });
-      if (error) throw error;
-
-      const extractedText = data?.contract_text || data?.text || data?.summary || '';
-      if (typeof extractedText === 'string' && extractedText.trim()) {
-        setTemplate(extractedText.trim());
-        showToast('Contrato lido pela IA e aplicado como modelo.');
-      } else {
-        showToast('Arquivo importado. Ajuste o modelo no campo abaixo antes de salvar.');
-      }
+      const r = await readContractWithAI(tenant.id, { file: contractFile });
+      applyAi(r);
+      showToast(`Contrato lido: ${r.rules.length} regras${r.template ? ' e o modelo' : ''}. Confira e toque em Salvar.`);
     } catch (err: any) {
-      showToast(err?.message || 'Não foi possível ler o contrato automaticamente. Você ainda pode editar o modelo manualmente.', 'error');
+      showToast(err?.message || 'Não foi possível ler o contrato. Você pode escrever as regras abaixo.', 'error');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleRulesFromText = async () => {
+    if (!tenant) return;
+    setAnalyzing(true);
+    try {
+      const r = await readContractWithAI(tenant.id, { text: template });
+      applyAi({ ...r, template: '' });
+      showToast(`Encontramos ${r.rules.length} regras no texto. Confira e toque em Salvar.`);
+    } catch (err: any) {
+      showToast(err?.message || 'Não foi possível ler o texto agora.', 'error');
     } finally {
       setAnalyzing(false);
     }
@@ -1487,6 +1501,7 @@ function ContractTab({
           id: rule.id || `rule-${Date.now()}`,
           title: rule.title.trim(),
           description: rule.description.trim(),
+          ...(rule.icon ? { icon: rule.icon } : {}),
         }))
         .filter(rule => rule.title && rule.description);
 
@@ -1500,6 +1515,8 @@ function ContractTab({
         contract_template: template || DEFAULT_CONTRACT_TEMPLATE,
         contract_footer: footer,
         contract_rules: cleanRules.length ? cleanRules : DEFAULT_CONTRACT_RULES,
+        contract_highlights: highlights.map(h => ({ ...h, title: h.title.trim(), description: h.description.trim() })).filter(h => h.title && h.description),
+        contract_notes: notes.map(n => n.trim()).filter(Boolean),
         contract_event_times: eventTimes.length ? eventTimes : DEFAULT_CONTRACT_EVENT_TIMES,
         contract_template_file_url: contractFileUrl,
         contract_template_file_name: contractFileName,
@@ -1546,10 +1563,10 @@ function ContractTab({
             <label className="flex-1 inline-flex items-center gap-2 px-4 py-3 rounded-xl border bg-white text-sm font-semibold cursor-pointer"
                    style={{ borderColor: '#EAECF0', color: '#344054' }}>
               <Upload size={15} />
-              {contractFile?.name || uploadedName || 'Escolher PDF, DOC ou DOCX'}
+              {contractFile?.name || uploadedName || 'Escolher o PDF do contrato'}
               <input
                 type="file"
-                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                accept=".pdf,application/pdf"
                 className="hidden"
                 onChange={e => setContractFile(e.target.files?.[0] || null)}
               />
@@ -1566,7 +1583,7 @@ function ContractTab({
             </button>
           </div>
           <p className="text-xs mt-2" style={{ color: '#98A2B3' }}>
-            A IA tenta transformar o arquivo importado em um modelo editável. Revise o texto antes de salvar.
+            A IA lê o seu contrato, monta o modelo (com os dados do cliente preenchidos sozinhos) e separa as regras que o cliente aceita na assinatura. Confira tudo antes de salvar.
           </p>
         </div>
 
@@ -1579,7 +1596,7 @@ function ContractTab({
           style={{ borderColor: '#EAECF0', color: '#0F1117' }}
         />
         <p className="text-xs mt-2" style={{ color: '#98A2B3' }}>
-          Variáveis disponíveis: {'{{tenant_name}}'}, {'{{client_name}}'}, {'{{event_date_clause}}'}, {'{{event_time}}'}, {'{{total_value}}'}, {'{{deposit_value}}'}.
+          Campos preenchidos sozinhos: {'{{tenant_name}}'}, {'{{client_name}}'}, {'{{client_cpf}}'}, {'{{client_address}}'}, {'{{client_phone}}'}, {'{{event_date}}'}, {'{{event_date_clause}}'}, {'{{event_time}}'}, {'{{event_type}}'}, {'{{guest_count}}'}, {'{{total_value}}'}, {'{{deposit_percent}}'}, {'{{deposit_value}}'}, {'{{remaining_value}}'}, {'{{city_state}}'}, {'{{signature_date}}'}.
         </p>
       </div>
 
@@ -1683,45 +1700,124 @@ function ContractTab({
       </div>
 
       <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <div>
-            <p className={labelClass} style={{ ...labelStyle, marginBottom: 4 }}>Regras do espaço</p>
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div className="min-w-0">
+            <p className={labelClass} style={{ ...labelStyle, marginBottom: 4 }}>Na assinatura</p>
+            <h3 className="text-base font-extrabold" style={{ color: '#0F1117' }}>Como funciona o espaço (avisos em destaque)</h3>
             <p className="text-sm" style={{ color: '#667085' }}>
-              Essas regras aparecem no link público de assinatura antes da pessoa assinar.
+              Até 3 avisos que o cliente vê antes das regras. Use "Atenção" para proibições e multas.
             </p>
           </div>
-          <button type="button" onClick={addRule}
-                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold text-white"
+          <button type="button" disabled={highlights.length >= 3}
+                  onClick={() => setHighlights(prev => [...prev, { id: `hl-${Date.now()}`, title: '', description: '', tone: 'info' }])}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-40"
                   style={{ background: 'var(--fc-primary)' }}>
-            <Plus size={15} /> Adicionar
+            <Plus size={15} /> Adicionar aviso
           </button>
+        </div>
+        {!highlights.length && <p className="text-sm" style={{ color: '#98A2B3' }}>Nenhum aviso. Opcional.</p>}
+        <div className="space-y-3">
+          {highlights.map((h, index) => (
+            <div key={h.id} className="rounded-2xl border p-3 space-y-2" style={{ borderColor: h.tone === 'warning' ? '#FECDCA' : '#EAECF0' }}>
+              <div className="flex gap-2">
+                <input value={h.title} onChange={e => setHighlights(prev => prev.map((x, i) => i === index ? { ...x, title: e.target.value } : x))}
+                       placeholder="Ex.: Retire o lixo antes de sair" className={`${inputClass} min-w-0 flex-1`} style={{ borderColor: '#EAECF0', color: '#0F1117' }} />
+                <select value={h.tone} onChange={e => setHighlights(prev => prev.map((x, i) => i === index ? { ...x, tone: e.target.value as 'info' | 'warning' } : x))}
+                        aria-label="Tipo do aviso" className={`${inputClass} shrink-0`} style={{ borderColor: '#EAECF0', color: '#0F1117', width: 132 }}>
+                  <option value="info">Destaque</option>
+                  <option value="warning">Atenção</option>
+                </select>
+                <button type="button" onClick={() => setHighlights(prev => prev.filter((_, i) => i !== index))}
+                        className="h-11 w-11 shrink-0 rounded-xl border flex items-center justify-center" style={{ borderColor: '#FEE2E2', color: '#E11D48' }} aria-label="Remover aviso">
+                  <Trash2 size={16} />
+                </button>
+              </div>
+              <textarea value={h.description} rows={2} onChange={e => setHighlights(prev => prev.map((x, i) => i === index ? { ...x, description: e.target.value } : x))}
+                        placeholder="Explique em uma ou duas frases" className={`${inputClass} h-auto resize-y py-2.5`} style={{ borderColor: '#EAECF0', color: '#0F1117' }} />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div className="min-w-0">
+            <p className={labelClass} style={{ ...labelStyle, marginBottom: 4 }}>Na assinatura</p>
+            <h3 className="text-base font-extrabold" style={{ color: '#0F1117' }}>Regras do espaço</h3>
+            <p className="text-sm" style={{ color: '#667085' }}>
+              O cliente marca "Li e concordo" em cada uma antes de assinar.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={handleRulesFromText} disabled={analyzing}
+                    className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-sm font-bold disabled:opacity-50"
+                    style={{ borderColor: '#EAECF0', color: 'var(--fc-primary)' }}>
+              <Sparkles size={15} /> {analyzing ? 'Lendo…' : 'Tirar do texto com IA'}
+            </button>
+            <button type="button" onClick={addRule}
+                    className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold text-white"
+                    style={{ background: 'var(--fc-primary)' }}>
+              <Plus size={15} /> Adicionar
+            </button>
+          </div>
         </div>
 
         <div className="space-y-3">
           {rules.map((rule, index) => (
-            <div key={rule.id || index} className="grid grid-cols-1 sm:grid-cols-[0.75fr_1.25fr_auto] gap-3 rounded-2xl border p-3"
-                 style={{ borderColor: '#EAECF0' }}>
-              <input
-                value={rule.title}
-                onChange={e => updateRule(index, 'title', e.target.value)}
-                placeholder="Título da regra"
-                className={inputClass}
-                style={{ borderColor: '#EAECF0', color: '#0F1117' }}
-              />
-              <input
+            <div key={rule.id || index} className="rounded-2xl border p-3 space-y-2" style={{ borderColor: '#EAECF0' }}>
+              <div className="flex gap-2">
+                <input
+                  value={rule.title}
+                  onChange={e => updateRule(index, 'title', e.target.value)}
+                  placeholder="Título da regra (ex.: Som e ruído)"
+                  className={inputClass}
+                  style={{ borderColor: '#EAECF0', color: '#0F1117' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => removeRule(index)}
+                  className="h-11 w-11 shrink-0 rounded-xl border flex items-center justify-center"
+                  style={{ borderColor: '#FEE2E2', color: '#E11D48' }}
+                  aria-label="Remover regra"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+              <textarea
                 value={rule.description}
+                rows={2}
                 onChange={e => updateRule(index, 'description', e.target.value)}
-                placeholder="Descrição que o cliente precisa aceitar"
-                className={inputClass}
+                placeholder="O que o cliente precisa saber e aceitar"
+                className={`${inputClass} h-auto resize-y py-2.5`}
                 style={{ borderColor: '#EAECF0', color: '#0F1117' }}
               />
-              <button
-                type="button"
-                onClick={() => removeRule(index)}
-                className="h-11 w-11 rounded-xl border flex items-center justify-center"
-                style={{ borderColor: '#FEE2E2', color: '#E11D48' }}
-                aria-label="Remover regra"
-              >
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border p-5" style={{ borderColor: '#EAECF0' }}>
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div className="min-w-0">
+            <p className={labelClass} style={{ ...labelStyle, marginBottom: 4 }}>Na assinatura</p>
+            <h3 className="text-base font-extrabold" style={{ color: '#0F1117' }}>Informações importantes</h3>
+            <p className="text-sm" style={{ color: '#667085' }}>
+              Frases curtas no fim (sinal, cancelamento, taxas). Sem nenhuma, mostramos avisos gerais sem valores.
+            </p>
+          </div>
+          <button type="button" disabled={notes.length >= 8} onClick={() => setNotes(prev => [...prev, ''])}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-40"
+                  style={{ background: 'var(--fc-primary)' }}>
+            <Plus size={15} /> Adicionar
+          </button>
+        </div>
+        <div className="space-y-2">
+          {notes.map((n, index) => (
+            <div key={index} className="flex gap-2">
+              <input value={n} onChange={e => setNotes(prev => prev.map((x, i) => i === index ? e.target.value : x))}
+                     placeholder="Ex.: Cancelamentos com no mínimo 30 dias de antecedência" className={inputClass} style={{ borderColor: '#EAECF0', color: '#0F1117' }} />
+              <button type="button" onClick={() => setNotes(prev => prev.filter((_, i) => i !== index))}
+                      className="h-11 w-11 shrink-0 rounded-xl border flex items-center justify-center" style={{ borderColor: '#FEE2E2', color: '#E11D48' }} aria-label="Remover informação">
                 <Trash2 size={16} />
               </button>
             </div>

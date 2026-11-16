@@ -53,8 +53,6 @@ export const PLANS: PlanInfo[] = [
       { title: 'Até 100 contratos novos por mês', gain: 'espaço para a temporada cheia sem travar' },
       { title: 'Até 5 usuários', gain: 'sua equipe trabalhando junto no sistema' },
       { title: 'Site sem a marca FestCore', gain: 'só a marca do seu espaço para o cliente' },
-      { title: 'Funil de interessados', gain: 'nenhum contato esquecido no WhatsApp', soon: true },
-      { title: 'Pixel da Meta e Google Agenda', gain: 'anúncios mais certeiros e eventos no seu calendário', soon: true },
     ],
   },
   {
@@ -73,7 +71,7 @@ export const PLANS: PlanInfo[] = [
       { title: 'Consultor financeiro com IA', gain: 'pergunte sobre caixa, agenda e clientes e receba dicas com os seus números' },
       { title: 'Suporte prioritário', gain: 'sua mensagem é atendida primeiro' },
       { title: 'Até 15 usuários', gain: 'a equipe toda no sistema' },
-      { title: 'Extratos e contratos em PDF por IA', gain: 'o extrato do banco vira lançamentos sozinho', soon: true },
+      { title: 'Extrato do banco por IA', gain: 'o extrato vira lançamentos sozinho', soon: true },
       { title: 'Domínio próprio', gain: 'seu site em www.seuespaco.com.br', soon: true },
     ],
   },
@@ -109,6 +107,7 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
       { label: 'Contratos novos por mês', hint: 'Importados não contam', values: ['30', '100', 'Sem limite'] },
       { label: 'Contrato digital assinado no celular', values: [true, true, true] },
       { label: 'Modelo de contrato personalizado', values: [true, true, true] },
+      { label: 'Contrato e regras do espaço lidos por IA (aceite regra a regra na assinatura)', values: [true, true, true] },
       { label: 'Clientes com histórico completo', values: [true, true, true] },
       { label: 'Orçamentos', values: [false, true, true] },
     ],
@@ -120,7 +119,6 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
       { label: 'Bloquear datas (manutenção, uso próprio)', values: [true, true, true] },
       { label: 'Usuários', values: ['2', '5', '15'] },
       { label: 'Funcionários e pagamentos', hint: 'Em breve', values: [false, true, true] },
-      { label: 'Sincronizar com o Google Agenda', hint: 'Em breve', values: [false, true, true] },
     ],
   },
   {
@@ -131,14 +129,7 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
       { label: 'Relatório para o contador', values: [false, false, true] },
       { label: 'Leitura de comprovantes por IA', values: [true, true, true] },
       { label: 'Consultor financeiro com IA', values: [false, false, true] },
-      { label: 'Extratos e contratos em PDF por IA', hint: 'Em breve', values: [false, false, true] },
-    ],
-  },
-  {
-    group: 'Integrações',
-    rows: [
-      { label: 'Funil de interessados', hint: 'Em breve', values: [false, true, true] },
-      { label: 'Pixel e API de Conversões da Meta', hint: 'Em breve', values: [false, true, true] },
+      { label: 'Extrato do banco por IA', hint: 'Em breve', values: [false, false, true] },
     ],
   },
   {

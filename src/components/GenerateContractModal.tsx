@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { FileText, Send, CheckCircle, Phone, Download, Link } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { loadPdfLogo, setPdfLogoUrl } from "@/lib/pdfLogo";
 import { addDocumentFromBlob, updateContract } from "@/data/store";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
@@ -87,15 +88,6 @@ function buildContractText(contract: Contract, client: Client, tenantName: strin
   }).trim();
 }
 
-async function loadLogoBase64(): Promise<string> {
-  const res = await fetch("/images/logo.png");
-  const blob = await res.blob();
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.readAsDataURL(blob);
-  });
-}
 
 async function generatePDF(contract: Contract, client: Client, tenantName: string, tenantSettings: Record<string, any>, contractFooter?: string): Promise<Blob> {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -105,8 +97,9 @@ async function generatePDF(contract: Contract, client: Client, tenantName: strin
   const usableWidth = pageWidth - margin * 2;
   let y = 25;
 
-  const logoBase64 = await loadLogoBase64();
+  const logoBase64 = await loadPdfLogo();
   const addWatermark = () => {
+    if (!logoBase64) return;
     const logoSize = 100;
     const cx = (pageWidth - logoSize) / 2;
     const cy = (pageHeight - logoSize) / 2;
@@ -188,6 +181,7 @@ export default function GenerateContractModal({ contract, client, open, onOpenCh
   const [linkCopied, setLinkCopied] = useState(false);
 
   const tenantName = tenant?.name || "Locador";
+  setPdfLogoUrl(tenant?.logo_url);
   const parsedTenantSettings: Record<string, any> = tenant?.settings
     ? (typeof tenant.settings === 'string' ? JSON.parse(tenant.settings) : tenant.settings)
     : {};

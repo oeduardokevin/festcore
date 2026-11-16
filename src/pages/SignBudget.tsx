@@ -5,6 +5,7 @@ import {
   PartyPopper, Calendar, Users, FileCheck, PenTool
 } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { loadPdfLogo, setPdfLogoUrl } from "@/lib/pdfLogo";
 import { supabase } from "@/integrations/supabase/client";
 
 const fmt = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -38,15 +39,6 @@ interface BudgetItemRow {
   category: string;
 }
 
-async function loadLogoBase64(): Promise<string> {
-  const res = await fetch("/images/logo.png");
-  const blob = await res.blob();
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.readAsDataURL(blob);
-  });
-}
 
 async function generateBudgetSignedPDF(
   d: SignatureData & { depositValue?: number },
@@ -60,8 +52,9 @@ async function generateBudgetSignedPDF(
   const usableWidth = pageWidth - margin * 2;
   let y = 25;
 
-  const logoBase64 = await loadLogoBase64();
+  const logoBase64 = await loadPdfLogo();
   const addWatermark = () => {
+    if (!logoBase64) return;
     const logoSize = 100;
     const cx = (pageWidth - logoSize) / 2;
     const cy = (pageHeight - logoSize) / 2;
@@ -351,7 +344,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
         {/* Logo & Title */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4" style={{ background: "linear-gradient(135deg, #5B50F0 0%, #7A5AF8 100%)", boxShadow: "0 8px 32px rgba(91, 80, 240, 0.25)" }}>
-            <img src="/images/logo.png" alt={tenantName} className="h-10 w-10 object-contain" style={{ filter: "brightness(10)" }} />
+            <img src="/brand/festcore-mark-160.png" alt={tenantName} className="h-10 w-10 object-contain" style={{ filter: "brightness(10)" }} />
           </div>
           <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "10px", fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "#5B50F0", marginBottom: "4px" }}>
             {tenantName}
@@ -687,7 +680,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
         <div className="text-center mt-10">
           <div className="flex items-center justify-center gap-2 mb-3">
             <div style={{ width: "30px", height: "1px", background: "#D1D5DB" }} />
-            <img src="/images/logo.png" alt={tenantName} className="h-5 w-5 object-contain" style={{ opacity: 0.4 }} />
+            <img src="/brand/festcore-mark-160.png" alt={tenantName} className="h-5 w-5 object-contain" style={{ opacity: 0.4 }} />
             <div style={{ width: "30px", height: "1px", background: "#D1D5DB" }} />
           </div>
           <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "10px", color: "#9CA3AF", letterSpacing: "0.1em" }}>

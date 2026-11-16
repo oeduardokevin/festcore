@@ -15,7 +15,7 @@ export const PLATFORM = {
   document: '',
   // WhatsApp do FestCore para "Agendar demonstração" (só números, com DDD; ex.: '31999999999').
   // Vazio = os botões de WhatsApp da apresentação ficam escondidos.
-  whatsapp: '',
+  whatsapp: '5531996162135',
 };
 
 /** Link do WhatsApp do FestCore com mensagem pronta (ou null se o número ainda não foi cadastrado). */

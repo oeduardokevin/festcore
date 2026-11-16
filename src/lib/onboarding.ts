@@ -1,7 +1,7 @@
 // Onboarding (Etapa F): passos do primeiro acesso, lista "Primeiros passos" e conquistas de plano.
 import type { PlanKey } from '@/lib/plans';
 
-export type WizardStepId = 'welcome' | 'tour' | 'brand' | 'space' | 'prices' | 'payments' | 'app' | 'done';
+export type WizardStepId = 'welcome' | 'tour' | 'brand' | 'space' | 'prices' | 'payments' | 'contract' | 'app' | 'done';
 
 export const WIZARD_STEPS: { id: WizardStepId; title: string; short: string; hint: string }[] = [
   { id: 'welcome', title: 'Boas-vindas', short: 'Início', hint: 'O que o FestCore faz por você' },
@@ -10,12 +10,13 @@ export const WIZARD_STEPS: { id: WizardStepId; title: string; short: string; hin
   { id: 'space', title: 'Dados do espaço', short: 'Espaço', hint: 'Endereço, capacidade e dias' },
   { id: 'prices', title: 'Valores', short: 'Valores', hint: 'Preço de cada dia' },
   { id: 'payments', title: 'Como você recebe', short: 'Receber', hint: 'Pix, cartão ou dinheiro' },
+  { id: 'contract', title: 'Contrato e regras', short: 'Contrato', hint: 'Seu contrato e as regras do espaço' },
   { id: 'app', title: 'No seu celular', short: 'Celular', hint: 'App e avisos na hora' },
   { id: 'done', title: 'Tudo pronto', short: 'Pronto', hint: 'Mande o link aos clientes' },
 ];
 
 /** Passos que contam no progresso (boas-vindas, como funciona e final não contam). */
-export const CORE_STEPS: WizardStepId[] = ['brand', 'space', 'prices', 'payments', 'app'];
+export const CORE_STEPS: WizardStepId[] = ['brand', 'space', 'prices', 'payments', 'contract', 'app'];
 
 export const PLAN_ORDER: PlanKey[] = ['essencial', 'impulso', 'elite'];
 export const planRank = (k?: string | null) => PLAN_ORDER.indexOf((k || '') as PlanKey);

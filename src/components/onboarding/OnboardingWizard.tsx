@@ -18,6 +18,8 @@ import { WIZARD_STEPS, CORE_STEPS, type WizardStepId } from '@/lib/onboarding';
 import { DAY_PRICE_LABELS, EMPTY_DAY_PRICES, minDayPrice, normalizePublicSite, type DayPrices } from '@/lib/publicSite';
 import { brandColorsFrom, removeSolidBackground } from '@/lib/logoTools';
 import { TenantLogo } from '@/components/ui/TenantLogo';
+import { readContractWithAI } from '@/lib/contractAi';
+import { DEFAULT_CONTRACT_RULES, normalizeContractHighlights, normalizeContractRules, type ContractHighlight, type ContractRule } from '@/lib/contractSettings';
 import PhoneMock from '@/pages/landing/PhoneMock';
 import SitePreview from './SitePreview';
 import type { useOnboarding } from '@/hooks/useOnboarding';
@@ -29,7 +31,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 const COLORS = ['#1F7A5C', '#5B50F0', '#E11D48', '#F97316', '#0EA5E9', '#7C3AED', '#0F766E', '#B45309', '#111827'];
 const WEEK = [{ d: 1, l: 'Seg' }, { d: 2, l: 'Ter' }, { d: 3, l: 'Qua' }, { d: 4, l: 'Qui' }, { d: 5, l: 'Sex' }, { d: 6, l: 'Sáb' }, { d: 0, l: 'Dom' }];
 const STEP_ICON: Record<WizardStepId, any> = {
-  welcome: Sparkles, tour: Eye, brand: Palette, space: CalendarDays, prices: Wallet, payments: QrCode, app: Smartphone, done: PartyPopper,
+  welcome: Sparkles, tour: Eye, brand: Palette, space: CalendarDays, prices: Wallet, payments: QrCode, contract: FileSignature, app: Smartphone, done: PartyPopper,
 };
 const FEATURES = [
   { icon: Globe, title: 'Site de reservas', text: 'O cliente vê as datas livres e o valor, sem te chamar.', tone: '#5B50F0' },
@@ -141,6 +143,15 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
   const [pixKey, setPixKey] = useState<string>(pay.pix_info?.key || '');
   const [pixBank, setPixBank] = useState<string>(pay.pix_info?.bank || '');
   const [pixName, setPixName] = useState<string>(pay.pix_info?.beneficiary || '');
+  // Contrato e regras: lidos do PDF do espaço pela IA ou escritos à mão
+  const hasOwnRules = Array.isArray(settings.contract_rules) && settings.contract_rules.length > 0;
+  const [cRules, setCRules] = useState<ContractRule[]>(() => (hasOwnRules ? normalizeContractRules(settings) : []));
+  const [cHighlights, setCHighlights] = useState<ContractHighlight[]>(() => normalizeContractHighlights(settings));
+  const [cNotes, setCNotes] = useState<string[]>(() => (Array.isArray(settings.contract_notes) ? settings.contract_notes : []));
+  const [cTemplate, setCTemplate] = useState<string>('');
+  const [cFileName, setCFileName] = useState<string>('');
+  const [cReading, setCReading] = useState(false);
+  const [newRule, setNewRule] = useState({ title: '', description: '' });
 
   useEffect(() => {
     if (!user?.id || pixKey) return;
@@ -222,6 +233,24 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
       if (!r?.erro) { setCity(r.localidade || city); setUf(r.uf || uf); setStreet(r.logradouro || street); setNeighborhood(r.bairro || neighborhood); }
     } catch { /* sem internet: preenche à mão */ }
     finally { setCepBusy(false); }
+  };
+
+  const readContract = async (file?: File) => {
+    if (!file || !t?.id) return;
+    setCReading(true); setError(null); setCFileName(file.name);
+    try {
+      const r = await readContractWithAI(t.id, { file });
+      if (r.rules.length) setCRules(r.rules);
+      if (r.highlights.length) setCHighlights(r.highlights);
+      if (r.notes.length) setCNotes(r.notes);
+      if (r.template && r.template.length > 200) setCTemplate(r.template);
+    } catch (e: any) { setError(e?.message || 'Não deu para ler o contrato. Você pode escrever as regras abaixo.'); }
+    finally { setCReading(false); }
+  };
+  const addOwnRule = () => {
+    if (!newRule.title.trim() || !newRule.description.trim()) return;
+    setCRules((r) => [...r, { id: `rule-${Date.now()}`, title: newRule.title.trim(), description: newRule.description.trim() }]);
+    setNewRule({ title: '', description: '' });
   };
 
   const siteUrl = t?.slug ? publicBase(t.slug) : '';
@@ -455,6 +484,92 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
         </div>
       ),
     },
+    contract: {
+      skippable: true,
+      nextLabel: cRules.length ? 'Salvar contrato e regras' : 'Continuar',
+      onNext: () => run('contract', () => saveTenant({}, {
+        contract_rules: cRules.length ? cRules : DEFAULT_CONTRACT_RULES,
+        contract_highlights: cHighlights,
+        contract_notes: cNotes,
+        ...(cTemplate ? { contract_template: cTemplate, contract_template_file_name: cFileName, contract_template_updated_at: new Date().toISOString() } : {}),
+      })),
+      body: (
+        <div>
+          <Title eyebrow="Contrato" title="Seu contrato e as regras do espaço"
+                 text="Envie o contrato que você já usa. A IA monta o seu modelo e separa as regras — na assinatura, o cliente lê e marca “Li e concordo” em cada uma." />
+          <div className="mt-6 space-y-5">
+            <label className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed p-4 transition hover:bg-black/[0.02]" style={{ borderColor: '#C7C3FF' }}>
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl" style={{ background: 'rgba(91,80,240,0.08)', color: '#5B50F0' }}>
+                {cReading ? <Loader2 size={22} className="animate-spin" /> : <FileSignature size={24} />}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[15px] font-bold" style={{ color: '#5B50F0' }}>
+                  {cReading ? 'Lendo o seu contrato… (até 1 minuto)' : cFileName ? 'Enviar outro contrato' : 'Importar meu contrato (PDF)'}
+                </span>
+                <span className="block truncate text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
+                  {cFileName && !cReading ? cFileName : 'O PDF que você manda hoje para os clientes assinarem'}
+                </span>
+              </span>
+              <input type="file" accept="application/pdf,.pdf" className="hidden" disabled={cReading} onChange={(e) => readContract(e.target.files?.[0])} />
+            </label>
+            {cTemplate && (
+              <p className="flex items-start gap-1.5 text-[13px] font-semibold" style={{ color: '#027A48' }}>
+                <Check size={15} className="mt-0.5 shrink-0" /> Modelo do contrato pronto: os dados do cliente, a data e os valores entram sozinhos em cada novo contrato.
+              </p>
+            )}
+
+            {cHighlights.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[13.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>Avisos em destaque</p>
+                {cHighlights.map((h) => (
+                  <div key={h.id} className="flex items-start gap-3 rounded-2xl border p-3"
+                       style={h.tone === 'warning' ? { borderColor: '#FECDCA', background: '#FEF3F2' } : { borderColor: 'var(--fc-border, #EAECF0)', background: 'var(--fc-surface, #fff)' }}>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14px] font-bold" style={{ color: h.tone === 'warning' ? '#B42318' : 'var(--fc-text-900)' }}>{h.title}</p>
+                      <p className="text-[13px] leading-snug" style={{ color: 'var(--fc-text-500)' }}>{h.description}</p>
+                    </div>
+                    <button type="button" aria-label={`Tirar o aviso ${h.title}`} onClick={() => setCHighlights((x) => x.filter((y) => y.id !== h.id))}
+                            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-black/[0.05]" style={{ color: 'var(--fc-text-300)' }}><X size={16} /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <p className="text-[13.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>
+                Regras do espaço {cRules.length > 0 && <span style={{ color: 'var(--fc-text-500)' }}>· {cRules.length}</span>}
+              </p>
+              {!cRules.length && (
+                <p className="rounded-2xl border p-3 text-[13px]" style={{ borderColor: 'var(--fc-border, #EAECF0)', color: 'var(--fc-text-500)' }}>
+                  Importe o contrato ou escreva as regras abaixo (ex.: horário, som, limpeza, decoração). Se pular, usamos regras gerais que você muda depois em Configurações → Contrato e regras.
+                </p>
+              )}
+              {cRules.map((r, i) => (
+                <div key={r.id} className="flex items-start gap-3 rounded-2xl border p-3" style={{ borderColor: 'var(--fc-border, #EAECF0)', background: 'var(--fc-surface, #fff)' }}>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[12px] font-extrabold" style={{ background: 'rgba(91,80,240,0.1)', color: '#5B50F0' }}>{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{r.title}</p>
+                    <p className="text-[13px] leading-snug" style={{ color: 'var(--fc-text-500)' }}>{r.description}</p>
+                  </div>
+                  <button type="button" aria-label={`Tirar a regra ${r.title}`} onClick={() => setCRules((x) => x.filter((y) => y.id !== r.id))}
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-black/[0.05]" style={{ color: 'var(--fc-text-300)' }}><X size={16} /></button>
+                </div>
+              ))}
+              <div className="rounded-2xl border p-3" style={{ borderColor: 'var(--fc-border, #EAECF0)' }}>
+                <input value={newRule.title} onChange={(e) => setNewRule((n) => ({ ...n, title: e.target.value }))} placeholder="Nova regra (ex.: Som e ruído)" className={inputCls} style={inputStyle} />
+                <textarea value={newRule.description} onChange={(e) => setNewRule((n) => ({ ...n, description: e.target.value }))} rows={2}
+                          placeholder="O que o cliente precisa saber e aceitar" className={`${inputCls} mt-2 h-auto resize-y py-2.5`} style={inputStyle} />
+                <button type="button" onClick={addOwnRule} disabled={!newRule.title.trim() || !newRule.description.trim()}
+                        className="mt-2 inline-flex h-11 items-center gap-1.5 rounded-xl px-4 text-[14px] font-bold text-white disabled:opacity-40" style={{ background: '#5B50F0' }}>
+                  <Check size={16} /> Adicionar regra
+                </button>
+              </div>
+            </div>
+            <p className="text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>Tudo isso dá para mudar depois em Configurações → Contrato e regras.</p>
+          </div>
+        </div>
+      ),
+    },
     app: {
       skippable: true,
       onNext: () => { ctl.markStep('app', push.isSubscribed || install.installed ? 'done' : 'skip'); next(); },
@@ -554,7 +669,7 @@ export function OnboardingWizard({ ctl }: { ctl: Ctl }) {
     )}
     <div className="flex-1" />
     {cur.skippable && <button type="button" onClick={skip} className="h-12 whitespace-nowrap rounded-xl px-3 text-[14.5px] font-semibold hover:bg-black/[0.04]" style={{ color: 'var(--fc-text-500)' }}><span className="sm:hidden">Pular</span><span className="hidden sm:inline">Pular por agora</span></button>}
-    <button type="button" disabled={saving || uploading} onClick={cur.onNext || (() => next())}
+    <button type="button" disabled={saving || uploading || cReading} onClick={cur.onNext || (() => next())}
             className="inline-flex h-12 items-center gap-2 rounded-xl px-6 text-[15px] font-extrabold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
             style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)', boxShadow: '0 12px 24px -12px rgba(91,80,240,0.8)' }}>
       {saving ? <Loader2 size={17} className="animate-spin" /> : null}

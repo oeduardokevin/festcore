@@ -9,13 +9,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import {
   CheckCircle, FileText, Loader2, AlertTriangle, ShieldCheck,
-  Users, Clock, Sparkles, Volume2, Car, PawPrint, Cigarette, Palette, Info
+  Users, Clock, Sparkles, Volume2, Car, PawPrint, Cigarette, Palette, Info,
+  CalendarClock, Shield, Music, Baby, Utensils, Flame
 } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { loadPdfLogo, setPdfLogoUrl } from "@/lib/pdfLogo";
 import SignBudget from "@/pages/SignBudget";
 import SignContractPayment from "@/components/SignContractPayment";
 import ReservationCountdown from "@/components/ReservationCountdown";
-import { DEFAULT_CONTRACT_TEMPLATE, normalizeContractRules, renderContractTemplate } from "@/lib/contractSettings";
+import { DEFAULT_CONTRACT_TEMPLATE, contractNotes, normalizeContractHighlights, normalizeContractRules, renderContractTemplate, ruleIconKey } from "@/lib/contractSettings";
 
 const fmt = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -103,6 +105,8 @@ function buildContractText(d: SignatureData, tenantName: string = 'Locador', ten
     event_date_end: d.event_date_end ? formatDate(d.event_date_end) : "",
     event_date_clause: dateClause,
     event_type: d.event_type || "Evento",
+    client_email: (d as any).client_email || "",
+    guest_count: d.guest_count ? String(d.guest_count) : "",
     rental_type: d.rental_type || "Locação (1 dia)",
     event_time: (d as any).event_time || "dia inteiro",
     total_value: fmt(d.total_value),
@@ -115,15 +119,6 @@ function buildContractText(d: SignatureData, tenantName: string = 'Locador', ten
   }).trim();
 }
 
-async function loadLogoBase64(): Promise<string> {
-  const res = await fetch("/images/logo.png");
-  const blob = await res.blob();
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.readAsDataURL(blob);
-  });
-}
 
 async function generateSignedPDF(d: SignatureData, signatureDataUrl: string, tenantName: string = 'Locador', tenantSettings: Record<string, any> = {}): Promise<string> {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -133,8 +128,9 @@ async function generateSignedPDF(d: SignatureData, signatureDataUrl: string, ten
   const usableWidth = pageWidth - margin * 2;
   let y = 25;
 
-  const logoBase64 = await loadLogoBase64();
+  const logoBase64 = await loadPdfLogo();
   const addWatermark = () => {
+    if (!logoBase64) return;
     const logoSize = 100;
     const cx = (pageWidth - logoSize) / 2;
     const cy = (pageHeight - logoSize) / 2;
@@ -209,7 +205,10 @@ async function generateSignedPDF(d: SignatureData, signatureDataUrl: string, ten
   return doc.output("datauristring");
 }
 
-const RULE_ICONS = [Users, Clock, Sparkles, Volume2, Car, PawPrint, Cigarette, Palette];
+const RULE_ICONS: Record<string, typeof Users> = {
+  users: Users, clock: Clock, sparkles: Sparkles, volume: Volume2, car: Car, paw: PawPrint, cigarette: Cigarette,
+  palette: Palette, calendar: CalendarClock, shield: Shield, music: Music, baby: Baby, utensils: Utensils, flame: Flame, info: Info,
+};
 
 /* ─── Component ─── */
 export default function SignContract() {
@@ -240,6 +239,8 @@ export default function SignContract() {
     return { ...base, ...raw };
   }, [publicTenant]);
   const contractRules = useMemo(() => normalizeContractRules(tenantSettings), [tenantSettings]);
+  const contractHighlights = useMemo(() => normalizeContractHighlights(tenantSettings), [tenantSettings]);
+  useEffect(() => { setPdfLogoUrl(publicTenant?.logo_url); }, [publicTenant?.logo_url]);
   const token = searchParams.get("token");
   const [data, setData] = useState<SignatureData | null>(null);
   const [budgetData, setBudgetData] = useState<any>(null);
@@ -453,7 +454,6 @@ export default function SignContract() {
         />
       ) : (
       <div className="text-center pt-8 pb-4 px-4">
-        <img src="/images/logo.png" alt={tenantDisplayName} className="h-14 mx-auto mb-4 drop-shadow-sm" />
         <h1 className="text-2xl font-display font-semibold text-foreground tracking-tight">Assinatura de Contrato</h1>
         <p className="text-sm text-muted-foreground mt-1">{tenantDisplayName} — Contrato de Locação</p>
       </div>
@@ -610,72 +610,75 @@ export default function SignContract() {
               </div>
             </div>
 
-            {/* 2 — Rules section */}
+            {/* 2 — Como funciona o espaço (avisos em destaque, sem marcar) */}
+            {contractHighlights.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-lg font-display font-semibold text-foreground">Como funciona o {tenantDisplayName}</h2>
+                {contractHighlights.map((h) => h.tone === "warning" ? (
+                  <div key={h.id} className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-red-100 text-red-600"><AlertTriangle size={18} /></span>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-red-800">{h.title}</h3>
+                      <p className="mt-1 text-[13px] leading-relaxed text-red-700/90">{h.description}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={h.id} className="flex items-start gap-3 rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15"><Sparkles size={19} /></span>
+                    <div className="min-w-0">
+                      <h3 className="font-display text-base font-semibold">{h.title}</h3>
+                      <p className="mt-1 text-[13.5px] leading-relaxed opacity-90">{h.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 3 — Regras do espaço: o cliente marca "Li e concordo" em cada uma */}
             <div>
-              <h2 className="text-lg font-display font-semibold text-foreground mb-1">📋 Como funciona o contrato</h2>
-              <p className="text-xs text-muted-foreground mb-4">Leia cada regra e marque a caixa de concordância para continuar.</p>
-
-              
-
+              <h2 className="text-lg font-display font-semibold text-foreground mb-1">Regras do espaço</h2>
+              <p className="text-xs text-muted-foreground mb-4">Leia cada regra e marque "Li e concordo" para continuar.</p>
               <div className="grid gap-3">
                 {contractRules.map((rule, i) => {
-                  const Icon = RULE_ICONS[i % RULE_ICONS.length];
+                  const Icon = RULE_ICONS[ruleIconKey(rule)] || Info;
                   return (
-                    <div
-                      key={i}
-                      className={`bg-card rounded-xl border transition-all ${
-                        checkedRules[i] ? "border-primary/40 shadow-sm" : "border-border"
-                      } p-4`}
+                    <label
+                      key={rule.id || i}
+                      className={`block cursor-pointer bg-card rounded-2xl border transition-all p-4 ${
+                        checkedRules[i] ? "border-primary/50 shadow-sm" : "border-border hover:border-primary/30"
+                      }`}
                     >
                       <div className="flex items-start gap-3">
-                        <div className="shrink-0 h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center mt-0.5">
+                        <div className="shrink-0 h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
                           <Icon size={18} className="text-primary" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <h3 className="font-semibold text-sm text-foreground mb-1">{rule.title}</h3>
-                          <p className="text-xs text-muted-foreground leading-relaxed">{rule.description}</p>
+                          <p className="text-[13px] text-muted-foreground leading-relaxed">{rule.description}</p>
+                          <span className="mt-3 flex items-center gap-2">
+                            <Checkbox checked={checkedRules[i]} onCheckedChange={() => toggleRule(i)} />
+                            <span className={`text-xs transition-colors ${checkedRules[i] ? "text-primary font-semibold" : "text-muted-foreground"}`}>Li e concordo com esta regra</span>
+                          </span>
                         </div>
                       </div>
-                      <label className="flex items-center gap-2 mt-3 ml-12 cursor-pointer group">
-                        <Checkbox
-                          checked={checkedRules[i]}
-                          onCheckedChange={() => toggleRule(i)}
-                        />
-                        <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">
-                          Li e concordo com esta regra
-                        </span>
-                      </label>
-                    </div>
+                    </label>
                   );
                 })}
               </div>
             </div>
 
-            {/* 3 — Important info card */}
-            <div className="bg-card rounded-xl border-2 border-warning/30 p-5">
+            {/* 4 — Informações importantes (do espaço; sem elas, avisos gerais) */}
+            <div className="bg-amber-50/70 rounded-2xl border border-amber-200 p-5">
               <div className="flex items-center gap-2 mb-3">
-                <div className="h-8 w-8 rounded-lg bg-warning/15 flex items-center justify-center">
-                  <Info size={16} className="text-warning" />
+                <div className="h-8 w-8 rounded-lg bg-amber-100 flex items-center justify-center">
+                  <Info size={16} className="text-amber-700" />
                 </div>
-                <h3 className="font-display font-semibold text-sm text-foreground">Informações Importantes</h3>
+                <h3 className="font-display font-semibold text-sm text-amber-900">Informações importantes</h3>
               </div>
-              <ul className="space-y-2 text-xs text-muted-foreground leading-relaxed">
-                <li className="flex items-start gap-2">
-                  <span className="text-warning mt-0.5">•</span>
-                  O sinal ({data.deposit_percent}%) garante a reserva da data e não é reembolsável, salvo condições previstas em contrato
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-warning mt-0.5">•</span>
-                  Cancelamentos devem ser comunicados com no mínimo 15 dias de antecedência
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-warning mt-0.5">•</span>
-                  O contratante é responsável por quaisquer danos causados ao espaço
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-warning mt-0.5">•</span>
-                  Taxa de limpeza: R$ 250,00 se o local não for devolvido conforme entregue
-                </li>
+              <ul className="space-y-2 text-[13px] text-amber-900/85 leading-relaxed">
+                {contractNotes(tenantSettings, data.deposit_percent).map((n, i) => (
+                  <li key={i} className="flex items-start gap-2"><span className="text-amber-600 mt-0.5">•</span>{n}</li>
+                ))}
               </ul>
             </div>
 

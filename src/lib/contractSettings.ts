@@ -2,33 +2,95 @@ export type ContractRule = {
   id: string;
   title: string;
   description: string;
+  /** Ícone mostrado na assinatura (opcional; sem ele, escolhemos pelo título). */
+  icon?: string;
 };
+
+/** Aviso em destaque mostrado antes das regras ("Como funciona o espaço"). */
+export type ContractHighlight = {
+  id: string;
+  title: string;
+  description: string;
+  tone: 'info' | 'warning';
+};
+
+export const RULE_ICON_KEYS = ['users', 'clock', 'sparkles', 'volume', 'car', 'paw', 'cigarette', 'palette', 'calendar', 'shield', 'music', 'baby', 'utensils', 'flame', 'info'] as const;
+
+/** Escolhe um ícone pelo assunto da regra quando o dono não escolheu. */
+export function ruleIconKey(rule: Pick<ContractRule, 'title' | 'icon'>): string {
+  if (rule.icon && (RULE_ICON_KEYS as readonly string[]).includes(rule.icon)) return rule.icon;
+  const t = rule.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const map: [RegExp, string][] = [
+    [/capacidade|convidad|pessoas|lotacao/, 'users'],
+    [/horari|hora|duracao|termino/, 'clock'],
+    [/limpeza|entrega|lixo|faxina/, 'sparkles'],
+    [/som|ruido|barulho|volume/, 'volume'],
+    [/musica|banda|dj/, 'music'],
+    [/estacion|carro|veicul/, 'car'],
+    [/anima|pet|cachorro/, 'paw'],
+    [/fum|cigarr|narguil/, 'cigarette'],
+    [/decora|parede|prego|fita/, 'palette'],
+    [/cancel|remarc|data|desist/, 'calendar'],
+    [/crianc|infantil|menor/, 'baby'],
+    [/comida|bebida|buffet|cozinha|alimento/, 'utensils'],
+    [/fogo|vela|fogos|churrasq|gas/, 'flame'],
+    [/dano|seguranc|responsab|quebra/, 'shield'],
+  ];
+  for (const [re, k] of map) if (re.test(t)) return k;
+  return 'info';
+}
+
+export function normalizeContractHighlights(settings: any): ContractHighlight[] {
+  const src = settings?.contract_highlights;
+  if (!Array.isArray(src)) return [];
+  return src
+    .map((h: any, i: number) => ({
+      id: String(h?.id || `hl-${i + 1}`),
+      title: String(h?.title || '').trim(),
+      description: String(h?.description || '').trim(),
+      tone: h?.tone === 'warning' ? 'warning' as const : 'info' as const,
+    }))
+    .filter((h: ContractHighlight) => h.title && h.description)
+    .slice(0, 4);
+}
+
+/** "Informações importantes": as do espaço ou, sem elas, avisos gerais sem números inventados. */
+export function contractNotes(settings: any, depositPercent?: number | null): string[] {
+  const src = settings?.contract_notes;
+  const own = Array.isArray(src) ? src.map((n: any) => String(n || '').trim()).filter(Boolean) : [];
+  if (own.length) return own.slice(0, 8);
+  return [
+    `O sinal${depositPercent ? ` (${depositPercent}%)` : ''} garante a reserva da data, conforme as condições do contrato.`,
+    'Cancelamentos e trocas de data seguem os prazos descritos no contrato.',
+    'O contratante é responsável por danos causados ao espaço durante o evento.',
+  ];
+}
 
 export const DEFAULT_CONTRACT_RULES: ContractRule[] = [
   {
     id: 'capacity',
-    title: 'Capacidade maxima',
-    description: 'O limite de convidados deve ser respeitado por seguranca e conforto de todos.',
+    title: 'Capacidade máxima',
+    description: 'O limite de convidados deve ser respeitado por segurança e conforto de todos.',
   },
   {
     id: 'schedule',
-    title: 'Horarios',
-    description: 'O evento deve iniciar e terminar dentro dos horarios combinados em contrato.',
+    title: 'Horários',
+    description: 'O evento deve iniciar e terminar dentro dos horários combinados em contrato.',
   },
   {
     id: 'cleaning',
     title: 'Entrega e limpeza',
-    description: 'O espaco deve ser devolvido organizado e limpo, nas mesmas condicoes em que foi entregue.',
+    description: 'O espaço deve ser devolvido organizado e limpo, nas mesmas condições em que foi entregue.',
   },
   {
     id: 'sound',
-    title: 'Som e ruido',
-    description: 'O volume deve ser mantido em nivel moderado, respeitando a vizinhanca e as regras locais.',
+    title: 'Som e ruído',
+    description: 'O volume deve ser mantido em nível moderado, respeitando a vizinhança e as regras locais.',
   },
   {
     id: 'damage',
-    title: 'Danos ao espaco',
-    description: 'O contratante se responsabiliza por danos causados por convidados, fornecedores ou decoracao.',
+    title: 'Danos ao espaço',
+    description: 'O contratante se responsabiliza por danos causados por convidados, fornecedores ou decoração.',
   },
 ];
 
@@ -86,6 +148,7 @@ export function normalizeContractRules(settings: any): ContractRule[] {
       id: String(rule?.id || `rule-${index + 1}`),
       title: String(rule?.title || '').trim(),
       description: String(rule?.description || '').trim(),
+      icon: rule?.icon ? String(rule.icon) : undefined,
     }))
     .filter((rule: ContractRule) => rule.title && rule.description);
 

@@ -98,7 +98,7 @@ export default function BudgetPublicView() {
         {!publicTenant && (
         <div className="text-center mb-10">
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl mb-5" style={{ background: "linear-gradient(135deg, #5B50F0 0%, #7A5AF8 100%)", boxShadow: "0 8px 32px rgba(91, 80, 240, 0.25)" }}>
-            <img src="/images/logo.png" alt="Logo" className="h-12 w-12 object-contain" style={{ filter: "brightness(10)" }} />
+            <img src="/brand/festcore-mark-160.png" alt="Logo" className="h-12 w-12 object-contain" style={{ filter: "brightness(10)" }} />
           </div>
           <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: "32px", fontWeight: 700, color: "#111827", lineHeight: 1.2 }}>
             Proposta Comercial
@@ -243,7 +243,7 @@ export default function BudgetPublicView() {
         <div className="text-center" style={{ paddingBottom: "32px" }}>
           <div className="flex items-center justify-center gap-2 mb-3">
             <div style={{ width: "30px", height: "1px", background: "#D1D5DB" }} />
-            <img src="/images/logo.png" alt="Logo" className="h-6 w-6 object-contain" style={{ opacity: 0.4 }} />
+            <img src="/brand/festcore-mark-160.png" alt="Logo" className="h-6 w-6 object-contain" style={{ opacity: 0.4 }} />
             <div style={{ width: "30px", height: "1px", background: "#D1D5DB" }} />
           </div>
           <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "10px", color: "#9CA3AF", letterSpacing: "0.1em" }}>
