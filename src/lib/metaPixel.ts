@@ -9,7 +9,7 @@
 import { hostKind } from '@/lib/hosts';
 import { slugFromPath, trackingDisabled } from '@/lib/track';
 
-export const PIXEL_ID = '4676097116043504';
+export const PIXEL_ID = '2086619251973167';
 const CONSENT_KEY = 'fc-consent';
 const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/+$/, '');
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
