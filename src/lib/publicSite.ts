@@ -1,5 +1,6 @@
 // Configurações da página pública de datas/eventos de cada espaço.
 // Tudo é opcional: o que o espaço não preencher simplesmente não aparece no site.
+import { holidayMap, normalizeLocalHolidays, type LocalHoliday } from './holidays';
 
 export interface PublicSiteSettings {
   event_days: number[];          // 0 = domingo ... 6 = sábado
@@ -16,6 +17,9 @@ export interface PublicSiteSettings {
   online_booking: boolean;       // reserva automática: contrato + sinal pelo site (desligado = pedido pelo WhatsApp)
   max_days: number;              // até quantas diárias seguidas o cliente pode reservar (1 = só um dia)
   special_dates: SpecialDate[];  // datas com valor próprio (ex.: Réveillon)
+  holidays: LocalHoliday[];      // feriados locais do espaço (os nacionais são calculados)
+  holidays_open: boolean;        // feriado conta como dia aberto para festa
+  holiday_as_sunday: boolean;    // feriado cobra o valor de domingo
 }
 
 export interface SpecialDate { date: string; price: number; label?: string }
@@ -61,7 +65,22 @@ export const DEFAULT_PUBLIC_SITE: PublicSiteSettings = {
   online_booking: true,
   max_days: 1,
   special_dates: [],
+  holidays: [],
+  holidays_open: true,
+  holiday_as_sunday: true,
 };
+
+const holidayCache = new WeakMap<object, Map<string, string>>();
+/** Nome do feriado no dia (nacional ou local), ou null. */
+export function holidayFor(site: PublicSiteSettings, date: Date): string | null {
+  let map = holidayCache.get(site);
+  if (!map) {
+    const y = new Date().getFullYear();
+    map = holidayMap([y - 1, y, y + 1, y + 2], site.holidays);
+    holidayCache.set(site, map);
+  }
+  return map.get(isoDay(date)) || null;
+}
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export function specialFor(site: PublicSiteSettings, date: Date): SpecialDate | null {
@@ -74,7 +93,8 @@ export function priceForDate(site: PublicSiteSettings, date: Date): number | nul
   const sp = specialFor(site, date);
   if (sp && sp.price > 0) return sp.price;
   const d = date.getDay();
-  const key: keyof DayPrices = d === 0 ? 'sunday' : d === 6 ? 'saturday' : d === 5 ? 'friday' : 'weekday';
+  let key: keyof DayPrices = d === 0 ? 'sunday' : d === 6 ? 'saturday' : d === 5 ? 'friday' : 'weekday';
+  if (site.holiday_as_sunday && site.day_prices.sunday && holidayFor(site, date)) key = 'sunday';
   return site.day_prices[key] ?? site.price_from ?? minDayPrice(site.day_prices);
 }
 
@@ -123,6 +143,9 @@ export function normalizePublicSite(settings: unknown): PublicSiteSettings {
       ? ps.special_dates.filter((x: any) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && Number(x.price) > 0).slice(0, 60)
           .map((x: any) => ({ date: String(x.date), price: Number(x.price), label: x.label ? String(x.label).slice(0, 40) : undefined }))
       : [],
+    holidays: normalizeLocalHolidays(ps.holidays),
+    holidays_open: ps.holidays_open !== false,
+    holiday_as_sunday: ps.holiday_as_sunday !== false,
   };
 }
 

@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ChevronLeft, ChevronRight, Plus, X,
   Calendar, Clock, Users, Phone,
   FileText, MapPin, CheckCircle2,
-  CalendarClock, Tag, PartyPopper, Ban
+  CalendarClock, Tag, PartyPopper, Ban, AlertTriangle, CalendarDays
 } from 'lucide-react';
+import { HolidaysSheet } from '@/components/agenda/HolidaysSheet';
+import { holidayMap, holidaysFromSettings } from '@/lib/holidays';
 import { BlockDateSheet, blockLabel, type DateBlock } from '@/components/agenda/BlockDateSheet';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -36,6 +38,8 @@ const MONTH_NAMES = [
 ];
 
 const DAY_NAMES = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+// "18:00:00" → "18:00"; "10h às 15h" → "10h"
+const shortTime = (t?: string) => (!t ? '' : /^\d{2}:\d{2}/.test(t) ? t.slice(0, 5) : t.split(/\s+(?:às|as|a|-)\s+/i)[0]);
 
 const isCancelledStatus = (status?: string | null) => {
   const normalized = String(status ?? '')
@@ -57,6 +61,7 @@ export default function Agenda() {
   const [view, setView] = useState<'month' | 'list'>('month');
   const [blocks, setBlocks] = useState<DateBlock[]>([]);
   const [blockSheet, setBlockSheet] = useState<{ open: boolean; date?: string | null; editing?: DateBlock | null }>({ open: false });
+  const [holidaysOpen, setHolidaysOpen] = useState(false);
 
   const year  = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -75,11 +80,13 @@ export default function Agenda() {
         .gte('visit_date', startDate)
         .lte('visit_date', endDate),
 
+      // Festas que tocam o mês (inclusive as de várias diárias que começam antes)
       supabase.from('contracts')
         .select('*, clients(name, phone)')
         .eq('tenant_id', tenant.id)
-        .gte('event_date', startDate)
         .lte('event_date', endDate)
+        .or(`event_date.gte.${startDate},event_date_end.gte.${startDate}`)
+        .not('status', 'in', '(cancelled,expired)')
         .not('event_date', 'is', null),
 
       (supabase as any).from('date_blocks')
@@ -105,11 +112,22 @@ export default function Agenda() {
         visitId: v.id,
         clientId: v.client_id,
       })),
-      ...(contracts ?? []).map((c: any) => ({
-        id: `contract-${c.id}`,
+      // Reserva do site que venceu sem assinatura não ocupa mais o dia; várias diárias aparecem em cada dia
+      ...(contracts ?? []).filter((c: any) => !(c.reserved_until && new Date(c.reserved_until) < new Date() && !['signed', 'confirmed'].includes(c.status)))
+        .flatMap((c: any) => {
+          const out: string[] = [];
+          const end = c.event_date_end && c.event_date_end > c.event_date ? c.event_date_end : c.event_date;
+          for (let d = new Date(c.event_date + 'T12:00:00'); d <= new Date(end + 'T12:00:00') && out.length < 14; d.setDate(d.getDate() + 1)) {
+            const k = d.toISOString().slice(0, 10);
+            if (k >= startDate && k <= endDate) out.push(k);
+          }
+          return out.map((k, i) => ({ c, k, i, n: out.length }));
+        })
+        .map(({ c, k, i, n }: any) => ({
+        id: `contract-${c.id}${i ? `-${i}` : ''}`,
         type: 'contract' as const,
-        title: c.clients?.name ?? 'Evento',
-        date: c.event_date,
+        title: (c.clients?.name ?? 'Evento') + (n > 1 ? ` (dia ${i + 1})` : ''),
+        date: k,
         time: c.event_time,
         clientName: c.clients?.name,
         clientPhone: c.clients?.phone,
@@ -156,13 +174,29 @@ export default function Agenda() {
     const d = st?.public_site?.event_days;
     return Array.isArray(d) && d.length ? d.map(Number) : [5, 6, 0];
   })();
+  const settingsObj = useMemo(() => { const raw = (tenant as any)?.settings; return typeof raw === 'string' ? (() => { try { return JSON.parse(raw); } catch { return {}; } })() : raw || {}; }, [tenant]);
+  const holMap = useMemo(() => holidayMap([year], holidaysFromSettings(settingsObj)), [year, settingsObj]);
+  const holidaysOpen_ = settingsObj?.public_site?.holidays_open !== false;
   const contractDays = new Set(events.filter(e => e.type === 'contract').map(e => new Date(e.date + 'T12:00:00').getDate()));
   const isoOf = (day: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const blockOf = (day: number) => { const iso = isoOf(day); return blocks.find(b => b.start_date <= iso && b.end_date >= iso) || null; };
-  const isFreeDay = (day: number) => eventDays.includes(new Date(year, month, day).getDay()) && !contractDays.has(day) && !isPast(day) && !blockOf(day);
+  const holidayOf = (day: number) => holMap.get(isoOf(day)) || null;
+  const isFreeDay = (day: number) => (eventDays.includes(new Date(year, month, day).getDay()) || (holidaysOpen_ && !!holidayOf(day))) && !contractDays.has(day) && !isPast(day) && !blockOf(day);
+  // Conflitos: duas festas no mesmo dia, festa em dia bloqueado, duas visitas no mesmo horário
+  const conflictOf = (day: number): string | null => {
+    const evs = getEventsForDay(day);
+    const f = evs.filter(e => e.type === 'contract');
+    if (f.length >= 2) return `${f.length} festas no mesmo dia`;
+    if (f.length && blockOf(day)) return 'Festa em dia bloqueado';
+    const times = evs.filter(e => e.type === 'visit' && e.time).map(e => e.time!.slice(0, 5));
+    const dup = times.find((t, i) => times.indexOf(t) !== i);
+    if (dup) return `2 visitas às ${dup}`;
+    return null;
+  };
+  const conflictDays = Array.from({ length: daysCount }, (_, i) => i + 1).filter(d => !!conflictOf(d));
   const openBlock = (date?: string | null, editing?: DateBlock | null) => setBlockSheet({ open: true, date, editing: editing ?? null });
   const freeDays = Array.from({ length: daysCount }, (_, i) => i + 1).filter(isFreeDay);
-  const festas = events.filter(e => e.type === 'contract');
+  const festas = events.filter((e, i, all) => e.type === 'contract' && all.findIndex(x => x.type === 'contract' && x.contractId === e.contractId) === i);
   const visitas = events.filter(e => e.type === 'visit');
   const totalFestas = festas.reduce((s, e) => s + (e.value || 0), 0);
 
@@ -201,7 +235,7 @@ export default function Agenda() {
           <span className="block truncate text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{evt.title}</span>
           <span className="flex items-center gap-1.5 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
             <span className="font-bold" style={{ color: t.fg }}>{t.label}</span>
-            {evt.time && <><span aria-hidden>·</span><Clock size={11} /> {evt.time.substring(0, 5)}</>}
+            {evt.time && <><span aria-hidden>·</span><Clock size={11} /> {shortTime(evt.time)}</>}
             {evt.eventType && <><span aria-hidden>·</span><span className="truncate">{evt.eventType}</span></>}
           </span>
         </span>
@@ -226,6 +260,9 @@ export default function Agenda() {
             <button onClick={nextMonth} aria-label="Próximo mês" className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-black/[0.05]"><ChevronRight size={18} /></button>
           </div>
           <button onClick={() => { setSelectedDay(null); setCurrentDate(new Date()); }} className="fc-chip-btn h-12" style={{ color: 'var(--fc-primary)' }}>Hoje</button>
+          <button onClick={() => setHolidaysOpen(true)} className="fc-chip-btn h-12 gap-1.5" style={{ color: 'var(--fc-text-700)' }} aria-label="Feriados">
+            <CalendarDays size={16} /> <span className="hidden sm:inline">Feriados</span>
+          </button>
           <button onClick={() => openBlock(selectedDay ? isoOf(selectedDay) : null)} className="fc-chip-btn h-12 gap-1.5" style={{ color: 'var(--fc-text-700)' }} aria-label="Bloquear data">
             <Ban size={16} /> <span className="hidden sm:inline">Bloquear data</span>
           </button>
@@ -248,6 +285,24 @@ export default function Agenda() {
         </Tile>
       </div>
 
+      {!loading && conflictDays.length > 0 && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-[20px] border p-3"
+             style={{ borderColor: 'color-mix(in oklab, var(--fc-expense) 30%, transparent)', background: 'color-mix(in oklab, var(--fc-expense) 7%, transparent)' }}>
+          <AlertTriangle size={18} style={{ color: 'var(--fc-expense)' }} className="shrink-0" />
+          <span className="text-[13.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>
+            {conflictDays.length === 1 ? 'Atenção: 1 conflito na agenda' : `Atenção: ${conflictDays.length} conflitos na agenda`}
+          </span>
+          <span className="flex flex-wrap gap-1.5">
+            {conflictDays.map(d => (
+              <button key={d} type="button" onClick={() => { setView('month'); selectDay(d); }}
+                      className="rounded-full px-2.5 py-1 text-[12.5px] font-bold" style={{ background: 'var(--fc-surface)', color: 'var(--fc-expense)' }}>
+                {d}/{String(month + 1).padStart(2, '0')} · {conflictOf(d)}
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
+
       <div className="mb-3 flex items-center justify-between gap-3">
         <PillTabs<'month' | 'list'> value={view} onChange={setView} options={[{ value: 'month', label: 'Calendário' }, { value: 'list', label: 'Lista do mês' }]} />
         <div className="hidden items-center gap-4 text-[12px] font-semibold sm:flex" style={{ color: 'var(--fc-text-500)' }}>
@@ -255,6 +310,7 @@ export default function Agenda() {
           <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'var(--fc-receivable)' }} />Visita</span>
           <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full border-2 border-dashed" style={{ borderColor: 'var(--fc-income)' }} />Dia livre</span>
           <span className="flex items-center gap-1.5"><i className="fc-blocked h-2.5 w-2.5 rounded-full" />Bloqueado</span>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'var(--fc-primary)' }} />Feriado</span>
         </div>
       </div>
 
@@ -292,18 +348,23 @@ export default function Agenda() {
                   const free = isFreeDay(day);
                   const hasFesta = dayEvts.some(e => e.type === 'contract');
                   const blk = blockOf(day);
+                  const hol = holidayOf(day);
+                  const conflict = conflictOf(day);
                   return (
                     <button key={day} type="button" onClick={() => selectDay(day)} aria-pressed={sel}
-                            aria-label={`${day} de ${MONTH_NAMES[month]}: ${dayEvts.length ? `${dayEvts.length} compromisso(s)` : blk ? `bloqueado (${blockLabel(blk.kind)})` : free ? 'dia de festa livre' : 'sem compromissos'}`}
+                            aria-label={`${day} de ${MONTH_NAMES[month]}: ${dayEvts.length ? `${dayEvts.length} compromisso(s)` : blk ? `bloqueado (${blockLabel(blk.kind)})` : free ? 'dia de festa livre' : 'sem compromissos'}${hol ? `, feriado: ${hol}` : ''}${conflict ? `, conflito: ${conflict}` : ''}`}
+                            title={[hol, conflict].filter(Boolean).join(' · ') || undefined}
                             className={`relative flex aspect-square min-w-0 flex-col items-stretch rounded-2xl p-1 text-left transition md:aspect-auto md:h-24 md:p-1.5 ${blk ? 'fc-blocked' : ''}`}
                             style={{
                               background: sel ? 'color-mix(in oklab, var(--fc-primary) 12%, transparent)' : hasFesta ? 'color-mix(in oklab, var(--fc-contract) 6%, transparent)' : 'transparent',
-                              outline: free && !sel ? '1.5px dashed color-mix(in oklab, var(--fc-income) 55%, transparent)' : sel ? '2px solid var(--fc-primary)' : 'none',
+                              outline: conflict && !sel ? '2px solid var(--fc-expense)' : free && !sel ? '1.5px dashed color-mix(in oklab, var(--fc-income) 55%, transparent)' : sel ? '2px solid var(--fc-primary)' : 'none',
                               outlineOffset: '-2px',
                               opacity: isPast(day) && !dayEvts.length ? 0.45 : 1,
                             }}>
                       <span className="mx-auto grid h-7 w-7 place-items-center rounded-full text-[13px] font-bold md:mx-0"
-                            style={{ background: td ? 'var(--fc-primary)' : 'transparent', color: td ? '#fff' : 'var(--fc-text-700)' }}>{day}</span>
+                            style={{ background: td ? 'var(--fc-primary)' : 'transparent', color: td ? '#fff' : hol ? 'var(--fc-primary)' : 'var(--fc-text-700)' }}>{day}</span>
+                      {conflict && <AlertTriangle size={13} className="absolute right-1 top-1" style={{ color: 'var(--fc-expense)' }} aria-hidden />}
+                      {hol && !conflict && <i className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full" style={{ background: 'var(--fc-primary)' }} aria-hidden />}
                       {/* celular: bolinhas · computador: nomes */}
                       <span className="mt-auto flex justify-center gap-0.5 pb-0.5 md:hidden">
                         {dayEvts.slice(0, 3).map(e => <i key={e.id} className="h-1.5 w-1.5 rounded-full" style={{ background: tone(e.type).fg }} />)}
@@ -312,10 +373,11 @@ export default function Agenda() {
                       <span className="hidden min-w-0 space-y-0.5 md:block">
                         {dayEvts.slice(0, 2).map(e => (
                           <span key={e.id} className="block truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: tone(e.type).bg, color: tone(e.type).fg }}>
-                            {e.time ? `${e.time.substring(0, 5)} ` : ''}{e.title}
+                            {e.time ? `${shortTime(e.time)} ` : ''}{e.title}
                           </span>
                         ))}
                         {dayEvts.length > 2 && <span className="block px-1 text-[10.5px] font-semibold" style={{ color: 'var(--fc-text-300)' }}>+{dayEvts.length - 2}</span>}
+                        {hol && <span className="block truncate px-1 text-[10.5px] font-bold" style={{ color: 'var(--fc-primary)' }}>{hol}</span>}
                         {!dayEvts.length && free && <span className="block px-1 text-[10.5px] font-bold" style={{ color: 'var(--fc-income)' }}>livre</span>}
                         {blk && <span className="block truncate px-1 text-[10.5px] font-bold" style={{ color: 'var(--fc-text-500)' }}>{blockLabel(blk.kind)}</span>}
                       </span>
@@ -338,6 +400,17 @@ export default function Agenda() {
                     </div>
                     <button onClick={() => setSelectedDay(null)} aria-label="Fechar dia" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/[0.05]"><X size={17} /></button>
                   </div>
+                  {holidayOf(selectedDay) && (
+                    <p className="mb-2 flex items-center gap-2 rounded-2xl px-3 py-2 text-[13px] font-bold" style={{ background: 'color-mix(in oklab, var(--fc-primary) 9%, transparent)', color: 'var(--fc-primary)' }}>
+                      <CalendarDays size={15} /> Feriado: {holidayOf(selectedDay)}
+                    </p>
+                  )}
+                  {conflictOf(selectedDay) && (
+                    <p role="alert" className="mb-2 flex items-start gap-2 rounded-2xl px-3 py-2.5 text-[13px] font-semibold" style={{ background: 'color-mix(in oklab, var(--fc-expense) 9%, transparent)', color: 'var(--fc-expense)' }}>
+                      <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+                      <span><b>Conflito:</b> {conflictOf(selectedDay)}. Confira os horários com os clientes ou remarque um deles.</span>
+                    </p>
+                  )}
                   {blockOf(selectedDay) && (() => { const b = blockOf(selectedDay)!; return (
                     <button type="button" onClick={() => openBlock(null, b)}
                             className="fc-blocked mb-2 flex w-full items-center gap-3 rounded-2xl p-3 text-left">
@@ -392,6 +465,7 @@ export default function Agenda() {
       <AnimatePresence>
         {selectedEvent && <EventDetailModal key="evt" event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
       </AnimatePresence>
+      <HolidaysSheet open={holidaysOpen} onClose={() => setHolidaysOpen(false)} year={year} onSaved={loadEvents} />
       <BlockDateSheet open={blockSheet.open} initialDate={blockSheet.date} editing={blockSheet.editing}
                       onClose={() => setBlockSheet({ open: false })} onSaved={loadEvents} />
     </div>

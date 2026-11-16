@@ -20,7 +20,7 @@ import { track } from "@/lib/track";
 import { captureUtmParams, getUtmForDb } from "@/lib/utmTracker";
 import { designVars, ensureFont, normalizeDesign, publishedDesign, type BlockId, type SiteDesign } from "@/lib/siteDesign";
 import {
-  DAY_PRICE_LABELS, formatBRL, formatEventDays, normalizeGallery, normalizePublicSite, priceForDate, specialFor, tenantWhatsapp,
+  DAY_PRICE_LABELS, formatBRL, formatEventDays, normalizeGallery, normalizePublicSite, priceForDate, specialFor, holidayFor, tenantWhatsapp,
   type PublicSiteSettings,
 } from "@/lib/publicSite";
 
@@ -228,7 +228,7 @@ export default function EventDates() {
     return () => { alive = false; };
   }, [tenantSlug, today, maxMonth]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const isOpenDay = useCallback((d: Date) => d >= today && d <= endOfMonth(maxMonth) && eventDays.includes(d.getDay()), [today, maxMonth, eventDays]);
+  const isOpenDay = useCallback((d: Date) => d >= today && d <= endOfMonth(maxMonth) && (eventDays.includes(d.getDay()) || (site.holidays_open && !!holidayFor(site, d))), [today, maxMonth, eventDays, site]);
   const isFree = useCallback((d: Date) => isOpenDay(d) && !busy.has(iso(d)), [isOpenDay, busy]);
 
   const months = useMemo(() => {
@@ -257,10 +257,10 @@ export default function EventDates() {
     const total = days.length;
     const freeDays = days.filter((d) => !busy.has(iso(d)));
     const free = freeDays.length;
-    const weekendFree = freeDays.filter((d) => d.getDay() === 0 || d.getDay() === 6).length;
+    const weekendFree = freeDays.filter((d) => d.getDay() === 0 || d.getDay() === 6 || !!holidayFor(site, d)).length;
     const level: "esgotado" | "alerta" | "ok" = free === 0 ? "esgotado" : free <= 3 || free / total <= 0.3 ? "alerta" : "ok";
     return { total, free, weekendFree, level };
-  }, [monthCells, isOpenDay, busy]);
+  }, [monthCells, isOpenDay, busy, site]);
   const nextMonthWithFree = months.find((m) => m.date > cursor && m.free > 0);
 
   const goToMonth = (d: Date) => { setMonthDir(d > cursor ? 1 : -1); setCursor(startOfMonth(d)); };
@@ -319,7 +319,7 @@ export default function EventDates() {
   }, [date, site.max_days, busy, maxMonth]);
   useEffect(() => { setDays((d) => Math.min(d, maxDaysHere)); }, [maxDaysHere]);
   const dayList = useMemo(() => (date ? Array.from({ length: days }, (_, i) => addDays(date, i)) : []), [date, days]);
-  const dayPrices = dayList.map((d) => ({ d, price: priceForDate(site, d), special: specialFor(site, d) }));
+  const dayPrices = dayList.map((d) => ({ d, price: priceForDate(site, d), special: specialFor(site, d), holiday: holidayFor(site, d) }));
   const basePrice = dayPrices.length && dayPrices.every((x) => x.price != null) ? dayPrices.reduce((s, x) => s + (x.price as number), 0) : null;
   const chosenAddons = site.addons.filter((a) => addons.includes(a.id));
   const addonsTotal = chosenAddons.reduce((s, a) => s + a.price, 0);
@@ -532,7 +532,7 @@ export default function EventDates() {
                     <p className="mt-0.5 pl-6 text-[12px] text-stone-500">
                       {scarcity.level === "esgotado"
                         ? (nextMonthWithFree ? <button type="button" onClick={() => goToMonth(nextMonthWithFree.date)} className="font-bold underline underline-offset-2" style={{ color: "var(--sp)" }}>Ver {format(nextMonthWithFree.date, "MMMM", { locale: ptBR })}: {nextMonthWithFree.free} {nextMonthWithFree.free === 1 ? "data livre" : "datas livres"} →</button> : "Veja os próximos meses.")
-                        : scarcity.weekendFree === 0 ? "Nenhuma no fim de semana — só dias de semana." : `${scarcity.weekendFree === 1 ? "1 delas é" : `${scarcity.weekendFree} delas são`} no fim de semana.`}
+                        : scarcity.weekendFree === 0 ? "Nenhuma no fim de semana — só dias de semana." : `${scarcity.weekendFree === 1 ? "1 delas é" : `${scarcity.weekendFree} delas são`} no fim de semana ou feriado.`}
                     </p>
                     <div className="mt-2 h-1 overflow-hidden rounded-full bg-black/[0.07]">
                       <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.round(((scarcity.total - scarcity.free) / Math.max(1, scarcity.total)) * 100)}%`, background: scarcity.level === "esgotado" ? "#dc2626" : scarcity.level === "alerta" ? "#d97706" : "var(--sp)" }} />
@@ -549,9 +549,11 @@ export default function EventDates() {
                     const free = open && !taken;
                     const sel = date && iso(date) === iso(d);
                     const sp = free ? specialFor(site, d) : null;
+                    const hol = holidayFor(site, d);
                     return (
                       <button key={iso(d)} type="button" disabled={!free || loadingDates} onClick={() => pickDate(d)}
-                              aria-label={`${format(d, "d 'de' MMMM", { locale: ptBR })}: ${free ? "livre" : taken ? "reservado" : "sem eventos"}${sp ? ` — ${sp.label || "data especial"}` : ""}`}
+                              aria-label={`${format(d, "d 'de' MMMM", { locale: ptBR })}: ${free ? "livre" : taken ? "reservado" : "sem eventos"}${sp ? ` — ${sp.label || "data especial"}` : ""}${hol ? ` — feriado: ${hol}` : ""}`}
+                              title={hol || sp?.label || undefined}
                               className="relative flex aspect-square flex-col items-center justify-center rounded-xl text-[14px] font-bold transition active:scale-95"
                               style={
                                 sel ? { background: "var(--sp)", color: "var(--sp-on)" }
@@ -561,6 +563,7 @@ export default function EventDates() {
                         {d.getDate()}
                         {taken && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-red-500" />}
                         {sp && <Star className="absolute right-0.5 top-0.5 h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />}
+                        {hol && !sp && !sel && <i className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full" style={{ background: "var(--sp)" }} aria-hidden />}
                       </button>
                     );
                   })}
@@ -569,18 +572,27 @@ export default function EventDates() {
                 <div className="mt-3 flex items-center justify-center gap-4 text-[11px] font-semibold text-stone-500">
                   <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: "color-mix(in oklab, var(--sp) 35%, white)" }} />Disponível</span>
                   <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-red-400" />Reservado</span>
+                  <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--sp)" }} />Feriado</span>
                   {site.special_dates.length > 0 && <span className="flex items-center gap-1"><Star className="h-3 w-3 fill-amber-400 text-amber-400" />Data especial</span>}
                 </div>
                 {(() => {
                   const ym = format(cursor, "yyyy-MM");
                   const list = site.special_dates.filter((x) => x.date.startsWith(ym));
-                  return list.length ? (
+                  const hols = monthCells.filter((d): d is Date => !!d && !!holidayFor(site, d) && !list.some((x) => x.date === iso(d)));
+                  return list.length || hols.length ? (
                     <ul className="mt-3 space-y-1 border-t border-black/[0.06] pt-3">
                       {list.map((x) => (
                         <li key={x.date} className="flex items-center gap-2 text-[12.5px] text-stone-600">
                           <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" />
                           <b className="text-stone-800">{format(new Date(x.date + "T12:00:00"), "dd/MM")}</b>{x.label ? ` · ${x.label}` : ""}
                           <span className="ml-auto font-bold text-stone-800">{formatBRL(x.price)}</span>
+                        </li>
+                      ))}
+                      {hols.map((d) => (
+                        <li key={iso(d)} className="flex items-center gap-2 text-[12.5px] text-stone-600">
+                          <i className="mx-1 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "var(--sp)" }} />
+                          <b className="text-stone-800">{format(d, "dd/MM")}</b> · {holidayFor(site, d)}
+                          {isOpenDay(d) && priceForDate(site, d) != null && <span className="ml-auto font-bold text-stone-800">{formatBRL(priceForDate(site, d) as number)}</span>}
                         </li>
                       ))}
                     </ul>
@@ -741,7 +753,7 @@ export default function EventDates() {
                     </div>
                   )}
                   <p className="relative mt-3 text-[12px] opacity-80">
-                    {dayPrices.some((x) => x.special) ? `${dayPrices.filter((x) => x.special).map((x) => x.special!.label || "Data especial").join(", ")} · ` : ""}
+                    {dayPrices.some((x) => x.special || x.holiday) ? `${dayPrices.filter((x) => x.special || x.holiday).map((x) => x.special?.label || x.holiday || "Data especial").join(", ")} · ` : ""}
                     {addonsTotal > 0 || days > 1 ? `Locação ${formatBRL(basePrice as number)}${addonsTotal > 0 ? ` + adicionais ${formatBRL(addonsTotal)}` : ""}` : "Valor da diária do espaço."}
                   </p>
                 </div>
@@ -824,8 +836,8 @@ export default function EventDates() {
                   <>
                     <div className="my-4 h-px bg-black/[0.06]" />
                     <div className="space-y-2">
-                      {dayPrices.length > 1 || dayPrices.some((x) => x.special)
-                        ? dayPrices.map(({ d, price, special }) => <DataRow key={iso(d)} label={`${cap(format(d, "EEE dd/MM", { locale: ptBR }).replace(".", ""))}${special ? ` · ${special.label || "Data especial"}` : ""}`} value={formatBRL(price as number)} />)
+                      {dayPrices.length > 1 || dayPrices.some((x) => x.special || x.holiday)
+                        ? dayPrices.map(({ d, price, special, holiday }) => <DataRow key={iso(d)} label={`${cap(format(d, "EEE dd/MM", { locale: ptBR }).replace(".", ""))}${special ? ` · ${special.label || "Data especial"}` : holiday ? ` · ${holiday}` : ""}`} value={formatBRL(price as number)} />)
                         : <DataRow label="Locação (1 dia)" value={formatBRL(basePrice as number)} />}
                       {chosenAddons.map((a) => <DataRow key={a.id} label={a.name} value={formatBRL(a.price)} />)}
                       <div className="!my-3 h-px bg-black/[0.06]" />

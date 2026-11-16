@@ -36,6 +36,7 @@ import ReservationCountdown from "@/components/ReservationCountdown";
 import { FcTable, FcThead, FcTh, FcTr, FcTd } from "@/components/ui/fc-components";
 import { TableSkeleton } from "@/components/TableSkeleton";
 import { formatCompactNumber } from "@/lib/formatCompactNumber";
+import { holidayMap, holidaysFromSettings } from "@/lib/holidays";
 
 const EVENT_TYPES: EventType[] = [
   "Aniversário 15 anos", "Aniversário Adulto", "Aniversário Infantil", "Casamento",
@@ -96,6 +97,14 @@ export default function Contracts() {
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
   const [selectedClientOrigin, setSelectedClientOrigin] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Aviso de conflito: outra festa ou bloqueio nos mesmos dias (o dono pode confirmar e salvar mesmo assim)
+  const [blocks, setBlocks] = useState<{ start_date: string; end_date: string; kind: string; note: string | null }[]>([]);
+  const [conflictAck, setConflictAck] = useState(false);
+  useEffect(() => {
+    if (!tenant?.id) return;
+    (supabase as any).from("date_blocks").select("start_date, end_date, kind, note").eq("tenant_id", tenant.id)
+      .gte("end_date", new Date().toISOString().slice(0, 10)).then(({ data }: any) => setBlocks(data || []));
+  }, [tenant?.id]);
   const [pageLoading, setPageLoading] = useState(true);
   const eventTimeSlots = useMemo(() => {
     const slots = getContractEventTimeSlots(tenant?.settings);
@@ -164,6 +173,28 @@ export default function Contracts() {
   }, [searchParams, setSearchParams]);
 
   const clientMap = Object.fromEntries(clients.map((c) => [c.id, c]));
+  const dateConflicts = useMemo(() => {
+    if (!form.eventDate) return [] as string[];
+    const start = form.eventDate;
+    const end = form.eventDateEnd && form.eventDateEnd > start ? form.eventDateEnd : start;
+    const out: string[] = [];
+    for (const c of contracts) {
+      if (c.id === editing?.id || c.status === "cancelled" || (c.status as string) === "expired") continue;
+      if (c.reservedUntil && new Date(c.reservedUntil) < new Date() && !["signed", "confirmed"].includes(c.status)) continue;
+      const cs = c.eventDate, ce = c.eventDateEnd && c.eventDateEnd > cs ? c.eventDateEnd : cs;
+      if (cs <= end && ce >= start) out.push(`Festa de ${clientMap[c.clientId]?.name || "outro cliente"} em ${formatDateBR(cs)}${ce !== cs ? ` a ${formatDateBR(ce)}` : ""}${c.eventTime ? ` (${c.eventTime})` : ""}`);
+    }
+    for (const b of blocks) {
+      if (b.start_date <= end && b.end_date >= start) out.push(`Dia bloqueado na agenda (${b.kind === "manutencao" ? "manutenção" : b.kind === "reserva_propria" ? "uso do espaço" : "outro motivo"}${b.note ? `: ${b.note}` : ""})`);
+    }
+    return out;
+  }, [form.eventDate, form.eventDateEnd, contracts, blocks, editing?.id, clientMap]);
+  useEffect(() => { setConflictAck(false); }, [form.eventDate, form.eventDateEnd]);
+  const dateHoliday = useMemo(() => {
+    if (!form.eventDate) return null;
+    const y = Number(form.eventDate.slice(0, 4));
+    return holidayMap([y], holidaysFromSettings((tenant as any)?.settings)).get(form.eventDate) || null;
+  }, [form.eventDate, tenant]);
 
   const now = new Date();
   const currentMonth = now.getMonth();
@@ -281,15 +312,10 @@ export default function Contracts() {
       return;
     }
     setErrors({});
-    if (!editing || form.eventDate !== editing.eventDate) {
-      const conflict = contracts.find(
-        (c) => c.eventDate === form.eventDate && c.status !== "cancelled" && c.id !== editing?.id
-      );
-      if (conflict) {
-        const conflictClient = clientMap[conflict.clientId]?.name || "outro evento";
-        toast.error(`Data bloqueada! Já existe um evento em ${formatDateBR(form.eventDate)} (${conflictClient})`);
-        return;
-      }
+    if (dateConflicts.length && !conflictAck) {
+      toast.error("Há conflito nessa data. Confira o aviso e confirme para salvar mesmo assim.");
+      document.getElementById("aviso-conflito")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
     }
     try {
       if (editing) {
@@ -646,6 +672,27 @@ export default function Contracts() {
                     hasError={!!errors.eventDateEnd}
                   />
                   <FieldError message={errors.eventDateEnd} />
+                </div>
+              )}
+              {(dateConflicts.length > 0 || dateHoliday) && (
+                <div id="aviso-conflito" className="space-y-2 sm:col-span-2">
+                  {dateHoliday && (
+                    <p className="flex items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-semibold" style={{ background: "color-mix(in oklab, var(--fc-primary) 9%, transparent)", color: "var(--fc-primary)" }}>
+                      <CalendarDays size={15} /> Essa data é feriado: {dateHoliday}
+                    </p>
+                  )}
+                  {dateConflicts.length > 0 && (
+                    <div role="alert" className="rounded-xl border p-3" style={{ borderColor: "color-mix(in oklab, var(--fc-expense) 30%, transparent)", background: "color-mix(in oklab, var(--fc-expense) 7%, transparent)" }}>
+                      <p className="flex items-center gap-2 text-[13.5px] font-bold" style={{ color: "var(--fc-expense)" }}><AlertTriangle size={16} /> Conflito na agenda</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-6 text-[13px]" style={{ color: "var(--fc-text-700)" }}>
+                        {dateConflicts.slice(0, 4).map((c) => <li key={c}>{c}</li>)}
+                      </ul>
+                      <label className="mt-2 flex min-h-[40px] cursor-pointer items-center gap-2 text-[13px] font-semibold" style={{ color: "var(--fc-text-900)" }}>
+                        <input type="checkbox" checked={conflictAck} onChange={(e) => setConflictAck(e.target.checked)} className="h-5 w-5" />
+                        Sei do conflito e quero salvar mesmo assim
+                      </label>
+                    </div>
+                  )}
                 </div>
               )}
               <div className="grid gap-1.5">
