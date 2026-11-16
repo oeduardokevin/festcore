@@ -56,6 +56,9 @@ async function tenantFor(customer?: string | null, metaTenant?: string | null) {
 async function applySubscription(sub: any, tenantHint?: any) {
   const tenant = tenantHint || await tenantFor(sub.customer, sub.metadata?.tenant_id);
   if (!tenant) return null;
+  // Assinatura antiga do cartão encerrando depois que a empresa passou a pagar com Pix: não mexe no plano
+  if (["canceled", "unpaid", "incomplete_expired"].includes(sub.status) && tenant.billing_method === "pix" &&
+      tenant.plan_expires_at && new Date(tenant.plan_expires_at) > new Date()) return tenant;
   const priceId = sub.items?.data?.[0]?.price?.id;
   const { data: plan } = await admin.from("plans").select("id, name")
     .or(`stripe_price_id_monthly.eq.${priceId},stripe_price_id_yearly.eq.${priceId}`).maybeSingle();
@@ -89,11 +92,65 @@ async function applySubscription(sub: any, tenantHint?: any) {
     stripe_customer_id: sub.customer,
     stripe_subscription_id: sub.id,
     billing_cycle: interval === "year" ? "yearly" : "monthly",
+    billing_method: "card",
     access_blocked: false,
     access_blocked_reason: null,
   };
   if (plan) { update.plan_id = (plan as any).id; update.plan = (plan as any).name; }
   await admin.from("tenants").update(update).eq("id", tenant.id);
+  return tenant;
+}
+
+// Plano pago com Pix (pagamento avulso): libera 1 mês/1 ano a partir do fim do período já pago
+async function applyPix(session: any, livemode: boolean) {
+  const guardId = `pix_${session.id}`;
+  const { data: done } = await admin.from("billing_events").select("id").eq("id", guardId).maybeSingle();
+  const tenant = await tenantFor(session.customer, session.metadata?.tenant_id || session.client_reference_id);
+  if (done || !tenant) return tenant;
+  const { data: plan } = await admin.from("plans").select("id, name").eq("name", session.metadata?.plan).maybeSingle();
+  const yearly = session.metadata?.cycle === "yearly";
+  const now = new Date();
+  let base = now;
+  const exp = tenant.plan_expires_at ? new Date(tenant.plan_expires_at) : null;
+  if (["active", "past_due"].includes(tenant.plan_status) && exp && exp > base) base = exp;
+  if (tenant.plan_status === "trial" && tenant.trial_ends_at && new Date(tenant.trial_ends_at) > base) base = new Date(tenant.trial_ends_at);
+  const until = new Date(base);
+  if (yearly) until.setFullYear(until.getFullYear() + 1); else until.setMonth(until.getMonth() + 1);
+
+  const update: Record<string, unknown> = {
+    plan_status: "active",
+    plan_expires_at: until.toISOString(),
+    billing_cycle: yearly ? "yearly" : "monthly",
+    billing_method: "pix",
+    stripe_subscription_id: null, // Pix não tem assinatura com renovação; a do cartão (se houve) já tinha terminado
+    stripe_customer_id: session.customer || tenant.stripe_customer_id,
+    access_blocked: false,
+    access_blocked_reason: null,
+  };
+  if (plan) { update.plan_id = (plan as any).id; update.plan = (plan as any).name; }
+  if (!tenant.stripe_first_paid_at) {
+    update.stripe_first_paid_at = now.toISOString();
+    update.stripe_first_payment_intent = session.payment_intent || null;
+  }
+  await admin.from("tenants").update(update).eq("id", tenant.id);
+  // Registro do pagamento (conta em "recebido no mês" e avisa o admin no celular)
+  await admin.from("billing_events").insert({
+    id: guardId,
+    type: "invoice.paid",
+    tenant_id: tenant.id,
+    livemode,
+    summary: { object: "pix", id: session.payment_intent || session.id, status: "paid", amount: session.amount_total ?? null, plan: session.metadata?.plan, cycle: session.metadata?.cycle, until: until.toISOString() },
+  });
+  await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/manage-push`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+    body: JSON.stringify({
+      action: "send-notification", tenant_id: tenant.id,
+      title: "Pix recebido ✅",
+      body: `Plano liberado até ${until.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Obrigado!`,
+      url: "/settings?tab=plan", tag: "fc-billing",
+    }),
+  }).catch(() => undefined);
   return tenant;
 }
 
@@ -116,7 +173,19 @@ Deno.serve(async (req) => {
   let tenant: any = null;
   try {
     switch (event.type) {
+      case "checkout.session.async_payment_succeeded":
+        if (obj.metadata?.kind === "pix_plan") tenant = await applyPix(obj, !!event.livemode);
+        break;
+      case "checkout.session.async_payment_failed":
+        tenant = await tenantFor(obj.customer, obj.metadata?.tenant_id || obj.client_reference_id);
+        break;
       case "checkout.session.completed": {
+        if (obj.metadata?.kind === "pix_plan") {
+          tenant = obj.payment_status === "paid"
+            ? await applyPix(obj, !!event.livemode)
+            : await tenantFor(obj.customer, obj.metadata?.tenant_id || obj.client_reference_id);
+          break;
+        }
         tenant = await tenantFor(obj.customer, obj.client_reference_id || obj.metadata?.tenant_id);
         if (tenant && obj.subscription) {
           const sub = await stripeGet(`/subscriptions/${obj.subscription}`);

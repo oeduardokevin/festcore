@@ -4,6 +4,7 @@
 //   checkout (dono da empresa)     abre o pagamento para assinar um plano (mensal/anual)
 //   change   (dono da empresa)     troca de plano/ciclo de quem já assina (pelo portal da Stripe)
 //   portal   (dono da empresa)     cartão, faturas e cancelamento
+//   pix      (dono da empresa)     paga 1 mês (ou 1 ano) do plano com Pix, sem cartão e sem renovação automática
 //   refund   (dono da empresa)     reembolso automático em até 7 dias do primeiro pagamento
 //   status   (membro da empresa)   resumo da assinatura para a tela de planos
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -31,7 +32,21 @@ const WEBHOOK_EVENTS = [
   "customer.subscription.deleted",
   "invoice.paid",
   "invoice.payment_failed",
+  "checkout.session.async_payment_succeeded",
+  "checkout.session.async_payment_failed",
 ];
+
+// Garante que o webhook já existente também recebe os avisos do Pix (pagamento assíncrono)
+async function ensureWebhookEvents() {
+  const flag = `stripe_webhook_events_v2_${mode()}`;
+  if (await getSetting(flag)) return;
+  const webhookUrl = `${SUPABASE_URL}/functions/v1/stripe-webhook`;
+  const list = await stripe("GET", "/webhook_endpoints", { limit: 100 });
+  const existing = (list.data || []).find((w: any) => w.url === webhookUrl);
+  if (!existing) return; // ainda não configurado: o "Configurar na Stripe" do admin cria com tudo
+  await stripe("POST", `/webhook_endpoints/${existing.id}`, { enabled_events: WEBHOOK_EVENTS, disabled: false });
+  await setSetting(flag, "1");
+}
 
 function encode(obj: Record<string, unknown>, prefix = ""): string[] {
   const out: string[] = [];
@@ -269,7 +284,10 @@ Deno.serve(async (req) => {
 
       const customer = await ensureCustomer(tenant, user.email || "");
       // Ainda no teste grátis: a primeira cobrança só acontece quando o teste acabar
-      const trialEnd = tenant.plan_status === "trial" && tenant.trial_ends_at ? Math.floor(new Date(tenant.trial_ends_at).getTime() / 1000) : 0;
+      // Quem pagou com Pix e ainda tem dias pagos: o cartão só é cobrado quando eles acabarem
+      const prepaid = tenant.billing_method === "pix" && ["active", "past_due"].includes(tenant.plan_status) && tenant.plan_expires_at
+        ? Math.floor(new Date(tenant.plan_expires_at).getTime() / 1000) : 0;
+      const trialEnd = prepaid || (tenant.plan_status === "trial" && tenant.trial_ends_at ? Math.floor(new Date(tenant.trial_ends_at).getTime() / 1000) : 0);
       const keepTrial = trialEnd > Math.floor(Date.now() / 1000) + 3600 * 2;
 
       const session = await stripe("POST", "/checkout/sessions", {
@@ -291,11 +309,56 @@ Deno.serve(async (req) => {
         },
         custom_text: {
           submit: { message: keepTrial
-            ? "Você só será cobrado quando o teste grátis terminar. Cancele quando quiser."
+            ? (prepaid ? "O cartão só será cobrado quando acabarem os dias já pagos com Pix. Cancele quando quiser." : "Você só será cobrado quando o teste grátis terminar. Cancele quando quiser.")
             : "Reembolso integral em até 7 dias se não gostar. Cancele quando quiser." },
         },
       });
       return json({ url: session.url });
+    }
+
+    if (action === "pix") {
+      const { user, tenant } = await loadContext(req, body.tenant_id, true);
+      const cycle = body.cycle === "yearly" ? "yearly" : "monthly";
+      const { data: plan } = await admin.from("plans").select("*").eq("name", String(body.plan || "")).eq("is_active", true).maybeSingle();
+      if (!plan) return json({ error: "Plano não encontrado." }, 400);
+      if (hasLiveSubscription(tenant) && tenant.billing_method !== "pix") {
+        return json({ error: "Você já assina com cartão. Para passar para o Pix, cancele a renovação em \"Cartão, faturas e cancelamento\" e pague com Pix quando o período terminar." }, 400);
+      }
+      const amount = Math.round(Number(cycle === "yearly" ? (plan as any).price_yearly : (plan as any).price_monthly) * 100);
+      if (!amount) return json({ error: "Valor do plano não configurado." }, 503);
+      try { await ensureWebhookEvents(); } catch (e) { console.error("[stripe-billing] webhook events", (e as any)?.message); }
+      const customer = await ensureCustomer(tenant, user.email || "");
+      const label = cycle === "yearly" ? "1 ano" : "1 mês";
+      const meta = { tenant_id: tenant.id, plan: (plan as any).name, cycle, kind: "pix_plan" };
+      try {
+        const session = await stripe("POST", "/checkout/sessions", {
+          mode: "payment",
+          customer,
+          client_reference_id: tenant.id,
+          payment_method_types: ["pix"],
+          payment_method_options: { pix: { expires_after_seconds: 3600 } },
+          line_items: [{
+            quantity: 1,
+            price_data: {
+              currency: "brl",
+              unit_amount: amount,
+              product_data: { name: `FestCore ${(plan as any).display_name} — ${label}`, description: "Pagamento com Pix, sem renovação automática." },
+            },
+          }],
+          locale: "pt-BR",
+          success_url: `${returnBase(tenant.slug)}&checkout=success&pix=1&plan=${(plan as any).name}`,
+          cancel_url: `${returnBase(tenant.slug)}&checkout=cancel`,
+          metadata: meta,
+          payment_intent_data: { metadata: meta, description: `FestCore ${(plan as any).display_name} — ${label} (Pix)` },
+          custom_text: { submit: { message: `Libera ${label} do plano ${(plan as any).display_name}. Avisamos antes de vencer para você pagar o próximo.` } },
+        });
+        return json({ url: session.url });
+      } catch (e: any) {
+        if (/pix/i.test(e?.message || "") || e?.code === "payment_method_unactivated") {
+          return json({ error: "O pagamento com Pix ainda está sendo ativado. Por enquanto, assine com cartão ou fale com o suporte.", code: "pix_unavailable" }, 503);
+        }
+        throw e;
+      }
     }
 
     if (action === "change") {
@@ -362,7 +425,7 @@ Deno.serve(async (req) => {
           card: pm ? { brand: pm.brand, last4: pm.last4 } : null,
         } : null,
         refund: refund || null,
-        can_refund: !!firstPaid && !refund && !!refundDeadline && refundDeadline > new Date() && !!tenant.stripe_subscription_id,
+        can_refund: !!firstPaid && !refund && !!refundDeadline && refundDeadline > new Date() && (!!tenant.stripe_subscription_id || !!tenant.stripe_first_payment_intent),
         refund_deadline: refundDeadline?.toISOString() || null,
       });
     }
@@ -372,13 +435,13 @@ Deno.serve(async (req) => {
       const { data: already } = await admin.from("billing_refunds").select("id").eq("tenant_id", tenant.id).maybeSingle();
       if (already) return json({ error: "O reembolso automático já foi usado por esta empresa." }, 400);
       const firstPaid = tenant.stripe_first_paid_at ? new Date(tenant.stripe_first_paid_at) : null;
-      if (!firstPaid || !tenant.stripe_first_invoice_id) return json({ error: "Ainda não há pagamento para reembolsar." }, 400);
+      if (!firstPaid || (!tenant.stripe_first_invoice_id && !tenant.stripe_first_payment_intent)) return json({ error: "Ainda não há pagamento para reembolsar." }, 400);
       if (Date.now() - firstPaid.getTime() > REFUND_DAYS * 86400000) {
         return json({ error: "O prazo de 7 dias para reembolso automático já passou." }, 400);
       }
-      const invoice = await stripe("GET", `/invoices/${tenant.stripe_first_invoice_id}`);
-      const paymentIntent = invoice.payment_intent;
-      const charge = invoice.charge;
+      const invoice = tenant.stripe_first_invoice_id ? await stripe("GET", `/invoices/${tenant.stripe_first_invoice_id}`) : null;
+      const paymentIntent = invoice ? invoice.payment_intent : tenant.stripe_first_payment_intent;
+      const charge = invoice?.charge;
       if (!paymentIntent && !charge) return json({ error: "Pagamento não encontrado na Stripe." }, 400);
       const refund = await stripe("POST", "/refunds", {
         ...(paymentIntent ? { payment_intent: paymentIntent } : { charge }),

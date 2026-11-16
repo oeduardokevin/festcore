@@ -72,10 +72,17 @@
       <div class="fc-mark"><img src="/brand/festcore-mark-160.png" alt="" /></div>
     </div>
     <script>
-      // Nas páginas dos clientes de cada espaço, a abertura não mostra a marca FestCore.
-      if (/^\/(p|sign|assinar|agendar-visita|datas-eventos|orcamento|pagamento|contrato|termo-chaves|visita)(\/|$)/.test(location.pathname)) {
-        document.getElementById('fc-splash').classList.add('fc-neutral');
-      }
+      // A abertura com a marca só aparece na entrada do app (usuário com login).
+      // Site (festcore.com.br), páginas de cada espaço e telas de login/cadastro abrem direto.
+      (function () {
+        var el = document.getElementById('fc-splash');
+        var h = location.hostname.toLowerCase();
+        var site = h === 'festcore.com.br' || h === 'www.festcore.com.br';
+        var publicPage = /^\/(p|sign|assinar|agendar-visita|datas-eventos|orcamento|pagamento|contrato|termo-chaves|visita|auth|cadastro|login|redefinir-senha|convite|termos|privacidade)(\/|$)/.test(location.pathname);
+        var logged = false;
+        try { for (var i = 0; i < localStorage.length; i++) { if (/^sb-.*-auth-token$/.test(localStorage.key(i) || '')) { logged = true; break; } } } catch (e) {}
+        if (site || publicPage || !logged) el.remove();
+      })();
     </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

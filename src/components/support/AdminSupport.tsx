@@ -100,7 +100,7 @@ export function AdminSupportInbox({ data, onOpen }: { data: ReturnType<typeof us
     <div className="max-w-4xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">Suporte</h1>
+          <h1 className="text-[clamp(1.7rem,6vw,2.2rem)] font-extrabold leading-tight tracking-[-.035em] text-[#101828]">Suporte</h1>
           <p className="mt-0.5 text-sm" style={{ color: '#667085' }}>Conversas das empresas. O prazo de resposta prometido é de 24 horas.</p>
         </div>
         <AdminPushButton />

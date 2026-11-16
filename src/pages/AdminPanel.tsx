@@ -1,9 +1,9 @@
 // Painel do administrador da plataforma (FestCore): visão geral, métricas do site, empresas, mapa,
 // suporte, planos, pagamentos e configurações. Visual limpo; no celular, barra inferior + "Mais".
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import StripeSetupCard from '@/components/admin/StripeSetupCard';
-import Payments from './admin/Payments';
+import AdminPayments, { Avatar } from './admin/AdminPayments';
 import AdminHome from './admin/AdminHome';
 import AdminSiteMetrics from './admin/AdminSiteMetrics';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -14,9 +14,11 @@ import {
   Settings, LogOut, TrendingUp, Users, Zap,
   DollarSign, Plus, Trash2, ChevronDown,
   CheckCircle2, AlertTriangle, XCircle,
-  Edit2, Eye, X, Save, ArrowLeft, BarChart3, MoreHorizontal, ChevronRight,
+  Edit2, Eye, X, Save, ArrowLeft, BarChart3, MoreHorizontal, ChevronRight, Search, MapPin, Phone, Mail, Navigation, RefreshCw,
 } from 'lucide-react';
 import { FestCoreLogo } from '@/components/ui/fc-components';
+import { Sheet } from '@/components/kit/Sheet';
+import { PillTabs } from '@/components/kit/finora';
 import { AdminSupportDock, AdminSupportInbox, SupportIcon, SupportNavBadge, useAdminTickets } from '@/components/support/AdminSupport';
 import type { SupportTicket } from '@/lib/support';
 
@@ -70,11 +72,24 @@ interface SystemFeature {
 type AdminTab = 'overview' | 'metrics' | 'map' | 'companies' | 'plans' | 'payments' | 'support' | 'settings';
 const TAB_IDS: AdminTab[] = ['overview', 'metrics', 'map', 'companies', 'plans', 'payments', 'support', 'settings'];
 
-const NAV: { group: string; items: { id: AdminTab; label: string; icon: any }[] }[] = [
-  { group: 'Painel', items: [{ id: 'overview', label: 'Visão geral', icon: LayoutDashboard }, { id: 'metrics', label: 'Métricas do site', icon: BarChart3 }] },
-  { group: 'Clientes', items: [{ id: 'companies', label: 'Empresas', icon: Building2 }, { id: 'map', label: 'Mapa', icon: Map }, { id: 'support', label: 'Suporte', icon: SupportIcon }] },
-  { group: 'Receita', items: [{ id: 'plans', label: 'Planos', icon: CreditCard }, { id: 'payments', label: 'Pagamentos', icon: DollarSign }] },
-  { group: 'Sistema', items: [{ id: 'settings', label: 'Configurações', icon: Settings }] },
+type AdminNavItem = { id: AdminTab; label: string; short?: string; hint: string; icon: any };
+const NAV: { group: string; items: AdminNavItem[] }[] = [
+  { group: 'Painel', items: [
+    { id: 'overview', label: 'Visão geral', short: 'Início', hint: 'Receita, cadastros e o que precisa de atenção', icon: LayoutDashboard },
+    { id: 'metrics', label: 'Métricas do site', short: 'Métricas', hint: 'Visitas e cadastros vindos de festcore.com.br', icon: BarChart3 },
+  ] },
+  { group: 'Clientes', items: [
+    { id: 'companies', label: 'Empresas', hint: 'Todas as empresas cadastradas, plano e situação', icon: Building2 },
+    { id: 'map', label: 'Mapa', hint: 'Onde estão as empresas que usam o FestCore', icon: Map },
+    { id: 'support', label: 'Suporte', hint: 'Conversas abertas com as empresas', icon: SupportIcon },
+  ] },
+  { group: 'Receita', items: [
+    { id: 'payments', label: 'Pagamentos', hint: 'Assinaturas pagas no cartão e no Pix', icon: DollarSign },
+    { id: 'plans', label: 'Planos', hint: 'Preços e funções de cada plano', icon: CreditCard },
+  ] },
+  { group: 'Sistema', items: [
+    { id: 'settings', label: 'Configurações', hint: 'Stripe e ajustes gerais da plataforma', icon: Settings },
+  ] },
 ];
 const ALL_ITEMS = NAV.flatMap((g) => g.items);
 const MOBILE_MAIN: AdminTab[] = ['overview', 'companies', 'metrics', 'support'];
@@ -92,8 +107,15 @@ export default function AdminPanel() {
     setActiveTabState(t); setMoreOpen(false);
     const next = new URLSearchParams(searchParams); next.set('tab', t); setSearchParams(next, { replace: true });
     window.scrollTo({ top: 0 });
-    document.getElementById('adm-main')?.scrollTo({ top: 0 });
   };
+  // Menu lateral: recolhido em ícones, abre ao passar o mouse (igual ao app das empresas)
+  const [railHover, setRailHover] = useState(false);
+  const [railFocus, setRailFocus] = useState(false);
+  const railTimer = useRef<number | null>(null);
+  const railEnter = () => { if (railTimer.current) window.clearTimeout(railTimer.current); railTimer.current = window.setTimeout(() => setRailHover(true), 60); };
+  const railLeave = () => { if (railTimer.current) window.clearTimeout(railTimer.current); railTimer.current = window.setTimeout(() => setRailHover(false), 120); };
+  const railOpen = railHover || railFocus;
+
   // Suporte: conversas em tempo real + janela flutuante que fica minimizada até encerrar
   const support = useAdminTickets();
   const [chat, setChat] = useState<SupportTicket | null>(null);
@@ -175,122 +197,171 @@ export default function AdminPanel() {
   };
 
   const current = ALL_ITEMS.find((i) => i.id === activeTab)!;
-  const NavButton = ({ id, label, icon: Icon }: { id: AdminTab; label: string; icon: any }) => {
-    const active = activeTab === id;
+  const initials = (me?.name || 'A').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
+
+  const RailButton = ({ item }: { item: AdminNavItem }) => {
+    const active = activeTab === item.id;
+    const Icon = item.icon;
     return (
-      <button type="button" onClick={() => setActiveTab(id)} aria-current={active ? 'page' : undefined}
-              className="relative flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[14px] transition-colors"
-              style={{ color: active ? '#101828' : '#475467', fontWeight: active ? 600 : 500 }}>
-        {active && <motion.span layoutId="adm-nav" className="absolute inset-0 rounded-xl bg-[#F2F4F7]" transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 40 }} />}
-        <Icon size={18} className="relative" style={{ color: active ? '#5B50F0' : '#98A2B3' }} />
-        <span className="relative">{label}</span>
-        {id === 'support' && <span className="relative ml-auto"><SupportNavBadge count={support.unread} /></span>}
+      <button type="button" onClick={() => setActiveTab(item.id)} title={item.label} aria-label={item.label} aria-current={active ? 'page' : undefined}
+              className={`group relative flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-[13.5px] ${active ? 'fc-nav-active font-bold' : 'font-medium hover:bg-black/[0.035]'}`}
+              style={active ? undefined : { color: 'var(--fc-text-700)' }}>
+        {active && <motion.span layoutId="adm-nav-indicator" className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full" style={{ background: 'var(--fc-primary)' }}
+                                transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 40 }} />}
+        <span className="relative shrink-0">
+          <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
+          {item.id === 'support' && support.unread > 0 && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-[#F04438]" />}
+        </span>
+        <span className="fc-rail-label flex-1 text-left">{item.label}</span>
+        {item.id === 'support' && <span className="fc-rail-label"><SupportNavBadge count={support.unread} /></span>}
       </button>
     );
   };
 
   return (
-    <div className="flex h-[100dvh] overflow-hidden bg-[#F9FAFB]">
-      <style>{`.adm-card{background:#fff;border:1px solid #EAECF0;border-radius:20px;box-shadow:0 1px 2px rgba(16,24,40,.04)}`}</style>
+    <div className="relative flex min-h-screen" style={{ background: 'var(--fc-bg)' }}>
+      <div className="fc-aurora" aria-hidden="true"><span /></div>
 
-      {/* Barra lateral (computador) */}
-      <aside className="hidden w-[248px] shrink-0 flex-col border-r border-[#EAECF0] bg-white px-3 py-5 lg:flex">
-        <div className="mb-6 flex items-center justify-between px-2">
-          <FestCoreLogo />
-          <span className="rounded-md bg-[#F4F3FF] px-1.5 py-0.5 text-[11px] font-semibold text-[#5925DC]">Admin</span>
-        </div>
-        <nav className="flex-1 space-y-5 overflow-y-auto">
-          {NAV.map((g) => (
-            <div key={g.group}>
-              <p className="mb-1 px-3 text-[11.5px] font-semibold uppercase tracking-wide text-[#98A2B3]">{g.group}</p>
-              <div className="space-y-0.5">{g.items.map((i) => <NavButton key={i.id} {...i} />)}</div>
-            </div>
-          ))}
-        </nav>
-        <div className="mt-4 space-y-1 border-t border-[#F2F4F7] pt-4">
-          {me && (
-            <div className="mb-2 flex items-center gap-3 px-3">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#F4F3FF] text-[13px] font-semibold text-[#5925DC]">{me.name.slice(0, 1).toUpperCase()}</span>
-              <span className="min-w-0"><span className="block truncate text-[13.5px] font-semibold text-[#101828]">{me.name}</span><span className="block truncate text-[12px] text-[#667085]">{me.email}</span></span>
-            </div>
-          )}
-          <button onClick={handleBackToCrm} className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-[#475467] hover:bg-[#F9FAFB]"><ArrowLeft size={18} className="text-[#98A2B3]" /> Voltar ao CRM</button>
-          <button onClick={handleSignOut} className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-[#B42318] hover:bg-[#FEF3F2]"><LogOut size={18} /> Sair</button>
+      {/* ─── Menu lateral (computador) ─── */}
+      <aside className="fc-rail relative z-40 hidden h-screen shrink-0 md:sticky md:top-0 md:block" aria-label="Menu do admin">
+        <div className="fc-rail-panel glass-strong flex flex-col overflow-hidden rounded-[22px]" data-open={railOpen}
+             onMouseEnter={railEnter} onMouseLeave={railLeave}
+             onFocus={() => setRailFocus(true)}
+             onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setRailFocus(false); }}>
+          <div className="fc-rail-logo flex items-center gap-2 px-[15px] pb-4 pt-5">
+            <FestCoreLogo />
+            <span className="fc-rail-label rounded-md px-1.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide" style={{ background: 'color-mix(in oklab, var(--fc-primary) 12%, transparent)', color: 'var(--fc-primary)' }}>Admin</span>
+          </div>
+          <nav className="fc-rail-nav min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-2.5 pb-3">
+            {NAV.map((g) => (
+              <div key={g.group}>
+                <p className="fc-rail-title mb-1.5 h-4 whitespace-nowrap px-3 text-[10.5px] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--fc-text-300)' }}>
+                  <span className="fc-rail-label">{g.group}</span>
+                </p>
+                <div className="space-y-0.5">{g.items.map((i) => <RailButton key={i.id} item={i} />)}</div>
+              </div>
+            ))}
+          </nav>
+          <div className="space-y-1 px-2.5 pb-3 pt-2" style={{ borderTop: '1px solid var(--fc-glass-edge)' }}>
+            <button type="button" onClick={handleBackToCrm} title="Voltar ao CRM" className="flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-[13.5px] font-medium hover:bg-black/[0.035]" style={{ color: 'var(--fc-text-700)' }}>
+              <ArrowLeft size={18} className="shrink-0" /><span className="fc-rail-label">Voltar ao CRM</span>
+            </button>
+            <button type="button" onClick={handleSignOut} title="Sair" className="flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-[#D92D20] hover:bg-red-50">
+              <LogOut size={18} className="shrink-0" /><span className="fc-rail-label">Sair</span>
+            </button>
+          </div>
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topo (celular) */}
-        <header className="flex items-center justify-between border-b border-[#EAECF0] bg-white/90 px-4 py-3 backdrop-blur lg:hidden" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
-          <FestCoreLogo />
-          <span className="text-[14px] font-semibold text-[#101828]">{current.label}</span>
+      {/* ─── Conteúdo ─── */}
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col overflow-x-clip">
+        {/* Topo (computador) */}
+        <header className="sticky top-0 z-20 hidden px-6 pt-3 md:block lg:px-8">
+          <div className="glass mx-auto flex h-[60px] w-full max-w-7xl items-center justify-between gap-4 rounded-2xl px-4">
+            <div className="min-w-0">
+              <h2 className="truncate text-[15px] font-extrabold leading-tight" style={{ color: 'var(--fc-text-900)' }}>{current.label}</h2>
+              <p className="mt-0.5 truncate text-[12px] leading-tight" style={{ color: 'var(--fc-text-500)' }}>{current.hint}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={handleBackToCrm} className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[12.5px] font-semibold hover:bg-black/[0.04] lg:flex" style={{ color: 'var(--fc-text-700)' }}>
+                <ArrowLeft size={14} /> Voltar ao CRM
+              </button>
+              <div className="h-6 w-px" style={{ background: 'var(--fc-border)' }} />
+              <div className="flex items-center gap-2 px-1.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>{initials}</span>
+                <span className="hidden text-left lg:block">
+                  <span className="block text-[13px] font-bold leading-tight" style={{ color: 'var(--fc-text-900)' }}>{me?.name || 'Admin'}</span>
+                  <span className="block max-w-[160px] truncate text-[11px] leading-tight" style={{ color: 'var(--fc-text-500)' }}>Administrador da plataforma</span>
+                </span>
+              </div>
+            </div>
+          </div>
         </header>
 
-        <main id="adm-main" className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10">
-            {loading ? (
-              <div className="space-y-4">
-                <div className="h-8 w-48 animate-pulse rounded-lg bg-[#EAECF0]" />
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-[20px] bg-white" />)}</div>
-                <div className="h-64 animate-pulse rounded-[20px] bg-white" />
-              </div>
-            ) : (
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={activeTab} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0 }} transition={{ duration: 0.16 }}>
-                  {activeTab === 'overview'  && <AdminHome tenants={tenants as any} plans={plans as any} onGo={(t) => setActiveTab(t as AdminTab)} />}
-                  {activeTab === 'metrics'   && <AdminSiteMetrics />}
-                  {activeTab === 'map'       && <AdminMap tenants={tenants} onRefresh={refreshData} />}
-                  {activeTab === 'companies' && <AdminCompanies tenants={tenants} plans={plans} onRefresh={refreshData} />}
-                  {activeTab === 'plans'     && <AdminPlans plans={plans} features={features} onRefresh={refreshData} />}
-                  {activeTab === 'payments'  && <Payments />}
-                  {activeTab === 'support'   && <AdminSupportInbox data={support} onOpen={openChat} />}
-                  {activeTab === 'settings'  && <AdminSettings />}
-                </motion.div>
-              </AnimatePresence>
-            )}
+        {/* Topo (celular) */}
+        <header className="fc-mhead fixed left-0 right-0 top-0 z-50 md:hidden" style={{ paddingTop: 'var(--safe-top)', height: 'calc(var(--safe-top) + var(--mobile-header-h))' }}>
+          <div className="flex items-center gap-2.5 px-4" style={{ height: 'var(--mobile-header-h)' }}>
+            <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[14px]" style={{ background: 'var(--fc-surface)', boxShadow: '0 4px 14px -6px rgba(91,80,240,.5)' }}>
+              <img src="/brand/festcore-mark-160.png" alt="" className="h-full w-full object-contain p-1.5" />
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-[15px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>{current.label}</p>
+              <p className="truncate text-[11.5px] font-semibold" style={{ color: 'var(--fc-text-500)' }}>FestCore · Admin</p>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }} aria-hidden>{initials}</span>
           </div>
-        </main>
+        </header>
 
-        {/* Barra inferior (celular) */}
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#EAECF0] bg-white/95 backdrop-blur lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="Menu do admin">
-          <div className="grid grid-cols-5">
-            {MOBILE_MAIN.map((id) => {
-              const it = ALL_ITEMS.find((i) => i.id === id)!;
-              const on = activeTab === id;
-              return (
-                <button key={id} type="button" onClick={() => setActiveTab(id)} className="relative flex h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold" style={{ color: on ? '#5B50F0' : '#667085' }}>
-                  <it.icon size={21} />
-                  {it.label.replace('Visão geral', 'Início').replace('Métricas do site', 'Métricas')}
-                  {id === 'support' && support.unread > 0 && <span className="absolute right-[22%] top-2 h-2 w-2 rounded-full bg-[#F04438]" />}
-                </button>
-              );
-            })}
-            <button type="button" onClick={() => setMoreOpen(true)} className="flex h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold" style={{ color: !MOBILE_MAIN.includes(activeTab) ? '#5B50F0' : '#667085' }}>
-              <MoreHorizontal size={21} /> Mais
-            </button>
-          </div>
-        </nav>
-      </div>
+        <div className="mx-auto w-full min-w-0 max-w-[83rem] px-4 pb-[calc(var(--safe-bottom)+var(--mobile-bottom-h)+24px)] pt-[calc(var(--safe-top)+var(--mobile-header-h)+12px)] md:px-6 md:py-6 lg:max-w-[84rem] lg:px-8">
+          {loading ? (
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4">
+              <div className="h-10 w-56 animate-pulse rounded-xl bg-black/[0.06]" />
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="fc-tile h-36 animate-pulse" />)}</div>
+              <div className="fc-tile h-64 animate-pulse" />
+            </div>
+          ) : (
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={activeTab} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0 }} transition={{ duration: 0.18 }}>
+                {activeTab === 'overview'  && <AdminHome tenants={tenants as any} plans={plans as any} onGo={(t) => setActiveTab(t as AdminTab)} me={me?.name} unread={support.unread} />}
+                {activeTab === 'metrics'   && <AdminSiteMetrics />}
+                {activeTab === 'map'       && <AdminMap tenants={tenants} onRefresh={refreshData} />}
+                {activeTab === 'companies' && <AdminCompanies tenants={tenants} plans={plans} onRefresh={refreshData} />}
+                {activeTab === 'plans'     && <AdminPlans plans={plans} features={features} onRefresh={refreshData} />}
+                {activeTab === 'payments'  && <AdminPayments tenants={tenants as any} plans={plans as any} />}
+                {activeTab === 'support'   && <AdminSupportInbox data={support} onOpen={openChat} />}
+                {activeTab === 'settings'  && <AdminSettings />}
+              </motion.div>
+            </AnimatePresence>
+          )}
+        </div>
+      </main>
 
-      {/* "Mais" (celular) */}
-      <AnimatePresence>
-        {moreOpen && (
-          <motion.div className="fixed inset-0 z-50 flex items-end bg-black/40 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMoreOpen(false)}>
-            <motion.div role="dialog" aria-label="Mais opções" onClick={(e) => e.stopPropagation()} initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                        className="w-full rounded-t-[24px] bg-white p-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
-              <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-[#EAECF0]" />
-              {ALL_ITEMS.filter((i) => !MOBILE_MAIN.includes(i.id)).map((i) => (
-                <button key={i.id} type="button" onClick={() => setActiveTab(i.id)} className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-[#101828] active:bg-[#F9FAFB]">
-                  <i.icon size={19} className="text-[#98A2B3]" /> {i.label} <ChevronRight size={16} className="ml-auto text-[#D0D5DD]" />
-                </button>
-              ))}
-              <div className="my-2 h-px bg-[#F2F4F7]" />
-              <button onClick={handleBackToCrm} className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-[#101828]"><ArrowLeft size={19} className="text-[#98A2B3]" /> Voltar ao CRM</button>
-              <button onClick={handleSignOut} className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-[#B42318]"><LogOut size={19} /> Sair</button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* ─── Barra flutuante (celular), igual à do app das empresas ─── */}
+      <nav className="fc-bottom-nav md:hidden" aria-label="Menu do admin">
+        <div className="fc-nav-bar fc-liquid-glass">
+          {MOBILE_MAIN.map((id) => {
+            const it = ALL_ITEMS.find((i) => i.id === id)!;
+            const on = activeTab === id;
+            const Icon = it.icon;
+            return (
+              <button key={id} type="button" onClick={() => setActiveTab(id)} className={`fc-nav-item ${on ? 'is-active' : ''}`} aria-current={on ? 'page' : undefined}>
+                <span className="fc-nav-pill relative">
+                  <Icon size={21} strokeWidth={on ? 2.3 : 1.9} />
+                  {id === 'support' && support.unread > 0 && <span className="absolute right-1 top-0.5 h-2 w-2 rounded-full bg-[#F04438]" />}
+                </span>
+                <span className="fc-nav-label">{it.short || it.label}</span>
+              </button>
+            );
+          })}
+          <button type="button" onClick={() => setMoreOpen(true)} className={`fc-nav-item ${!MOBILE_MAIN.includes(activeTab) ? 'is-active' : ''}`} aria-haspopup="dialog">
+            <span className="fc-nav-pill"><MoreHorizontal size={21} /></span>
+            <span className="fc-nav-label">Mais</span>
+          </button>
+        </div>
+      </nav>
+
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Mais opções" subtitle="Painel do administrador">
+        <div className="grid grid-cols-2 gap-2 pb-2">
+          {ALL_ITEMS.filter((i) => !MOBILE_MAIN.includes(i.id)).map((i) => {
+            const Icon = i.icon; const on = activeTab === i.id;
+            return (
+              <button key={i.id} type="button" onClick={() => setActiveTab(i.id)} className="flex min-h-[88px] flex-col items-start justify-between rounded-2xl p-3.5 text-left transition active:scale-[.98]"
+                      style={{ background: on ? 'color-mix(in oklab, var(--fc-primary) 10%, transparent)' : 'var(--fc-bg)', border: '1px solid var(--fc-line)' }}>
+                <span className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: 'color-mix(in oklab, var(--fc-primary) 12%, transparent)', color: 'var(--fc-primary)' }}><Icon size={18} /></span>
+                <span className="text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{i.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 space-y-1 border-t pt-2" style={{ borderColor: 'var(--fc-line)' }}>
+          <button type="button" onClick={handleBackToCrm} className="flex h-12 w-full items-center gap-3 rounded-xl px-2 text-[15px] font-semibold" style={{ color: 'var(--fc-text-900)' }}>
+            <ArrowLeft size={19} style={{ color: 'var(--fc-text-500)' }} /> Voltar ao CRM <ChevronRight size={16} className="ml-auto" style={{ color: 'var(--fc-text-300)' }} />
+          </button>
+          <button type="button" onClick={handleSignOut} className="flex h-12 w-full items-center gap-3 rounded-xl px-2 text-[15px] font-semibold text-[#D92D20]">
+            <LogOut size={19} /> Sair
+          </button>
+        </div>
+      </Sheet>
 
       <AdminSupportDock ticket={chat} tickets={support.tickets} minimized={chatMin}
                         onMinimize={() => setChatMin(true)} onRestore={() => setChatMin(false)} onClose={() => { setChat(null); setChatMin(false); }} />
@@ -477,182 +548,205 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
     updateCoordinates(false);
   }, [tenantsMissingCoords.map(t => `${t.id}:${getTenantAddressText(t)}`).join('|')]);
 
+  // ── Mapa (Leaflet, mapa claro da CARTO) ──
+  type Sit = 'paying' | 'trial' | 'off';
+  const sitOf = (t: Tenant): Sit => {
+    const exp = (t as any).plan_expires_at ? new Date((t as any).plan_expires_at).getTime() : null;
+    if (['active', 'past_due'].includes(t.plan_status) && (!exp || exp > Date.now())) return 'paying';
+    if (t.plan_status === 'trial' && t.trial_ends_at && new Date(t.trial_ends_at).getTime() > Date.now()) return 'trial';
+    return 'off';
+  };
+  const SIT_COLOR: Record<Sit, string> = { paying: '#12B76A', trial: '#F79009', off: '#98A2B3' };
+  const SIT_LABEL: Record<Sit, string> = { paying: 'Pagante', trial: 'Teste grátis', off: 'Vencida' };
+  const [filter, setFilter] = useState<'all' | Sit>('all');
+  const [q, setQ] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const mapEl = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<any>(null);
+  const LRef = useRef<any>(null);
+  const layerRef = useRef<any>(null);
+  const markers = useRef<Record<string, any>>({});
+  const [ready, setReady] = useState(false);
+
+  const visible = useMemo(() => tenantsWithCoords.filter((t) => filter === 'all' || sitOf(t) === filter), [mapKey, filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  const listed = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return visible.filter((t) => !term || t.name.toLowerCase().includes(term) || (t.city || '').toLowerCase().includes(term) || (t.state || '').toLowerCase().includes(term))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [visible, q]);
+  const byState = useMemo(() => {
+    const m: Record<string, number> = {};
+    tenants.forEach((t) => { const k = (t.state || '').toUpperCase() || '—'; m[k] = (m[k] || 0) + 1; });
+    return Object.entries(m).filter(([k]) => k !== '—').sort((a, b) => b[1] - a[1]);
+  }, [tenants]);
+  const cities = useMemo(() => new Set(tenants.filter((t) => t.city).map((t) => `${t.city}-${t.state}`)).size, [tenants]);
+
+  const esc = (v?: string | null) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+  // Cria o mapa uma vez
   useEffect(() => {
-    let map: any = null;
-    let L: any = null;
-
-    const initMap = async () => {
-      const container = document.getElementById('admin-map');
-      if (!container) return;
-
-      L = await import('leaflet');
+    let cancelled = false;
+    (async () => {
+      if (!mapEl.current || mapRef.current) return;
+      const L = (await import('leaflet')).default ?? (await import('leaflet'));
       await import('leaflet/dist/leaflet.css');
-
-      delete (L.Icon.Default.prototype as any)._getIconUrl;
-      L.Icon.Default.mergeOptions({
-        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-      });
-
-      if (!container || (container as any)._leaflet_id) return;
-
-      map = L.map('admin-map').setView([-15.7801, -47.9292], 4);
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
+      if (cancelled || !mapEl.current) return;
+      LRef.current = L;
+      const map = L.map(mapEl.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false }).setView([-15.78, -47.93], 4);
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '© OpenStreetMap · © CARTO', subdomains: 'abcd', maxZoom: 19,
       }).addTo(map);
+      map.on('click', () => setSelected(null));
+      mapRef.current = map;
+      layerRef.current = L.layerGroup().addTo(map);
+      setReady(true);
+      setTimeout(() => map.invalidateSize(), 200);
+    })();
+    return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
+  }, [tenantsWithCoords.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
-      tenantsWithCoords.forEach(tenant => {
-        const color = tenant.plan_status === 'active' ? '#16A34A'
-                    : tenant.plan_status === 'trial'  ? '#F79009'
-                    : '#F63D68';
-
-        const icon = L.divIcon({
-          html: `
-            <div style="
-              width: 36px; height: 36px;
-              background: ${color};
-              border-radius: 50% 50% 50% 0;
-              transform: rotate(-45deg);
-              border: 3px solid white;
-              box-shadow: 0 2px 8px rgba(0,0,0,0.25);
-              display: flex; align-items: center; justify-content: center;
-            ">
-              <span style="
-                transform: rotate(45deg);
-                font-size: 14px;
-                font-weight: 800;
-                color: white;
-                font-family: Plus Jakarta Sans, sans-serif;
-              ">${tenant.name.charAt(0)}</span>
-            </div>
-          `,
-          className: '',
-          iconSize: [36, 36],
-          iconAnchor: [18, 36],
-          popupAnchor: [0, -40],
-        });
-
-        const statusLabel = tenant.plan_status === 'active' ? 'Ativo'
-                          : tenant.plan_status === 'trial'  ? 'Trial'
-                          : 'Suspenso';
-
-        L.marker([Number(tenant.latitude), Number(tenant.longitude)], { icon })
-          .addTo(map)
-          .bindPopup(`
-            <div style="font-family: Plus Jakarta Sans, sans-serif; min-width: 180px; padding: 4px;">
-              ${tenant.logo_url
-                ? `<img src="${tenant.logo_url}" style="height:36px;object-fit:contain;margin-bottom:8px;border-radius:6px;"/>`
-                : ''
-              }
-              <p style="font-weight:800;font-size:14px;color:#0F1117;margin:0 0 2px">${tenant.name}</p>
-              <p style="font-size:12px;color:#667085;margin:0 0 6px">${[tenant.city, tenant.state].filter(Boolean).join(', ')}</p>
-              <p style="font-size:11px;color:#98A2B3;margin:0 0 8px">${getTenantAddressText(tenant)}</p>
-              <span style="
-                display:inline-block;
-                padding:2px 10px;
-                border-radius:20px;
-                font-size:11px;
-                font-weight:600;
-                background:${color}22;
-                color:${color};
-              ">${statusLabel}</span>
-            </div>
-          `, { maxWidth: 240 });
+  // Marcadores conforme o filtro
+  useEffect(() => {
+    const L = LRef.current, map = mapRef.current, layer = layerRef.current;
+    if (!ready || !L || !map || !layer) return;
+    layer.clearLayers();
+    markers.current = {};
+    visible.forEach((t) => {
+      const sit = sitOf(t);
+      const color = SIT_COLOR[sit];
+      const initial = esc(t.name.trim().charAt(0).toUpperCase());
+      const icon = L.divIcon({
+        className: '',
+        html: `<div style="position:relative;width:38px;height:46px">
+                 <div style="width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:0 6px 16px -4px rgba(16,24,40,.35);display:grid;place-items:center;border:2.5px solid ${color};overflow:hidden">
+                   ${t.logo_url ? `<img src="${esc(t.logo_url)}" style="width:100%;height:100%;object-fit:contain;padding:3px"/>` : `<span style="font:800 15px 'Plus Jakarta Sans',sans-serif;color:${color}">${initial}</span>`}
+                 </div>
+                 <div style="position:absolute;left:50%;bottom:0;width:10px;height:10px;transform:translateX(-50%) rotate(45deg);background:${color};border-radius:2px"></div>
+               </div>`,
+        iconSize: [38, 46], iconAnchor: [19, 46], popupAnchor: [0, -44],
       });
+      const m = L.marker([Number(t.latitude), Number(t.longitude)], { icon, title: t.name })
+        .bindPopup(`<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:190px">
+            <p style="font-weight:800;font-size:14px;color:#101828;margin:0">${esc(t.name)}</p>
+            <p style="font-size:12px;color:#667085;margin:2px 0 8px">${esc([t.city, t.state].filter(Boolean).join(' - '))}</p>
+            <span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:${color}22;color:${color}">${SIT_LABEL[sit]}</span>
+            <a href="/${esc(t.slug)}" target="_blank" rel="noopener" style="display:block;margin-top:10px;font-size:12.5px;font-weight:700;color:#5B50F0;text-decoration:none">Ver site →</a>
+          </div>`, { closeButton: false, maxWidth: 260 })
+        .on('click', () => setSelected(t.id))
+        .addTo(layer);
+      markers.current[t.id] = m;
+    });
+    if (visible.length) {
+      const b = L.latLngBounds(visible.map((t) => [Number(t.latitude), Number(t.longitude)]));
+      map.fitBounds(b.pad(0.25), { maxZoom: 12 });
+    }
+  }, [ready, visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
-      if (tenantsWithCoords.length > 0) {
-        const group = L.featureGroup(
-          tenantsWithCoords.map((t: Tenant) => L.marker([Number(t.latitude), Number(t.longitude)]))
-        );
-        map.fitBounds(group.getBounds().pad(0.2));
-      }
-    };
+  const focus = (t: Tenant) => {
+    setSelected(t.id);
+    const map = mapRef.current, m = markers.current[t.id];
+    if (!map || !m) return;
+    map.flyTo([Number(t.latitude), Number(t.longitude)], Math.max(map.getZoom(), 13), { duration: 0.6 });
+    setTimeout(() => m.openPopup(), 650);
+    if (window.innerWidth < 1024) mapEl.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
-    initMap();
-    return () => {
-      if (map) map.remove();
-    };
-  }, [mapKey]);
+  const countBy = (f: 'all' | Sit) => tenantsWithCoords.filter((t) => f === 'all' || sitOf(t) === f).length;
 
   return (
-    <div>
-      <div className="mb-6 flex items-center justify-between">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-3 pb-1">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">
-            Mapa de Empresas
-          </h1>
-          <p className="text-sm mt-1" style={{ color: '#667085' }}>
-            {tenantsWithCoords.length} empresa{tenantsWithCoords.length !== 1 ? 's' : ''} com localização cadastrada
+          <h1 className="text-[clamp(1.7rem,6vw,2.2rem)] font-extrabold leading-tight tracking-[-.035em]" style={{ color: 'var(--fc-text-900)' }}>Mapa das empresas</h1>
+          <p className="mt-1 text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>
+            {tenantsWithCoords.length} no mapa · {byState.length} {byState.length === 1 ? 'estado' : 'estados'} · {cities} {cities === 1 ? 'cidade' : 'cidades'}
           </p>
-          {geocodeMessage && (
-            <p className="text-xs mt-1" style={{ color: isGeocoding ? '#5B50F0' : '#667085' }}>
-              {geocodeMessage}
-            </p>
-          )}
+          {geocodeMessage && <p className="mt-1 text-[12px]" style={{ color: isGeocoding ? 'var(--fc-primary)' : 'var(--fc-text-500)' }}>{geocodeMessage}</p>}
         </div>
+        <button type="button" onClick={() => updateCoordinates(true)} disabled={isGeocoding || tenantsWithAddress.length === 0}
+                className="inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[13.5px] font-bold disabled:opacity-50"
+                style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)', background: 'var(--fc-surface)' }}>
+          <RefreshCw size={15} className={isGeocoding ? 'animate-spin' : ''} /> {isGeocoding ? 'Atualizando…' : 'Atualizar localizações'}
+        </button>
+      </header>
 
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => updateCoordinates(true)}
-            disabled={isGeocoding || tenantsWithAddress.length === 0}
-            className="rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-            style={{ background: '#5B50F0' }}
-          >
-            {isGeocoding ? 'Atualizando...' : 'Atualizar mapa'}
-          </button>
+      {tenantsMissingCoords.length > 0 && !isGeocoding && (
+        <p className="fc-rise rounded-2xl px-4 py-3 text-[13px]" style={{ background: 'color-mix(in oklab, var(--fc-pending) 10%, transparent)', color: 'var(--fc-text-700)' }}>
+          {tenantsMissingCoords.length} {tenantsMissingCoords.length === 1 ? 'empresa tem endereço mas ainda não foi localizada' : 'empresas têm endereço mas ainda não foram localizadas'}. Toque em “Atualizar localizações”.
+        </p>
+      )}
 
-          {/* Legenda */}
-          <div className="flex items-center gap-4">
-            {[
-              { color: '#16A34A', label: 'Ativo' },
-              { color: '#F79009', label: 'Trial' },
-              { color: '#F63D68', label: 'Suspenso' },
-            ].map(item => (
-              <div key={item.label} className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-full" style={{ background: item.color }} />
-                <span className="text-xs font-medium" style={{ color: '#667085' }}>{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <PillTabs<'all' | Sit> className="justify-self-start" value={filter} onChange={setFilter} options={[
+        { value: 'all', label: `Todas ${countBy('all')}` }, { value: 'paying', label: `Pagantes ${countBy('paying')}` },
+        { value: 'trial', label: `Em teste ${countBy('trial')}` }, { value: 'off', label: `Vencidas ${countBy('off')}` },
+      ]} />
 
-      {tenantsMissingCoords.length > 0 && (
-        <div className="mb-4 flex items-center justify-between rounded-2xl border bg-white px-4 py-3" style={{ borderColor: '#EAECF0' }}>
-          <div>
-            <p className="text-sm font-semibold" style={{ color: '#344054' }}>
-              {tenantsMissingCoords.length} empresa{tenantsMissingCoords.length !== 1 ? 's' : ''} com endereço, mas sem coordenadas
-            </p>
-            <p className="text-xs mt-0.5" style={{ color: '#98A2B3' }}>
-              O FestCore tenta localizar automaticamente pelo CEP e endereço cadastrados.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => updateCoordinates(false)}
-            disabled={isGeocoding}
-            className="rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-            style={{ background: '#5B50F0' }}
-          >
-            {isGeocoding ? 'Atualizando...' : 'Atualizar mapa'}
-          </button>
+      {tenantsWithCoords.length === 0 ? (
+        <section className="fc-tile fc-rise py-14 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: 'color-mix(in oklab, var(--fc-primary) 12%, transparent)', color: 'var(--fc-primary)' }}><MapPin size={26} /></span>
+          <p className="mt-3 text-[15px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Nenhuma empresa no mapa ainda</p>
+          <p className="mx-auto mt-1 max-w-sm text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Aparecem aqui as empresas que cadastram endereço com CEP em Configurações → Dados do espaço.</p>
+        </section>
+      ) : (
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <section className="fc-tile fc-rise relative !p-0 overflow-hidden">
+            <div ref={mapEl} className="h-[380px] w-full sm:h-[460px] lg:h-[calc(100dvh-260px)] lg:min-h-[520px]" role="region" aria-label="Mapa das empresas" />
+            <div className="pointer-events-none absolute left-3 top-3 z-[400] flex flex-wrap gap-1.5">
+              {(['paying', 'trial', 'off'] as Sit[]).map((k) => (
+                <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11.5px] font-bold shadow-sm backdrop-blur" style={{ color: '#344054' }}>
+                  <i className="h-2.5 w-2.5 rounded-full" style={{ background: SIT_COLOR[k] }} />{SIT_LABEL[k]}
+                </span>
+              ))}
+            </div>
+          </section>
+
+          <section className="fc-tile fc-rise flex min-h-0 flex-col lg:h-[calc(100dvh-260px)] lg:min-h-[520px]">
+            <label className="relative block">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--fc-text-300)' }} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar empresa ou cidade" aria-label="Buscar empresa ou cidade"
+                     className="h-11 w-full rounded-full border bg-transparent pl-9 pr-3 text-[14px] outline-none focus:ring-2 focus:ring-[var(--fc-primary)]/30"
+                     style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)' }} />
+            </label>
+            <ul className="-mx-2 mt-2 max-h-[360px] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
+              {listed.length === 0 && <li className="py-8 text-center text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Nenhuma empresa encontrada.</li>}
+              {listed.map((t) => {
+                const sit = sitOf(t);
+                return (
+                  <li key={t.id}>
+                    <button type="button" onClick={() => focus(t)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-black/[0.03]"
+                            style={selected === t.id ? { background: 'color-mix(in oklab, var(--fc-primary) 8%, transparent)' } : undefined}>
+                      <span className="relative">
+                        <Avatar name={t.name} logo={t.logo_url} />
+                        <i className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white" style={{ background: SIT_COLOR[sit] }} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{t.name}</span>
+                        <span className="block truncate text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{[t.city, t.state].filter(Boolean).join(' - ') || '—'}</span>
+                      </span>
+                      <Navigation size={15} style={{ color: 'var(--fc-text-300)' }} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </div>
       )}
 
-      {tenantsWithCoords.length === 0 ? (
-        <div className="bg-white rounded-2xl border p-16 text-center" style={{ borderColor: '#EAECF0' }}>
-          <div className="text-4xl mb-3">🗺️</div>
-          <p className="font-bold" style={{ color: '#344054' }}>Nenhuma empresa com localização</p>
-          <p className="text-sm mt-1" style={{ color: '#98A2B3' }}>
-            As empresas precisam cadastrar um endereço completo com CEP para aparecer no mapa
-          </p>
-        </div>
-      ) : (
-        <div id="admin-map" className="rounded-2xl border overflow-hidden"
-             style={{ height: '560px', borderColor: '#EAECF0', boxShadow: '0 4px 20px rgba(0,0,0,0.06)' }} />
+      {byState.length > 0 && (
+        <section className="fc-tile fc-rise">
+          <p className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Empresas por estado</p>
+          <div className="mt-3 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
+            {byState.slice(0, 12).map(([uf, n]) => (
+              <div key={uf} className="flex items-center gap-3">
+                <span className="w-9 shrink-0 text-[13px] font-extrabold" style={{ color: 'var(--fc-text-700)' }}>{uf}</span>
+                <div className="fc-track flex-1"><i style={{ width: `${(n / byState[0][1]) * 100}%`, background: 'var(--fc-primary)' }} /></div>
+                <span className="w-8 text-right text-[13.5px] font-extrabold fc-num" style={{ color: 'var(--fc-text-900)' }}>{n}</span>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );
@@ -668,11 +762,20 @@ function AdminCompanies({
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'all' | 'paying' | 'trial' | 'off'>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
 
+  const situation = (t: Tenant): 'paying' | 'trial' | 'off' => {
+    const exp = (t as any).plan_expires_at ? new Date((t as any).plan_expires_at).getTime() : null;
+    if (['active', 'past_due'].includes(t.plan_status) && (!exp || exp > Date.now())) return 'paying';
+    if (t.plan_status === 'trial' && t.trial_ends_at && new Date(t.trial_ends_at).getTime() > Date.now()) return 'trial';
+    return 'off';
+  };
+  const counts = { all: tenants.length, paying: tenants.filter((t) => situation(t) === 'paying').length, trial: tenants.filter((t) => situation(t) === 'trial').length, off: tenants.filter((t) => situation(t) === 'off').length };
+  const term = search.trim().toLowerCase();
   const filtered = tenants.filter(t =>
-    t.name.toLowerCase().includes(search.toLowerCase()) ||
-    t.city?.toLowerCase().includes(search.toLowerCase()) ||
-    t.email?.toLowerCase().includes(search.toLowerCase())
+    (filter === 'all' || situation(t) === filter) &&
+    (!term || t.name.toLowerCase().includes(term) || t.city?.toLowerCase().includes(term) || t.email?.toLowerCase().includes(term) || t.slug.includes(term))
   );
 
   const handleDelete = async () => {
@@ -734,145 +837,130 @@ function AdminCompanies({
     setAssigningId(null);
   };
 
-  const statusConfig: Record<string, { bg: string; color: string; label: string; icon: any }> = {
-    active:    { bg: '#ECFDF3', color: '#16A34A', label: 'Ativo',    icon: CheckCircle2 },
-    trial:     { bg: '#FFFAEB', color: '#F79009', label: 'Trial',    icon: Zap },
-    suspended: { bg: '#FFF1F3', color: '#F63D68', label: 'Suspenso', icon: XCircle },
-    cancelled: { bg: '#F7F8FA', color: '#98A2B3', label: 'Cancelado',icon: XCircle },
+  const SIT = {
+    paying: { label: 'Pagante', color: 'var(--fc-income)', bg: 'color-mix(in oklab, var(--fc-income) 12%, transparent)' },
+    trial: { label: 'Teste grátis', color: 'var(--fc-pending)', bg: 'color-mix(in oklab, var(--fc-pending) 14%, transparent)' },
+    off: { label: 'Vencida', color: 'var(--fc-text-500)', bg: 'var(--fc-line)' },
+  } as const;
+  const detail = (t: Tenant) => {
+    const sit = situation(t);
+    const tt: any = t;
+    if (sit === 'trial') { const d = Math.max(0, Math.ceil((new Date(t.trial_ends_at!).getTime() - Date.now()) / 86400000)); return `Teste acaba em ${d} ${d === 1 ? 'dia' : 'dias'}`; }
+    if (sit === 'paying') return `${t.plans?.display_name || 'Plano'} · ${tt.billing_method === 'pix' ? 'Pix' : 'Cartão'}${tt.plan_expires_at ? ` · até ${new Date(tt.plan_expires_at).toLocaleDateString('pt-BR')}` : ''}`;
+    return tt.plan_expires_at ? `Venceu em ${new Date(tt.plan_expires_at).toLocaleDateString('pt-BR')}` : t.trial_ends_at ? `Teste acabou em ${new Date(t.trial_ends_at).toLocaleDateString('pt-BR')}` : 'Sem plano';
   };
 
   return (
-    <div>
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">
-            Empresas Cadastradas
-          </h1>
-          <p className="text-sm mt-1" style={{ color: '#667085' }}>
-            {tenants.length} empresa{tenants.length !== 1 ? 's' : ''} no total
-          </p>
-        </div>
-        <input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Buscar empresa..."
-          className="border rounded-xl px-4 py-2.5 text-sm outline-none w-64"
-          style={{ borderColor: '#EAECF0' }}
-        />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4">
+      <header className="pb-1">
+        <h1 className="text-[clamp(1.7rem,6vw,2.2rem)] font-extrabold leading-tight tracking-[-.035em]" style={{ color: 'var(--fc-text-900)' }}>Empresas</h1>
+        <p className="mt-1 text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>{tenants.length} {tenants.length === 1 ? 'empresa cadastrada' : 'empresas cadastradas'} · {counts.paying} pagantes · {counts.trial} em teste</p>
+      </header>
+
+      <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <PillTabs<'all' | 'paying' | 'trial' | 'off'> value={filter} onChange={setFilter} options={[
+          { value: 'all', label: `Todas ${counts.all}` }, { value: 'paying', label: `Pagantes ${counts.paying}` },
+          { value: 'trial', label: `Em teste ${counts.trial}` }, { value: 'off', label: `Vencidas ${counts.off}` },
+        ]} />
+        <label className="relative block w-full sm:w-72">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--fc-text-300)' }} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome, cidade ou e-mail" aria-label="Buscar empresa"
+                 className="h-11 w-full rounded-full border pl-9 pr-3 text-[14px] outline-none focus:ring-2 focus:ring-[var(--fc-primary)]/30"
+                 style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-900)', background: 'var(--fc-surface)' }} />
+        </label>
       </div>
 
-      <div className="bg-white rounded-2xl border overflow-hidden"
-           style={{ borderColor: '#EAECF0', boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}>
-        <table className="w-full">
-          <thead className="border-b" style={{ background: '#F7F8FA', borderColor: '#EAECF0' }}>
-            <tr>
-              {['Empresa', 'Localização', 'Contato', 'Status', 'Plano', 'Cadastro', 'Ações'].map(h => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide"
-                    style={{ color: '#667085' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map(tenant => {
-              const status = statusConfig[tenant.plan_status] ?? statusConfig.trial;
-              const StatusIcon = status.icon;
-              const trialDays = tenant.trial_ends_at
-                ? Math.max(0, Math.ceil((new Date(tenant.trial_ends_at).getTime() - Date.now()) / 86400000))
-                : 0;
-
-              return (
-                <tr key={tenant.id} className="border-b transition-colors hover:bg-gray-50"
-                    style={{ borderColor: '#F3F4F6' }}>
-                  {/* Empresa */}
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-3">
-                      {tenant.logo_url ? (
-                        <img src={tenant.logo_url} alt={tenant.name}
-                             className="w-9 h-9 rounded-xl object-contain border"
-                             style={{ borderColor: '#EAECF0' }} />
-                      ) : (
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
-                             style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
-                          {tenant.name.charAt(0)}
-                        </div>
-                      )}
-                      <div>
-                        <p className="font-semibold text-sm" style={{ color: '#0F1117' }}>{tenant.name}</p>
-                        <p className="text-xs" style={{ color: '#98A2B3' }}>{tenant.slug}</p>
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* Localização */}
-                  <td className="px-4 py-3.5 text-sm" style={{ color: '#667085' }}>
-                    {[tenant.city, tenant.state].filter(Boolean).join(', ') || '—'}
-                  </td>
-
-                  {/* Contato */}
-                  <td className="px-4 py-3.5 text-sm" style={{ color: '#667085' }}>
-                    <div>{tenant.email || '—'}</div>
-                    {tenant.phone && <div className="text-xs text-gray-400">{tenant.phone}</div>}
-                  </td>
-
-                  {/* Status */}
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full w-fit"
-                         style={{ background: status.bg }}>
-                      <StatusIcon size={13} color={status.color} />
-                      <span className="text-xs font-semibold" style={{ color: status.color }}>
-                        {status.label}
-                        {tenant.plan_status === 'trial' && trialDays > 0 && ` · ${trialDays}d`}
+      <section className="fc-tile fc-rise !p-0 overflow-hidden">
+        {filtered.length === 0 ? (
+          <p className="px-4 py-14 text-center text-[14px]" style={{ color: 'var(--fc-text-500)' }}>Nenhuma empresa encontrada.</p>
+        ) : (
+          <>
+            {/* Cabeçalho (computador) */}
+            <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_150px_44px] gap-4 border-b px-5 py-3 text-[11.5px] font-bold uppercase tracking-wide lg:grid"
+                 style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-300)' }}>
+              <span>Empresa</span><span>Cidade</span><span>Situação</span><span>Plano</span><span />
+            </div>
+            <ul>
+              {filtered.map((tenant) => {
+                const sit = situation(tenant);
+                const conf = SIT[sit];
+                const open = openId === tenant.id;
+                const phone = (tenant.phone || '').replace(/\D/g, '');
+                return (
+                  <li key={tenant.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--fc-line)' }}>
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_150px_44px] lg:gap-4">
+                      <button type="button" onClick={() => setOpenId(open ? null : tenant.id)} className="flex min-w-0 items-center gap-3 text-left" aria-expanded={open}>
+                        <Avatar name={tenant.name} logo={tenant.logo_url} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{tenant.name}</span>
+                          <span className="block truncate text-[12px] lg:hidden" style={{ color: 'var(--fc-text-500)' }}>{[tenant.city, tenant.state].filter(Boolean).join(' - ') || tenant.slug}</span>
+                          <span className="hidden truncate text-[12px] lg:block" style={{ color: 'var(--fc-text-500)' }}>festcore.com.br/{tenant.slug}</span>
+                        </span>
+                      </button>
+                      <span className="hidden truncate text-[13.5px] lg:block" style={{ color: 'var(--fc-text-700)' }}>{[tenant.city, tenant.state].filter(Boolean).join(' - ') || '—'}</span>
+                      <span className="hidden min-w-0 lg:block">
+                        <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-bold" style={{ background: conf.bg, color: conf.color }}>{conf.label}</span>
+                        <span className="mt-0.5 block truncate text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{detail(tenant)}</span>
                       </span>
+                      <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-bold lg:hidden" style={{ background: conf.bg, color: conf.color }}>{conf.label}</span>
+                      <select value={tenant.plan_id ?? ''} onChange={(e) => handleAssignPlan(tenant.id, e.target.value)} disabled={assigningId === tenant.id}
+                              aria-label={`Plano de ${tenant.name}`}
+                              className="hidden h-10 rounded-xl border px-2 text-[13px] font-semibold outline-none lg:block"
+                              style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)', background: 'var(--fc-surface)' }}>
+                        <option value="">Sem plano</option>
+                        {plans.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+                      </select>
+                      <button type="button" onClick={() => setOpenId(open ? null : tenant.id)} aria-label={open ? 'Fechar detalhes' : 'Ver detalhes'}
+                              className="hidden h-10 w-10 place-items-center rounded-full hover:bg-black/[0.04] lg:grid">
+                        <ChevronDown size={17} className="transition-transform" style={{ color: 'var(--fc-text-500)', transform: open ? 'rotate(180deg)' : undefined }} />
+                      </button>
                     </div>
-                  </td>
-
-                  {/* Plano — select para atribuir */}
-                  <td className="px-4 py-3.5">
-                    <select
-                      value={tenant.plan_id ?? ''}
-                      onChange={e => handleAssignPlan(tenant.id, e.target.value)}
-                      disabled={assigningId === tenant.id}
-                      className="border rounded-lg px-2 py-1.5 text-xs font-semibold outline-none transition-all"
-                      style={{ borderColor: '#EAECF0', color: '#344054', minWidth: 110 }}>
-                      <option value="">Sem plano</option>
-                      {plans.map(p => (
-                        <option key={p.id} value={p.id}>{p.display_name}</option>
-                      ))}
-                    </select>
-                  </td>
-
-                  {/* Data de cadastro */}
-                  <td className="px-4 py-3.5 text-xs" style={{ color: '#98A2B3' }}>
-                    {new Date(tenant.created_at).toLocaleDateString('pt-BR')}
-                  </td>
-
-                  {/* Ações */}
-                  <td className="px-4 py-3.5">
-                    <button
-                      onClick={() => setConfirmDelete({ id: tenant.id, name: tenant.name })}
-                      disabled={deletingId === tenant.id}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-red-50 disabled:opacity-40"
-                      title="Excluir empresa">
-                      <Trash2 size={15} color="#F63D68" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-
-            {filtered.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-sm" style={{ color: '#98A2B3' }}>
-                  Nenhuma empresa encontrada
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+                    <AnimatePresence initial={false}>
+                      {open && (
+                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
+                          <div className="grid gap-3 px-4 pb-4 sm:px-5 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+                            <div className="rounded-2xl p-3 text-[13px]" style={{ background: 'var(--fc-bg)', color: 'var(--fc-text-700)' }}>
+                              <p className="font-bold" style={{ color: 'var(--fc-text-900)' }}>{detail(tenant)}</p>
+                              <p className="mt-1">Cadastro em {new Date(tenant.created_at).toLocaleDateString('pt-BR')}</p>
+                              {tenant.email && <p className="mt-1 flex items-center gap-1.5 truncate"><Mail size={13} /> {tenant.email}</p>}
+                              {tenant.phone && <p className="mt-1 flex items-center gap-1.5"><Phone size={13} /> {tenant.phone}</p>}
+                            </div>
+                            <label className="block lg:hidden">
+                              <span className="mb-1 block text-[12px] font-semibold" style={{ color: 'var(--fc-text-500)' }}>Plano (liberar manualmente)</span>
+                              <select value={tenant.plan_id ?? ''} onChange={(e) => handleAssignPlan(tenant.id, e.target.value)} disabled={assigningId === tenant.id}
+                                      className="h-11 w-full rounded-xl border px-3 text-[14px] font-semibold outline-none" style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)', background: 'var(--fc-surface)' }}>
+                                <option value="">Sem plano</option>
+                                {plans.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+                              </select>
+                            </label>
+                            <div className="flex flex-wrap gap-2 lg:col-start-3">
+                              <a href={`/${tenant.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold" style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)' }}>
+                                <Eye size={15} /> Ver site
+                              </a>
+                              {phone && (
+                                <a href={`https://wa.me/${phone.startsWith('55') ? phone : `55${phone}`}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-bold" style={{ background: 'color-mix(in oklab, var(--fc-income) 12%, transparent)', color: 'var(--fc-income)' }}>
+                                  <Phone size={15} /> WhatsApp
+                                </a>
+                              )}
+                              <button type="button" onClick={() => setConfirmDelete({ id: tenant.id, name: tenant.name })} disabled={deletingId === tenant.id}
+                                      className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-bold text-[#D92D20] hover:bg-red-50 disabled:opacity-40">
+                                <Trash2 size={15} /> Excluir
+                              </button>
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </section>
 
       {confirmDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4"
              style={{ background: 'rgba(15,17,23,0.6)', backdropFilter: 'blur(6px)' }}>
           <div className="bg-white rounded-3xl p-7 max-w-sm w-full"
                style={{ boxShadow: '0 25px 60px rgba(0,0,0,0.2)' }}>
@@ -929,7 +1017,7 @@ function AdminPlans({
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">
+          <h1 className="text-[clamp(1.7rem,6vw,2.2rem)] font-extrabold leading-tight tracking-[-.035em] text-[#101828]">
             Gerenciar Planos
           </h1>
           <p className="text-sm mt-1" style={{ color: '#667085' }}>
@@ -1261,7 +1349,7 @@ function AdminSettings() {
   return (
     <div>
       <div className="mb-7">
-        <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">
+        <h1 className="text-[clamp(1.7rem,6vw,2.2rem)] font-extrabold leading-tight tracking-[-.035em] text-[#101828]">
           Configurações Globais
         </h1>
         <p className="text-sm mt-1" style={{ color: '#667085' }}>

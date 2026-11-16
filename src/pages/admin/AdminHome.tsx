@@ -1,16 +1,17 @@
 // Painel do administrador — Início: receita, empresas, testes grátis acabando, atividade recente
 // e o cartão para ligar os avisos no iPhone (nova empresa, pagamento de assinatura, suporte).
 import { useEffect, useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import {
-  ArrowUpRight, Bell, BellRing, Building2, CheckCircle2, Clock, CreditCard, Loader2, MessageCircle, Share, Smartphone, Sparkles, TrendingUp, UserPlus,
+  AlertTriangle, ArrowUpRight, BarChart3, Bell, BellRing, Building2, CheckCircle2, ChevronRight, Clock, CreditCard, Loader2, MapPin, MessageCircle, Share, Smartphone, TrendingUp, UserPlus,
 } from 'lucide-react';
+import { CumulativeChart, Donut, HideValuesButton, Money, MonthBars, Shortcut, Tile } from '@/components/kit/finora';
+import { SupportIcon } from '@/components/support/AdminSupport';
 import { supabase } from '@/integrations/supabase/client';
 
 export interface AdminTenant {
   id: string; name: string; slug: string; city?: string; state?: string; phone?: string; email?: string;
   plan_status: string; trial_ends_at?: string; created_at: string; plan_id?: string; stripe_first_paid_at?: string | null;
-  billing_cycle?: string | null; plans?: { display_name: string; color: string };
+  billing_cycle?: string | null; billing_method?: string | null; plan_expires_at?: string | null; plans?: { display_name: string; color: string };
 }
 export interface AdminPlan { id: string; display_name: string; price_monthly: number; color: string; sort_order: number }
 interface BillingEvent { id: string; type: string; tenant_id: string | null; created_at: string; livemode: boolean; summary: { amount?: number | null } }
@@ -65,7 +66,7 @@ export function AdminPushCard({ compact = false }: { compact?: boolean }) {
   const needsInstall = isIOS && !standalone;
   if (compact && state === 'on') return null;
   return (
-    <section className="adm-card overflow-hidden">
+    <section className="fc-tile fc-rise overflow-hidden !p-0">
       <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: state === 'on' ? '#ECFDF3' : '#EEF0FD', color: state === 'on' ? '#039855' : '#5B50F0' }}>
           {state === 'on' ? <BellRing size={22} /> : <Bell size={22} />}
@@ -109,168 +110,255 @@ export function AdminPushCard({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function Kpi({ label, value, hint, icon: Icon, tone, i }: { label: string; value: string; hint?: string; icon: typeof Building2; tone: string; i: number }) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.div initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04, duration: 0.25 }} className="adm-card p-4 sm:p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-[13px] font-medium text-[#667085]">{label}</p>
-        <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ background: `${tone}14`, color: tone }}><Icon size={16} /></span>
-      </div>
-      <p className="mt-2 text-[26px] font-semibold tracking-tight text-[#101828] tabular-nums">{value}</p>
-      {hint && <p className="mt-0.5 text-[12.5px] text-[#667085]">{hint}</p>}
-    </motion.div>
-  );
-}
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
+const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
-export default function AdminHome({ tenants, plans, onGo }: { tenants: AdminTenant[]; plans: AdminPlan[]; onGo: (tab: string) => void }) {
+export default function AdminHome({ tenants, plans, onGo, me, unread = 0 }: { tenants: AdminTenant[]; plans: AdminPlan[]; onGo: (tab: string) => void; me?: string; unread?: number }) {
   const [events, setEvents] = useState<BillingEvent[] | null>(null);
   useEffect(() => {
     (supabase as any).from('billing_events').select('id, type, tenant_id, created_at, livemode, summary')
-      .eq('type', 'invoice.paid').order('created_at', { ascending: false }).limit(200)
+      .eq('type', 'invoice.paid').order('created_at', { ascending: false }).limit(500)
       .then(({ data }: any) => setEvents((data as BillingEvent[]) || []));
   }, []);
 
   const now = Date.now();
   const s = useMemo(() => {
-    const paying = tenants.filter((t) => t.plan_status === 'active' || t.plan_status === 'past_due');
+    const paying = tenants.filter((t) => (t.plan_status === 'active' || t.plan_status === 'past_due') && (!t.plan_expires_at || new Date(t.plan_expires_at).getTime() > now));
     const trial = tenants.filter((t) => t.plan_status === 'trial' && t.trial_ends_at && new Date(t.trial_ends_at).getTime() > now);
     const ending = trial.filter((t) => new Date(t.trial_ends_at!).getTime() - now < 3 * dayMs).sort((a, b) => a.trial_ends_at!.localeCompare(b.trial_ends_at!));
-    const mrr = paying.reduce((sum, t) => sum + (plans.find((p) => p.id === t.plan_id)?.price_monthly ?? 0), 0);
+    const pixDue = paying.filter((t) => t.billing_method === 'pix' && t.plan_expires_at && new Date(t.plan_expires_at).getTime() - now < 5 * dayMs);
+    const expired = tenants.filter((t) => !paying.includes(t) && !trial.includes(t));
+    const mrr = paying.reduce((sum, t) => {
+      const p = plans.find((x) => x.id === t.plan_id);
+      return sum + (p?.price_monthly ?? 0) * (t.billing_cycle === 'yearly' ? 10 / 12 : 1);
+    }, 0);
     const last30 = tenants.filter((t) => now - new Date(t.created_at).getTime() < 30 * dayMs);
     const prev30 = tenants.filter((t) => { const a = now - new Date(t.created_at).getTime(); return a >= 30 * dayMs && a < 60 * dayMs; });
     const cohort = tenants.filter((t) => now - new Date(t.created_at).getTime() > 7 * dayMs);
     const conv = cohort.length ? Math.round((cohort.filter((t) => t.stripe_first_paid_at).length / cohort.length) * 100) : null;
-    const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-    const received = (events || []).filter((e) => e.livemode && new Date(e.created_at) >= monthStart).reduce((sum, e) => sum + (Number(e.summary?.amount) || 0) / 100, 0);
-    const days = Array.from({ length: 30 }, (_, i) => {
-      const d = new Date(now - (29 - i) * dayMs); d.setHours(0, 0, 0, 0);
-      const k = d.toISOString().slice(0, 10);
-      return { k, d, n: tenants.filter((t) => t.created_at.slice(0, 10) === k).length };
+    const live = (events || []).filter((e) => e.livemode);
+    const amt = (e: BillingEvent) => (Number(e.summary?.amount) || 0) / 100;
+    const today = new Date();
+    const thisM = ym(today);
+    const prevD = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const prevM = ym(prevD);
+    const received = live.filter((e) => e.created_at.slice(0, 7) === thisM).reduce((x, e) => x + amt(e), 0);
+    const curve = (m: string, days: number) => { const out: number[] = []; let acc = 0; for (let d = 1; d <= days; d++) { acc += live.filter((e) => e.created_at.slice(0, 7) === m && Number(e.created_at.slice(8, 10)) === d).reduce((x, e) => x + amt(e), 0); out.push(acc); } return out; };
+    const daysPrev = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+    const prevSameDay = live.filter((e) => e.created_at.slice(0, 7) === prevM && Number(e.created_at.slice(8, 10)) <= today.getDate()).reduce((x, e) => x + amt(e), 0);
+    const bars = Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(today.getFullYear(), today.getMonth() - 5 + i, 1);
+      const k = ym(d);
+      return { key: k, label: MONTHS[d.getMonth()], value: tenants.filter((t) => t.created_at.slice(0, 7) === k).length };
     });
-    return { paying, trial, ending, mrr, last30, prev30, conv, received, days };
+    return { paying, trial, ending, pixDue, expired, mrr, last30, prev30, conv, received, prevSameDay,
+             curveNow: curve(thisM, today.getDate()), curvePrev: curve(prevM, daysPrev), bars };
   }, [tenants, plans, events, now]);
 
   const feed = useMemo(() => {
     const name = (id: string | null) => tenants.find((t) => t.id === id)?.name || 'Empresa';
-    const a = tenants.slice(0, 20).map((t) => ({ at: t.created_at, icon: UserPlus, tone: '#5B50F0', title: `${t.name} se cadastrou`, text: [t.city, t.state].filter(Boolean).join(' - ') || 'Começou o teste grátis' }));
-    const b = (events || []).slice(0, 20).map((e) => ({ at: e.created_at, icon: CreditCard, tone: '#039855', title: `${name(e.tenant_id)} pagou ${brl((Number(e.summary?.amount) || 0) / 100)}`, text: e.livemode ? 'Assinatura' : 'Pagamento de teste' }));
-    return [...a, ...b].sort((x, y) => y.at.localeCompare(x.at)).slice(0, 8);
+    const a = tenants.slice(0, 20).map((t) => ({ at: t.created_at, icon: UserPlus, tone: 'var(--fc-primary)', title: `${t.name} se cadastrou`, text: [t.city, t.state].filter(Boolean).join(' - ') || 'Começou o teste grátis' }));
+    const b = (events || []).slice(0, 20).map((e) => ({ at: e.created_at, icon: CreditCard, tone: 'var(--fc-income)', title: `${name(e.tenant_id)} pagou ${brl((Number(e.summary?.amount) || 0) / 100)}`, text: `${(e.summary as any)?.object === 'pix' ? 'Pix' : 'Cartão'}${e.livemode ? '' : ' · teste'}` }));
+    return [...a, ...b].sort((x, y) => y.at.localeCompare(x.at)).slice(0, 6);
   }, [tenants, events]);
 
-  const maxDay = Math.max(1, ...s.days.map((d) => d.n));
   const growth = s.prev30.length ? Math.round(((s.last30.length - s.prev30.length) / s.prev30.length) * 100) : null;
+  const delta = s.prevSameDay > 0 ? ((s.received - s.prevSameDay) / s.prevSameDay) * 100 : null;
+  const first = (me || '').split(' ')[0];
+  const attention = [
+    ...s.ending.map((t) => ({ id: `t-${t.id}`, t, kind: 'trial' as const })),
+    ...s.pixDue.map((t) => ({ id: `p-${t.id}`, t, kind: 'pix' as const })),
+  ];
+  const dateLabel = (() => { const x = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return x.charAt(0).toUpperCase() + x.slice(1); })();
 
   return (
-    <div className="space-y-5">
-      <header>
-        <p className="text-[13px] font-medium text-[#667085]">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">Visão geral</h1>
-      </header>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4">
+      {/* Topo: saudação e atalhos */}
+      <section className="relative pb-4 pt-1">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[13px] font-semibold" style={{ color: 'var(--fc-text-500)' }}>{dateLabel}</p>
+            <h1 className="mt-1 text-[clamp(1.9rem,7vw,2.6rem)] font-extrabold leading-[1.05] tracking-[-.04em]" style={{ color: 'var(--fc-text-900)' }}>
+              {greeting()}{first ? `, ${first}` : ''}
+            </h1>
+          </div>
+          <HideValuesButton />
+        </div>
+        <nav className="mt-5 grid max-w-xl grid-cols-4 gap-2 sm:gap-3" aria-label="Atalhos">
+          <Shortcut i={1} label="Empresas" icon={Building2} tone="var(--fc-contract)" onClick={() => onGo('companies')} />
+          <Shortcut i={2} label="Pagamentos" icon={CreditCard} tone="var(--fc-income)" onClick={() => onGo('payments')} />
+          <Shortcut i={3} label={unread ? `Suporte (${unread})` : 'Suporte'} icon={SupportIcon} tone="var(--fc-receivable)" onClick={() => onGo('support')} />
+          <Shortcut i={4} label="Mapa" icon={MapPin} tone="var(--fc-pending)" onClick={() => onGo('map')} />
+        </nav>
+      </section>
 
       <AdminPushCard compact />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi i={0} label="Receita mensal (MRR)" value={brl(s.mrr)} hint={`${s.paying.length} ${s.paying.length === 1 ? 'empresa pagante' : 'empresas pagantes'}`} icon={TrendingUp} tone="#039855" />
-        <Kpi i={1} label="Recebido no mês" value={events ? brl(s.received) : '…'} hint="Pagamentos de assinatura" icon={CreditCard} tone="#5B50F0" />
-        <Kpi i={2} label="Em teste grátis" value={String(s.trial.length)} hint={s.ending.length ? `${s.ending.length} ${s.ending.length === 1 ? 'acaba' : 'acabam'} em até 3 dias` : 'Nenhum acabando'} icon={Clock} tone="#DC6803" />
-        <Kpi i={3} label="Novas em 30 dias" value={String(s.last30.length)} hint={growth == null ? 'Primeiro mês' : `${growth >= 0 ? '+' : ''}${growth}% vs. 30 dias antes`} icon={Building2} tone="#0BA5EC" />
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-        <section className="adm-card p-5">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-[15px] font-semibold text-[#101828]">Cadastros por dia</p>
-              <p className="text-[13px] text-[#667085]">Últimos 30 dias · conversão teste → pago {s.conv == null ? '—' : `${s.conv}%`}</p>
-            </div>
-            <button type="button" onClick={() => onGo('metrics')} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#5B50F0]">Métricas do site <ArrowUpRight size={14} /></button>
-          </div>
-          <div className="flex h-40 items-end gap-[3px]" role="img" aria-label={`Cadastros nos últimos 30 dias: ${s.last30.length}`}>
-            {s.days.map((d) => (
-              <div key={d.k} className="group relative flex h-full flex-1 items-end">
-                <div className="w-full rounded-t-[4px] transition-colors group-hover:bg-[#5B50F0]" style={{ height: `${Math.max(4, (d.n / maxDay) * 100)}%`, background: d.n ? '#9E97F7' : '#F2F4F7' }} />
-                <span className="pointer-events-none absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-[#101828] px-2 py-1 text-[11px] text-white group-hover:block">
-                  {d.d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: {d.n}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-2 flex justify-between text-[11.5px] text-[#98A2B3]">
-            <span>{s.days[0].d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</span><span>Hoje</span>
-          </div>
-        </section>
-
-        <section className="adm-card p-5">
-          <p className="mb-3 text-[15px] font-semibold text-[#101828]">Atividade recente</p>
-          {feed.length === 0 ? <p className="py-8 text-center text-[13.5px] text-[#667085]">Nada por aqui ainda.</p> : (
-            <ul className="space-y-3">
-              {feed.map((f, i) => (
-                <li key={i} className="flex items-start gap-3">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full" style={{ background: `${f.tone}14`, color: f.tone }}><f.icon size={15} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] font-medium text-[#101828]">{f.title}</span>
-                    <span className="block text-[12px] text-[#667085]">{f.text} · {ago(f.at)}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+      {/* Dinheiro */}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
+        <Tile i={0} title="Recebido este mês" onClick={() => onGo('payments')} className="min-h-44">
+          {events ? <Money value={s.received} className="fc-hero-number" /> : <span className="mt-2 block h-9 w-40 animate-pulse rounded-xl bg-black/[0.06]" />}
+          {delta !== null && (
+            <span className="mt-1 text-[12.5px] font-bold" style={{ color: delta >= 0 ? 'var(--fc-income)' : 'var(--fc-expense)' }}>
+              {delta >= 0 ? '↑' : '↓'} {Math.abs(delta).toFixed(0)}% em relação ao mesmo dia do mês passado
+            </span>
           )}
-        </section>
+          <div className="pointer-events-none -mx-1 mt-auto pt-3"><CumulativeChart current={s.curveNow} previous={s.curvePrev} height={150} /></div>
+          <div className="mt-1 flex gap-4 text-[11.5px] font-semibold" style={{ color: 'var(--fc-text-500)' }}>
+            <span className="flex items-center gap-1.5"><i className="h-2 w-4 rounded-full" style={{ background: 'var(--fc-primary)' }} />Este mês</span>
+            <span className="flex items-center gap-1.5"><i className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: 'var(--fc-text-300)' }} />Mês passado</span>
+          </div>
+        </Tile>
+
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <Tile i={1} title="Receita mensal" onClick={() => onGo('payments')} className="min-h-[10.5rem]">
+            <span className="mt-1 grid h-11 w-11 place-items-center rounded-full" style={{ background: 'color-mix(in oklab, var(--fc-income) 13%, transparent)', color: 'var(--fc-income)' }}><TrendingUp size={20} /></span>
+            <div className="mt-auto pt-3"><Money value={s.mrr} className="text-[22px] font-extrabold tracking-tight" /></div>
+            <span className="text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{s.paying.length} {s.paying.length === 1 ? 'empresa pagante' : 'empresas pagantes'}</span>
+          </Tile>
+          <Tile i={2} title="Em teste grátis" onClick={() => onGo('companies')} className="min-h-[10.5rem]">
+            <span className="mt-1 grid h-11 w-11 place-items-center rounded-full" style={{ background: 'color-mix(in oklab, var(--fc-pending) 14%, transparent)', color: 'var(--fc-pending)' }}><Clock size={20} /></span>
+            <div className="mt-auto pt-3 text-[22px] font-extrabold tracking-tight fc-num" style={{ color: 'var(--fc-text-900)' }}>{s.trial.length}</div>
+            <span className="text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{s.ending.length ? `${s.ending.length} ${s.ending.length === 1 ? 'acaba' : 'acabam'} em até 3 dias` : 'Nenhum acabando'}</span>
+          </Tile>
+          <Tile i={3} title="Teste → pago" onClick={() => onGo('metrics')} className="min-h-[10.5rem]">
+            <Donut value={s.conv ?? 0} size={74} stroke={11} tone="var(--fc-receivable)" label={`Conversão ${s.conv ?? 0}%`}>
+              <span className="text-[14px] font-extrabold fc-num" style={{ color: 'var(--fc-text-900)' }}>{s.conv == null ? '—' : `${s.conv}%`}</span>
+            </Donut>
+            <span className="mt-auto pt-2 text-[12px]" style={{ color: 'var(--fc-text-500)' }}>Empresas com mais de 7 dias que assinaram</span>
+          </Tile>
+          <Tile i={4} title="Novas em 30 dias" onClick={() => onGo('companies')} className="min-h-[10.5rem]">
+            <span className="mt-1 grid h-11 w-11 place-items-center rounded-full" style={{ background: 'color-mix(in oklab, var(--fc-contract) 14%, transparent)', color: 'var(--fc-contract)' }}><Building2 size={20} /></span>
+            <div className="mt-auto pt-3 text-[22px] font-extrabold tracking-tight fc-num" style={{ color: 'var(--fc-text-900)' }}>{s.last30.length}</div>
+            <span className="text-[12px]" style={{ color: growth == null ? 'var(--fc-text-500)' : growth >= 0 ? 'var(--fc-income)' : 'var(--fc-expense)' }}>{growth == null ? 'Primeiro mês' : `${growth >= 0 ? '+' : ''}${growth}% vs. 30 dias antes`}</span>
+          </Tile>
+        </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="adm-card p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-[15px] font-semibold text-[#101828]">Testes grátis acabando</p>
-            <span className="rounded-full bg-[#FFFAEB] px-2.5 py-0.5 text-[12px] font-semibold text-[#B54708]">{s.ending.length}</span>
-          </div>
-          {s.ending.length === 0 ? <p className="py-6 text-center text-[13.5px] text-[#667085]">Nenhum teste acaba nos próximos 3 dias.</p> : (
-            <ul className="divide-y divide-[#F2F4F7]">
-              {s.ending.slice(0, 6).map((t) => {
-                const hours = Math.max(0, Math.round((new Date(t.trial_ends_at!).getTime() - now) / 3600000));
+      {/* Cadastros por mês */}
+      <Tile i={5} title={<span className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Novas empresas por mês</span>}
+            action={<button type="button" onClick={() => onGo('metrics')} className="inline-flex items-center gap-1 text-[12.5px] font-bold" style={{ color: 'var(--fc-primary)' }}><BarChart3 size={14} /> Métricas do site</button>}>
+        <p className="mb-4 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>Cadastros nos últimos 6 meses. Total: {tenants.length} {tenants.length === 1 ? 'empresa' : 'empresas'}.</p>
+        <CountBars data={s.bars} />
+      </Tile>
+
+      {/* Atenção e atividade */}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
+        <Tile i={6} title={<span className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Precisa da sua atenção</span>}
+              action={attention.length ? <span className="rounded-full px-2 py-0.5 text-[12px] font-extrabold text-white" style={{ background: 'var(--fc-expense)' }}>{attention.length}</span> : undefined}>
+          {attention.length ? (
+            <ul className="-mx-2 mt-1">
+              {attention.slice(0, 6).map(({ id, t, kind }) => {
+                const until = kind === 'trial' ? t.trial_ends_at! : t.plan_expires_at!;
+                const hours = Math.max(0, Math.round((new Date(until).getTime() - now) / 3600000));
+                const when = hours < 24 ? `em ${hours} h` : `em ${Math.ceil(hours / 24)} dias`;
                 const phone = (t.phone || '').replace(/\D/g, '');
+                const msg = kind === 'trial'
+                  ? `Oi! Aqui é do FestCore. Vi que o teste grátis do ${t.name} acaba em breve — posso te ajudar a continuar?`
+                  : `Oi! Aqui é do FestCore. O plano do ${t.name} (pago no Pix) vence em breve. Quer que eu te mande o link para pagar o próximo mês?`;
                 return (
-                  <li key={t.id} className="flex items-center gap-3 py-2.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F2F4F7] text-[13px] font-semibold text-[#344054]">{t.name.slice(0, 1).toUpperCase()}</span>
+                  <li key={id} className="flex items-center gap-3 rounded-2xl p-2">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full"
+                          style={{ background: 'color-mix(in oklab, var(--fc-pending) 14%, transparent)', color: 'var(--fc-pending)' }}>
+                      {kind === 'trial' ? <Clock size={18} /> : <AlertTriangle size={18} />}
+                    </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px] font-medium text-[#101828]">{t.name}</span>
-                      <span className="block text-[12px] text-[#667085]">{hours < 24 ? `Acaba em ${hours} h` : `Acaba em ${Math.ceil(hours / 24)} dias`}</span>
+                      <span className="block truncate text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{t.name}</span>
+                      <span className="block text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{kind === 'trial' ? `Teste grátis acaba ${when}` : `Plano no Pix vence ${when}`}</span>
                     </span>
                     {phone && (
-                      <a href={`https://wa.me/${phone.startsWith('55') ? phone : `55${phone}`}?text=${encodeURIComponent(`Oi! Aqui é do FestCore. Vi que seu teste grátis do ${t.name} acaba em breve — posso te ajudar a continuar?`)}`}
-                         target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EAECF0] px-3 text-[12.5px] font-semibold text-[#039855]">
-                        <MessageCircle size={14} /> WhatsApp
+                      <a href={`https://wa.me/${phone.startsWith('55') ? phone : `55${phone}`}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer"
+                         className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold" style={{ background: 'color-mix(in oklab, var(--fc-income) 12%, transparent)', color: 'var(--fc-income)' }}>
+                        <MessageCircle size={14} /> <span className="hidden sm:inline">WhatsApp</span>
                       </a>
                     )}
                   </li>
                 );
               })}
             </ul>
+          ) : (
+            <div className="flex flex-col items-center py-6 text-center">
+              <span className="text-[28px]">🎉</span>
+              <p className="mt-1 text-[14px] font-semibold" style={{ color: 'var(--fc-text-500)' }}>Nenhum teste ou plano vencendo nos próximos dias.</p>
+            </div>
           )}
-        </section>
+        </Tile>
 
-        <section className="adm-card p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-[15px] font-semibold text-[#101828]">Empresas por plano</p>
-            <button type="button" onClick={() => onGo('companies')} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#5B50F0]">Ver todas <ArrowUpRight size={14} /></button>
-          </div>
-          <div className="space-y-3">
+        <Tile i={7} title={<span className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Atividade recente</span>}>
+          {feed.length === 0 ? <p className="py-8 text-center text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Nada por aqui ainda.</p> : (
+            <ul className="-mx-2 mt-1">
+              {feed.map((f, i) => (
+                <li key={i} className="flex items-center gap-3 rounded-2xl p-2">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in oklab, ${f.tone} 13%, transparent)`, color: f.tone }}><f.icon size={17} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{f.title}</span>
+                    <span className="block text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{f.text} · {ago(f.at)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Tile>
+      </div>
+
+      {/* Planos */}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
+        <Tile i={8} className="lg:col-span-2" title={<span className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Empresas por plano</span>}
+              action={<button type="button" onClick={() => onGo('companies')} className="inline-flex items-center gap-1 text-[12.5px] font-bold" style={{ color: 'var(--fc-primary)' }}>Ver todas <ChevronRight size={14} /></button>}>
+          <div className="mt-2 space-y-3">
             {[{ id: '__trial', display_name: 'Teste grátis', color: '#F79009', n: s.trial.length },
-              ...plans.map((p) => ({ ...p, n: s.paying.filter((t) => t.plan_id === p.id).length }))].map((p) => {
+              ...plans.map((p) => ({ ...p, n: s.paying.filter((t) => t.plan_id === p.id).length })),
+              { id: '__off', display_name: 'Vencidas / sem plano', color: '#98A2B3', n: s.expired.length }].map((p) => {
               const pct = tenants.length ? (p.n / tenants.length) * 100 : 0;
               return (
                 <div key={p.id} className="flex items-center gap-3">
-                  <span className="w-28 shrink-0 truncate text-[13.5px] font-medium text-[#344054]">{p.display_name}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#F2F4F7]"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: p.color || '#5B50F0' }} /></div>
-                  <span className="w-8 text-right text-[13.5px] font-semibold tabular-nums text-[#101828]">{p.n}</span>
+                  <span className="w-32 shrink-0 truncate text-[13.5px] font-semibold sm:w-40" style={{ color: 'var(--fc-text-700)' }}>{p.display_name}</span>
+                  <div className="fc-track flex-1"><i style={{ width: `${pct}%`, background: p.color || 'var(--fc-primary)' }} /></div>
+                  <span className="w-8 text-right text-[14px] font-extrabold fc-num" style={{ color: 'var(--fc-text-900)' }}>{p.n}</span>
                 </div>
               );
             })}
           </div>
-          <p className="mt-4 flex items-center gap-1.5 text-[12.5px] text-[#667085]"><Sparkles size={13} /> {tenants.length} empresas no total</p>
-        </section>
+        </Tile>
+        <Tile i={9} title="Pix x cartão" onClick={() => onGo('payments')}>
+          {(() => {
+            const pix = s.paying.filter((t) => t.billing_method === 'pix').length;
+            const pct = s.paying.length ? Math.round((pix / s.paying.length) * 100) : 0;
+            return (
+              <div className="mt-1 flex items-center gap-4">
+                <Donut value={pct} size={72} stroke={10} tone="var(--fc-income)" label={`${pct}% no Pix`}>
+                  <span className="text-[13px] font-extrabold fc-num" style={{ color: 'var(--fc-text-900)' }}>{pct}%</span>
+                </Donut>
+                <div>
+                  <p className="text-[13.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{pix} no Pix · {s.paying.length - pix} no cartão</p>
+                  <p className="mt-0.5 text-[12px]" style={{ color: 'var(--fc-text-500)' }}>Quem paga no Pix precisa pagar todo mês; acompanhe os vencimentos.</p>
+                </div>
+              </div>
+            );
+          })()}
+        </Tile>
       </div>
+    </div>
+  );
+}
+
+/** Barras de contagem por mês (mesmo visual do Início das empresas, sem formato de dinheiro). */
+function CountBars({ data, height = 150 }: { data: { key: string; label: string; value: number }[]; height?: number }) {
+  const max = Math.max(1, ...data.map((d) => d.value));
+  return (
+    <div className="flex items-end gap-2" style={{ height }}>
+      {data.map((d, i) => {
+        const h = Math.max(4, (d.value / max) * (height - 34));
+        const active = i === data.length - 1;
+        return (
+          <div key={d.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5" aria-label={`${d.label}: ${d.value}`}>
+            <span className="text-[11px] font-bold fc-num" style={{ color: 'var(--fc-text-500)' }}>{d.value}</span>
+            <span className={`fc-grow-y w-full max-w-[38px] rounded-xl ${active ? 'fc-bar-active' : 'fc-bar-idle'}`} style={{ height: h, ['--i' as string]: i }} />
+            <span className="text-[10.5px] font-bold uppercase" style={{ color: active ? 'var(--fc-text-900)' : 'var(--fc-text-300)' }}>{d.label}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -20,6 +20,8 @@ interface Tenant {
   plan_id?: string;
   plan_status: string;
   plan_expires_at?: string | null;
+  billing_method?: string | null;
+  stripe_subscription_id?: string | null;
   trial_ends_at?: string;
   city?: string;
   state?: string;

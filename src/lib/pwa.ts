@@ -42,6 +42,27 @@ export function isIOSSafari() {
 
 /** Esconde a tela de abertura do index.html com a animação de saída.
  *  Espera a animação de entrada terminar (~0,7s) para não "piscar". */
+/** Mostra a abertura do app de novo (logo depois do login) e some quando o painel aparecer. */
+export function showSplash() {
+  if (document.getElementById('fc-splash')) return;
+  const el = document.createElement('div');
+  el.id = 'fc-splash';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-label', 'Carregando');
+  el.innerHTML = '<div class="fc-mark"><img src="/brand/festcore-mark-160.png" alt="" /></div>';
+  document.body.appendChild(el);
+  const started = Date.now();
+  const tick = () => {
+    const root = document.getElementById('root');
+    const ready = Date.now() - started > 900 && !!root && !root.querySelector('[data-fc-loader]') && !/\/(auth|login)(\/|$)/.test(location.pathname);
+    if (ready || Date.now() - started > 6000) {
+      el.classList.add('fc-hide');
+      window.setTimeout(() => el.remove(), 550);
+    } else window.setTimeout(tick, 120);
+  };
+  window.setTimeout(tick, 120);
+}
+
 export function hideSplash() {
   const el = document.getElementById('fc-splash');
   if (!el || el.classList.contains('fc-hide')) return;

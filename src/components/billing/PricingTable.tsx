@@ -89,6 +89,8 @@ export type PlanAction = {
   disabled?: boolean;
   loading?: boolean;
   variant?: 'primary' | 'outline' | 'current';
+  /** Segunda opção embaixo do botão (ex.: pagar com Pix, sem cartão) */
+  secondary?: { label: string; onClick: () => void; loading?: boolean; disabled?: boolean };
 };
 
 function PlanCard({ plan, cycle, action, index }: { plan: PlanInfo; cycle: Cycle; action: PlanAction; index: number }) {
@@ -125,7 +127,7 @@ function PlanCard({ plan, cycle, action, index }: { plan: PlanInfo; cycle: Cycle
             </motion.p>
           ) : (
             <motion.p key="m" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}>
-              Cobrado todo mês no cartão<br />Cancele quando quiser
+              No cartão (renova sozinho) ou no Pix<br />Sem fidelidade, cancele quando quiser
             </motion.p>
           )}
         </AnimatePresence>
@@ -142,6 +144,14 @@ function PlanCard({ plan, cycle, action, index }: { plan: PlanInfo; cycle: Cycle
         {action.label}
         {!action.loading && action.variant !== 'current' && <ArrowRight size={16} />}
       </button>
+      {action.secondary && (
+        <button type="button" onClick={action.secondary.onClick} disabled={action.secondary.disabled || action.secondary.loading}
+                className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold transition-colors disabled:opacity-60"
+                style={{ color: featured ? '#FFFFFF' : 'var(--fc-text-700)', background: featured ? 'rgba(255,255,255,0.08)' : 'transparent' }}>
+          {action.secondary.loading ? <Loader2 size={16} className="animate-spin" /> : <PixIcon size={16} />}
+          {action.secondary.label}
+        </button>
+      )}
 
       <div className="my-6 h-px" style={{ background: featured ? 'rgba(255,255,255,0.14)' : 'var(--fc-border)' }} />
 
@@ -159,6 +169,16 @@ function PlanCard({ plan, cycle, action, index }: { plan: PlanInfo; cycle: Cycle
         ))}
       </ul>
     </motion.div>
+  );
+}
+
+/** Símbolo do Pix (desenho simples, sem a marca oficial) */
+export function PixIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 2.5 21.5 12 12 21.5 2.5 12 12 2.5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M8 12h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -269,9 +289,10 @@ export function Guarantees() {
     { icon: Sparkles, title: '7 dias grátis', text: 'Tudo liberado, sem cartão.' },
     { icon: ShieldCheck, title: 'Reembolso em 7 dias', text: 'Não gostou? Devolvemos tudo.' },
     { icon: Check, title: 'Sem fidelidade', text: 'Cancele quando quiser.' },
+    { icon: PixIcon, title: 'Cartão ou Pix', text: 'Sem cartão? Pague mês a mês no Pix.' },
   ];
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((it) => (
         <div key={it.title} className="glass flex items-center gap-3 rounded-2xl px-4 py-3.5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: 'var(--fc-primary-lt)', color: 'var(--fc-primary)' }}>

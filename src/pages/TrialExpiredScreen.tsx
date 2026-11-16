@@ -16,6 +16,7 @@ export function TrialExpiredScreen() {
   const t: any = tenant;
   const wasSubscriber = !!t?.stripe_subscription_id;
   const pastDue = t?.plan_status === 'past_due';
+  const wasPix = t?.billing_method === 'pix';
 
   const go = async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key);
@@ -27,6 +28,8 @@ export function TrialExpiredScreen() {
     variant: p.recommended ? 'primary' : 'outline',
     loading: busy === p.key,
     onClick: () => tenant && go(p.key, () => billing.subscribe(tenant.id, p.key, cycle)),
+    secondary: { label: 'Pagar com Pix (sem cartão)', loading: busy === `pix-${p.key}`,
+                 onClick: () => tenant && go(`pix-${p.key}`, () => billing.pix(tenant.id, p.key, cycle)) },
   });
 
   return (
@@ -49,12 +52,12 @@ export function TrialExpiredScreen() {
             {pastDue ? <AlertTriangle size={28} /> : <Lock size={28} />}
           </span>
           <h1 className="mt-5 text-[28px] font-extrabold leading-tight tracking-tight sm:text-[34px]" style={{ color: 'var(--fc-text-900)' }}>
-            {pastDue ? 'Pagamento pendente' : wasSubscriber ? 'Sua assinatura terminou' : 'Seu teste grátis terminou'}
+            {pastDue ? 'Pagamento pendente' : wasPix ? 'Seu plano venceu' : wasSubscriber ? 'Sua assinatura terminou' : 'Seu teste grátis terminou'}
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed" style={{ color: 'var(--fc-text-500)' }}>
             {pastDue
               ? <>Não conseguimos cobrar a assinatura de <b>{tenant?.name}</b>. Atualize o cartão para liberar o acesso de novo.</>
-              : <>Escolha um plano para continuar usando o FestCore em <b>{tenant?.name}</b>. Todos os seus dados — clientes, contratos e agenda — continuam guardados.</>}
+              : <>Escolha um plano para continuar usando o FestCore em <b>{tenant?.name}</b>. Todos os seus dados — clientes, contratos e agenda — continuam guardados. Pode pagar no cartão ou no Pix, sem cartão.</>}
           </p>
           {(pastDue || wasSubscriber) && tenant && (
             <button type="button" onClick={() => go('portal', () => billing.portal(tenant.id))} disabled={busy === 'portal'}

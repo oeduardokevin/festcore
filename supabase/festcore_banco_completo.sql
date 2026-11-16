@@ -5535,3 +5535,11 @@ BEGIN
   RETURN v;
 END $$;
 GRANT EXECUTE ON FUNCTION public.landing_metrics(date, date) TO authenticated;
+
+
+-- ==== 20260518400000_festcore_assinatura_pix.sql ====
+-- FestCore — assinatura paga com Pix (Stripe, pagamento avulso mês a mês)
+-- billing_method: 'card' (assinatura com renovação automática) ou 'pix' (paga cada período com Pix)
+ALTER TABLE public.tenants
+  ADD COLUMN IF NOT EXISTS billing_method text,
+  ADD COLUMN IF NOT EXISTS stripe_first_payment_intent text;

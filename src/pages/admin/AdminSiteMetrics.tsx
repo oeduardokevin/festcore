@@ -24,7 +24,7 @@ const CTA: Record<string, string> = {
 function Bars({ rows, label, value }: { rows: { k: string; v: number }[]; label: string; value: string }) {
   const max = Math.max(1, ...rows.map((r) => r.v));
   return (
-    <section className="adm-card p-5">
+    <section className="fc-tile fc-rise">
       <p className="mb-3 text-[15px] font-semibold text-[#101828]">{label}</p>
       {rows.length === 0 ? <p className="py-6 text-center text-[13px] text-[#667085]">Sem dados no período.</p> : (
         <ul className="space-y-2.5">
@@ -66,7 +66,7 @@ export default function AdminSiteMetrics() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[13px] font-medium text-[#667085]">festcore.com.br</p>
-          <h1 className="text-[26px] font-semibold tracking-tight text-[#101828]">Métricas do site</h1>
+          <h1 className="text-[clamp(1.7rem,6vw,2.2rem)] font-extrabold leading-tight tracking-[-.035em] text-[#101828]">Métricas do site</h1>
         </div>
         <div role="tablist" className="inline-flex rounded-xl border border-[#EAECF0] bg-white p-1">
           {PERIODS.map((p) => (
@@ -77,11 +77,11 @@ export default function AdminSiteMetrics() {
         </div>
       </header>
 
-      {err ? <p className="adm-card p-6 text-center text-[14px] text-[#B42318]">{err}</p> : !m ? (
+      {err ? <p className="fc-tile fc-rise p-6 text-center text-[14px] text-[#B42318]">{err}</p> : !m ? (
         <div className="grid h-64 place-items-center"><Loader2 className="animate-spin text-[#98A2B3]" /></div>
       ) : (
         <>
-          <section className="adm-card p-5">
+          <section className="fc-tile fc-rise">
             <p className="mb-4 text-[15px] font-semibold text-[#101828]">Do visitante ao cliente</p>
             <div className="grid gap-3 sm:grid-cols-4">
               {funnel.map((f, i) => (
@@ -96,7 +96,7 @@ export default function AdminSiteMetrics() {
             <p className="mt-3 text-[12.5px] text-[#667085]">{k!.visitas} visitas no período · conversão visitante → conta: <b className="text-[#101828]">{pct(k!.cadastros, k!.visitantes)}</b></p>
           </section>
 
-          <section className="adm-card p-5">
+          <section className="fc-tile fc-rise">
             <div className="mb-3 flex items-center justify-between">
               <p className="text-[15px] font-semibold text-[#101828]">Visitantes e cadastros por dia</p>
               <span className="flex gap-3 text-[12px] text-[#667085]"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[#D9D6FE]" />Visitantes</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[#039855]" />Cadastros</span></span>
@@ -119,7 +119,7 @@ export default function AdminSiteMetrics() {
             <Bars label="De onde vieram" value="visitantes" rows={m.canais.map((c) => ({ k: c.canal, v: c.visitantes }))} />
             <Bars label="Onde clicaram em “Testar grátis”" value="cliques" rows={m.cta_locais.map((c) => ({ k: CTA[c.local] || c.local, v: c.cliques }))} />
             <Bars label="Campanhas (UTM)" value="visitantes" rows={m.campanhas.map((c) => ({ k: `${c.campanha}${c.fonte ? ` · ${c.fonte}` : ''}`, v: c.visitantes }))} />
-            <section className="adm-card p-5">
+            <section className="fc-tile fc-rise">
               <p className="mb-3 text-[15px] font-semibold text-[#101828]">Aparelhos</p>
               {m.aparelhos.length === 0 ? <p className="py-6 text-center text-[13px] text-[#667085]">Sem dados no período.</p> : (
                 <div className="flex flex-wrap gap-3">

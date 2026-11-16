@@ -9,6 +9,31 @@ export function TrialBanner() {
   const [dismissed, setDismissed] = useState(false);
 
   if (dismissed) return null;
+
+  // Plano pago com Pix: avisa 5 dias antes de vencer
+  const tt: any = tenant;
+  if (tt?.billing_method === 'pix' && tt?.plan_status === 'active' && tt?.plan_expires_at) {
+    const left = Math.ceil((new Date(tt.plan_expires_at).getTime() - Date.now()) / 86400000);
+    if (left > 5 || left < 0) return null;
+    const red = left <= 2;
+    return (
+      <div className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-sm font-medium shrink-0"
+           style={{ background: red ? 'linear-gradient(90deg, #F63D68, #E11D48)' : 'linear-gradient(90deg, #F79009, #DC6803)', color: 'white' }} role="status">
+        <div className="flex items-center gap-2">
+          <AlertTriangle size={16} className="shrink-0" />
+          {left === 0 ? 'Seu plano vence hoje.' : `Seu plano vence em ${left} dia${left > 1 ? 's' : ''}.`} Pague com Pix para continuar usando.
+        </div>
+        <div className="flex items-center gap-3">
+          <a href={tenant?.slug ? `/${tenant.slug}/settings?tab=plan` : '/auth'}
+             className="whitespace-nowrap px-3 py-1 rounded-lg text-xs font-bold hover:opacity-90"
+             style={{ background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.4)' }}>
+            Pagar com Pix
+          </a>
+          {!red && <button onClick={() => setDismissed(true)} aria-label="Fechar aviso" className="opacity-70 hover:opacity-100"><X size={16} /></button>}
+        </div>
+      </div>
+    );
+  }
   if (!isExpiringSoon && !isTrialExpired && !(isTrialing && trialDaysLeft <= 7)) return null;
 
   // Trial expirado — tratado pelo TrialExpiredScreen

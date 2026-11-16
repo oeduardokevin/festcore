@@ -153,7 +153,8 @@ export const PRICING_FAQ = [
   { q: 'E se eu não gostar?', a: 'Você tem 7 dias depois do primeiro pagamento para pedir o reembolso integral, com um clique em Configurações → Plano. O dinheiro volta no mesmo cartão.' },
   { q: 'Posso trocar de plano depois?', a: 'Pode, quando quiser. Ao subir de plano os recursos são liberados na hora e você paga só a diferença proporcional. Ao descer, a mudança vale na próxima renovação.' },
   { q: 'Tem fidelidade ou multa para cancelar?', a: 'Não. Você cancela quando quiser e continua usando até o fim do período já pago.' },
-  { q: 'Quais as formas de pagamento?', a: 'Cartão de crédito, com renovação automática. No plano anual você paga uma vez por ano e ganha 2 meses grátis.' },
+  { q: 'Quais as formas de pagamento?', a: 'Cartão de crédito, com renovação automática, ou Pix. No cartão a cobrança é automática todo mês (ou todo ano). No Pix você não precisa de cartão: paga 1 mês (ou 1 ano) por vez, o plano é liberado assim que o Pix cai e avisamos antes de vencer para você pagar o próximo. No plano anual você ganha 2 meses grátis nas duas formas.' },
+  { q: 'Posso assinar sem cartão de crédito?', a: 'Pode. Escolha "Pagar com Pix" no plano: você lê o QR Code no app do banco e o plano é liberado na hora. Não tem renovação automática, então você paga o próximo mês quando quiser, antes de vencer.' },
 ];
 
 // ─── Cobrança (função stripe-billing no servidor) ───
@@ -192,6 +193,11 @@ export const billing = {
   async subscribe(tenantId: string, plan: PlanKey, cycle: Cycle) {
     const r = await call<{ url?: string; redirect?: string }>({ action: 'checkout', tenant_id: tenantId, plan, cycle });
     if (r.redirect === 'change') return billing.change(tenantId, plan, cycle);
+    if (r.url) window.location.href = r.url;
+  },
+  /** Paga 1 mês (ou 1 ano) do plano com Pix: abre a página da Stripe com o QR Code. */
+  async pix(tenantId: string, plan: PlanKey, cycle: Cycle) {
+    const r = await call<{ url?: string }>({ action: 'pix', tenant_id: tenantId, plan, cycle });
     if (r.url) window.location.href = r.url;
   },
   async change(tenantId: string, plan: PlanKey, cycle: Cycle) {

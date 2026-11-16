@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getSafeErrorMessage } from "@/lib/errorSanitizer";
 import AuthShowcase from "@/components/auth/AuthShowcase";
 import { AuthField, PasswordField, PrimaryButton } from "@/components/auth/AuthFields";
+import { showSplash } from "@/lib/pwa";
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 
@@ -52,7 +53,7 @@ export default function Auth() {
 
       const { data: adminData } = await (supabase as any)
         .from("platform_admins").select("id").eq("user_id", user.id).maybeSingle();
-      if (adminData) { navigate("/admin"); return; }
+      if (adminData) { showSplash(); navigate("/admin"); return; }
 
       const { data: membership } = await (supabase as any)
         .from("tenant_members")
@@ -70,6 +71,7 @@ export default function Auth() {
       }
       if (!tenantSlug) { navigate("/cadastro"); return; }
       localStorage.setItem("tenant_slug", tenantSlug);
+      showSplash();
       navigate(`/${tenantSlug}/dashboard`);
     } catch (err: any) {
       window.clearTimeout(safetyTimer);

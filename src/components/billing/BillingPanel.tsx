@@ -7,7 +7,7 @@ import { useTenant } from '@/contexts/TenantContext';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { PLANS, billing, brl, planByKey, type BillingStatus, type Cycle, type PlanInfo } from '@/lib/plans';
-import { ComparisonTable, CycleToggle, Guarantees, PlanCards, PricingFAQ, type PlanAction } from './PricingTable';
+import { ComparisonTable, CycleToggle, Guarantees, PixIcon, PlanCards, PricingFAQ, type PlanAction } from './PricingTable';
 
 const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }) : '');
 
@@ -38,6 +38,8 @@ export default function BillingPanel() {
   const planKey = (t?.plan || (plan as any)?.name) as string | undefined;
   const activePlan = ['active', 'past_due'].includes(t?.plan_status) && (!t?.plan_expires_at || new Date(t.plan_expires_at) > new Date());
   const currentPlan = activePlan ? planByKey(planKey) : undefined;
+  const onPix = t?.billing_method === 'pix' && !t?.stripe_subscription_id;
+  const daysLeft = t?.plan_expires_at ? Math.ceil((new Date(t.plan_expires_at).getTime() - Date.now()) / 86400000) : null;
 
   const loadStatus = useCallback(async () => {
     if (!tenant) return;
@@ -63,11 +65,12 @@ export default function BillingPanel() {
     const changed = params.get('changed');
     if (!checkout && !changed) return;
     const planParam = params.get('plan');
-    const clean = () => { const p = new URLSearchParams(params); ['checkout', 'plan', 'changed'].forEach((k) => p.delete(k)); setParams(p, { replace: true }); };
+    const clean = () => { const p = new URLSearchParams(params); ['checkout', 'plan', 'changed', 'pix'].forEach((k) => p.delete(k)); setParams(p, { replace: true }); };
     if (checkout === 'cancel') { toast('Assinatura não concluída', { description: 'Nada foi cobrado. Você pode assinar quando quiser.' }); clean(); return; }
     if (polling.current) return;
     polling.current = true;
     setCelebrate(planByKey(planParam)?.name || 'novo');
+    if (params.get('pix')) toast('Pix recebido? O plano é liberado assim que o banco confirmar', { description: 'Normalmente leva alguns segundos. Se você ainda não pagou, o QR Code vale por 1 hora.' });
     // Espera a Stripe avisar o FestCore (alguns segundos) e atualiza o plano na tela
     let tries = 0;
     const tick = async () => {
@@ -87,17 +90,33 @@ export default function BillingPanel() {
     try { await fn(); } catch (e: any) { toast.error(e.message); setBusy(null); }
   };
 
+  const pixOption = (p: PlanInfo): PlanAction['secondary'] => {
+    const key = `pix-${p.key}`;
+    const renew = onPix && currentPlan?.key === p.key && (t?.billing_cycle || 'monthly') === cycle;
+    return {
+      label: renew ? `Pagar mais ${cycle === 'yearly' ? '1 ano' : '1 mês'} com Pix` : 'Pagar com Pix (sem cartão)',
+      loading: busy === key,
+      onClick: () => run(key, () => billing.pix(tenant!.id, p.key, cycle)),
+    };
+  };
+
   const actionFor = (p: PlanInfo): PlanAction => {
     const key = `plan-${p.key}`;
     if (!isOwner) return { label: 'Só o dono da conta assina', disabled: true, variant: 'outline' };
     if (notConfigured) return { label: 'Em breve', disabled: true, variant: 'outline' };
     const sameCycle = (t?.billing_cycle || 'monthly') === cycle;
-    if (currentPlan?.key === p.key && sameCycle) return { label: 'Seu plano atual', disabled: true, variant: 'current' };
+    // Assinatura no cartão ativa: troca pelo portal (Pix só depois que o período do cartão acabar)
     if (activePlan && t?.stripe_subscription_id) {
+      if (currentPlan?.key === p.key && sameCycle) return { label: 'Seu plano atual', disabled: true, variant: 'current' };
       return { label: currentPlan?.key === p.key ? `Mudar para ${cycle === 'yearly' ? 'anual' : 'mensal'}` : `Mudar para ${p.name}`,
                loading: busy === key, onClick: () => run(key, () => billing.change(tenant!.id, p.key, cycle)), variant: p.recommended ? 'primary' : 'outline' };
     }
-    return { label: `Assinar ${p.name}`, loading: busy === key, onClick: () => run(key, () => billing.subscribe(tenant!.id, p.key, cycle)), variant: p.recommended ? 'primary' : 'outline' };
+    if (currentPlan?.key === p.key && sameCycle && onPix) {
+      return { label: 'Seu plano atual', disabled: true, variant: 'current', secondary: pixOption(p) };
+    }
+    return { label: onPix && activePlan ? `Assinar ${p.name} no cartão` : `Assinar ${p.name}`, loading: busy === key,
+             onClick: () => run(key, () => billing.subscribe(tenant!.id, p.key, cycle)), variant: p.recommended ? 'primary' : 'outline',
+             secondary: pixOption(p) };
   };
 
   const doRefund = async () => {
@@ -130,7 +149,7 @@ export default function BillingPanel() {
             <button type="button" onClick={() => setCelebrate(null)} aria-label="Fechar" className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10"><X size={18} /></button>
             <PartyPopper size={30} />
             <p className="mt-3 text-[22px] font-extrabold">Plano {celebrate} ativado!</p>
-            <p className="mt-1 max-w-lg text-[14px] text-white/80">Obrigado por assinar o FestCore. Os recursos do plano já estão liberados. Se a tela ainda não mudou, aguarde alguns segundos.</p>
+            <p className="mt-1 max-w-lg text-[14px] text-white/80">Obrigado por assinar o FestCore. No Pix, o plano é liberado assim que o banco confirmar o pagamento. Os recursos do plano já estão liberados. Se a tela ainda não mudou, aguarde alguns segundos.</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -156,7 +175,11 @@ export default function BillingPanel() {
                     Plano {currentPlan.name} <span className="text-[14px] font-semibold" style={{ color: 'var(--fc-text-500)' }}>· {t?.billing_cycle === 'yearly' ? 'anual' : 'mensal'}</span>
                   </p>
                   <p className="mt-0.5 text-[14px]" style={{ color: pastDue ? '#B42318' : 'var(--fc-text-500)' }}>
-                    {pastDue
+                    {onPix
+                      ? (daysLeft !== null && daysLeft <= 5
+                          ? `Pago com Pix até ${fmtDate(t?.plan_expires_at)} (${daysLeft <= 0 ? 'vence hoje' : `faltam ${daysLeft} dia${daysLeft > 1 ? 's' : ''}`}). Pague o próximo ${t?.billing_cycle === 'yearly' ? 'ano' : 'mês'} para continuar usando.`
+                          : `Pago com Pix até ${fmtDate(t?.plan_expires_at)}. Sem renovação automática: avisamos antes de vencer.`)
+                      : pastDue
                       ? `O último pagamento não foi aprovado. Atualize o cartão até ${fmtDate(t?.plan_expires_at)} para não perder o acesso.`
                       : sub?.cancel_at_period_end
                         ? `Assinatura cancelada. Você usa até ${fmtDate(sub.current_period_end)}.`
@@ -179,7 +202,17 @@ export default function BillingPanel() {
             </div>
           </div>
 
-          {isOwner && !notConfigured && (t?.stripe_customer_id || pastDue) && (
+          {isOwner && !notConfigured && onPix && currentPlan && (
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              <button type="button" onClick={() => run('pix-renew', () => billing.pix(tenant!.id, currentPlan.key, (t?.billing_cycle || 'monthly') as Cycle))} disabled={busy === 'pix-renew'}
+                      className="inline-flex h-11 items-center gap-2 rounded-2xl px-4 text-[14px] font-bold text-white disabled:opacity-60"
+                      style={{ background: daysLeft !== null && daysLeft <= 5 ? '#D92D20' : 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>
+                {busy === 'pix-renew' ? <Loader2 size={16} className="animate-spin" /> : <PixIcon size={16} />}
+                Pagar {t?.billing_cycle === 'yearly' ? 'mais 1 ano' : 'mais 1 mês'} com Pix
+              </button>
+            </div>
+          )}
+          {isOwner && !notConfigured && !onPix && (t?.stripe_customer_id || pastDue) && (
             <div className="flex flex-wrap gap-2 sm:justify-end">
               <button type="button" onClick={() => run('portal', () => billing.portal(tenant!.id))} disabled={busy === 'portal'}
                       className="inline-flex h-11 items-center gap-2 rounded-2xl px-4 text-[14px] font-bold disabled:opacity-60"
@@ -229,6 +262,20 @@ export default function BillingPanel() {
           <div className="mt-2"><CycleToggle cycle={cycle} onChange={setCycle} /></div>
         </div>
         <PlanCards cycle={cycle} actionFor={actionFor} />
+      </div>
+
+      {/* Pix: como funciona */}
+      <div className="glass flex flex-col gap-4 rounded-3xl p-5 sm:flex-row sm:items-start sm:p-6">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ background: '#ECFDF3', color: '#039855' }}><PixIcon size={22} /></span>
+        <div>
+          <p className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Não tem cartão? Assine com Pix</p>
+          <ul className="mt-2 space-y-1.5 text-[14px]" style={{ color: 'var(--fc-text-500)' }}>
+            <li>• Toque em <b style={{ color: 'var(--fc-text-700)' }}>Pagar com Pix</b> no plano, leia o QR Code no app do banco e pronto: o plano é liberado assim que o Pix cai.</li>
+            <li>• Você paga 1 mês (ou 1 ano, com 2 meses grátis) por vez. <b style={{ color: 'var(--fc-text-700)' }}>Não tem cobrança automática.</b></li>
+            <li>• Avisamos na tela e no celular antes de vencer. Pagando antes, os dias se somam, você não perde nenhum.</li>
+            <li>• Quer passar para o cartão depois? É só assinar no cartão: a primeira cobrança só acontece quando os dias pagos no Pix acabarem.</li>
+          </ul>
+        </div>
       </div>
 
       <Guarantees />
