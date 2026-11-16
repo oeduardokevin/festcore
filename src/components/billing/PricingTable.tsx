@@ -93,7 +93,10 @@ export type PlanAction = {
   secondary?: { label: string; onClick: () => void; loading?: boolean; disabled?: boolean };
 };
 
-function PlanCard({ plan, cycle, action, index }: { plan: PlanInfo; cycle: Cycle; action: PlanAction; index: number }) {
+function PlanCard({ plan, cycle, action, index, compact = false }: { plan: PlanInfo; cycle: Cycle; action: PlanAction; index: number; compact?: boolean }) {
+  const [more, setMore] = useState(false);
+  const cut = compact && !more; // no celular, mostra só o começo da lista
+  const total = plan.highlights.filter((h) => !h.endsWith(':')).length + (plan.whyMore?.length || 0);
   const yearly = cycle === 'yearly';
   const price = yearly ? monthlyEquivalent(plan) : plan.monthly;
   const featured = !!plan.recommended;
@@ -156,18 +159,26 @@ function PlanCard({ plan, cycle, action, index }: { plan: PlanInfo; cycle: Cycle
       <div className="my-6 h-px" style={{ background: featured ? 'rgba(255,255,255,0.14)' : 'var(--fc-border)' }} />
 
       <ul className="space-y-2.5">
-        {plan.highlights.map((h) => (
-          <li key={h} className="flex items-start gap-2.5 text-[14px]" style={{ color: featured ? '#FFFFFF' : 'var(--fc-text-700)' }}>
+        {plan.highlights.map((h, hi) => (
+          <li key={h} className={`items-start gap-2.5 text-[14px] ${cut && hi >= 4 ? 'hidden lg:flex' : 'flex'}`} style={{ color: featured ? '#FFFFFF' : 'var(--fc-text-700)' }}>
             {h.endsWith(':') ? <span className="font-bold">{h}</span> : (<><Check size={17} className="mt-0.5 shrink-0" style={{ color: featured ? '#A5B4FC' : '#12B76A' }} /> {h}</>)}
           </li>
         ))}
         {plan.whyMore?.map((w) => (
-          <li key={w.title} className="flex items-start gap-2.5 text-[14px]" style={{ color: featured ? '#FFFFFF' : 'var(--fc-text-700)' }}>
+          <li key={w.title} className={`items-start gap-2.5 text-[14px] ${cut ? 'hidden lg:flex' : 'flex'}`} style={{ color: featured ? '#FFFFFF' : 'var(--fc-text-700)' }}>
             <Check size={17} className="mt-0.5 shrink-0" style={{ color: featured ? '#A5B4FC' : '#12B76A' }} />
             <span><b>{w.title}</b>{w.soon && <SoonBadge dark={featured} />} <span style={{ color: featured ? 'rgba(255,255,255,0.68)' : 'var(--fc-text-500)' }}>— {w.gain}</span></span>
           </li>
         ))}
       </ul>
+      {compact && total > 4 && (
+        <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
+                className="mt-4 inline-flex h-10 items-center gap-1.5 self-start text-[13.5px] font-bold lg:hidden"
+                style={{ color: featured ? '#C7C3FF' : 'var(--fc-primary)' }}>
+          {more ? 'Mostrar menos' : `Ver tudo o que entra (${total})`}
+          <ChevronDown size={15} className="transition-transform" style={{ transform: more ? 'rotate(180deg)' : undefined }} />
+        </button>
+      )}
     </motion.div>
   );
 }
@@ -192,10 +203,10 @@ export function SoonBadge({ dark }: { dark?: boolean }) {
   );
 }
 
-export function PlanCards({ cycle, actionFor }: { cycle: Cycle; actionFor: (p: PlanInfo) => PlanAction }) {
+export function PlanCards({ cycle, actionFor, compact }: { cycle: Cycle; actionFor: (p: PlanInfo) => PlanAction; compact?: boolean }) {
   return (
     <div className="grid grid-cols-1 gap-5 pt-4 lg:grid-cols-3 lg:items-start lg:gap-6">
-      {PLANS.map((p, i) => <PlanCard key={p.key} plan={p} cycle={cycle} action={actionFor(p)} index={i} />)}
+      {PLANS.map((p, i) => <PlanCard key={p.key} plan={p} cycle={cycle} action={actionFor(p)} index={i} compact={compact} />)}
     </div>
   );
 }

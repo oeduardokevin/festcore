@@ -4,9 +4,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ImageIcon, LayoutTemplate, Palette, Sparkles, Wand2 } from 'lucide-react';
 
 const THEMES = [
-  { name: 'Celebração', primary: '#E0457B', accent: '#F59E0B', bg: '#FFF7F2', font: "'Poppins', system-ui, sans-serif", title: 'Sua festa do jeito que você sonhou' },
-  { name: 'Jardim', primary: '#2F7D5B', accent: '#C9A227', bg: '#F5F7F0', font: "'Fraunces', Georgia, serif", title: 'Festa ao ar livre, cercada de verde' },
-  { name: 'Noite de gala', primary: '#9A7A2F', accent: '#E9D8A6', bg: '#14161F', font: "'Playfair Display', Georgia, serif", title: 'Um salão para noites inesquecíveis' },
+  { name: 'Celebração', primary: '#E0457B', accent: '#F59E0B', bg: '#FFF7F2', font: "'Poppins', system-ui, sans-serif", title: 'Escolha a data da sua festa' },
+  { name: 'Jardim', primary: '#2F7D5B', accent: '#C9A227', bg: '#F5F7F0', font: "'Fraunces', Georgia, serif", title: 'Sua festa ao ar livre começa aqui' },
+  { name: 'Noite de gala', primary: '#9A7A2F', accent: '#E9D8A6', bg: '#14161F', font: "'Playfair Display', Georgia, serif", title: 'Reserve sua noite inesquecível' },
 ];
 const ITEMS = ['Salão climatizado', 'Cozinha equipada', 'Espaço kids', 'Estacionamento'];
 const STEPS = ['Lendo a logo e as cores', 'Olhando as fotos', 'Escrevendo os textos', 'Montando os blocos'];
@@ -38,7 +38,7 @@ function BuildingPhone() {
   const th = THEMES[theme];
   const dark = th.bg === '#14161F';
   const show = (n: number) => stage >= n;
-  const titleChars = show(3) ? th.title.length : show(2) ? Math.floor(th.title.length / 2) : 0;
+  const titleChars = show(3) ? th.title.length : show(2) ? Math.floor(th.title.length / 2) : show(1) ? 0 : 0;
 
   return (
     <div className="relative mx-auto w-[290px]">
@@ -49,16 +49,22 @@ function BuildingPhone() {
             <span className="h-8 w-8 rounded-xl transition-colors duration-500" style={{ background: show(1) ? th.primary : '#E5E7EB' }} />
             <span className="text-[12px] font-bold transition-colors duration-500" style={{ color: show(1) ? th.primary : '#9CA3AF', fontFamily: th.font }}>Seu Espaço</span>
           </div>
-          <div className="relative h-44 overflow-hidden rounded-[22px]" style={{ background: show(2) ? `linear-gradient(135deg, ${th.accent}, ${th.primary})` : '#E5E7EB', transition: 'background .6s' }}>
-            {show(2) && <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, transparent 30%, rgba(0,0,0,.55))' }} />}
-            {show(2) && <ImageIcon className="absolute right-3 top-3 h-5 w-5 text-white/70" />}
-            <div className="absolute inset-x-3 bottom-3">
-              <p className="min-h-[44px] text-[17px] font-extrabold leading-tight text-white" style={{ fontFamily: th.font }}>
-                {th.title.slice(0, titleChars)}{show(2) && !show(3) && <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-white align-middle" />}
-              </p>
-              <AnimatePresence>{show(3) && (
-                <motion.span initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-2 inline-block rounded-full px-3 py-1.5 text-[11px] font-bold text-white" style={{ background: th.primary }}>Ver datas livres</motion.span>
-              )}</AnimatePresence>
+          {/* Agenda primeiro (como no site público de hoje): título, próxima data livre e calendário */}
+          <div className="rounded-[20px] bg-white p-3">
+            <p className="min-h-[38px] text-[15px] font-extrabold leading-tight" style={{ fontFamily: th.font, color: show(1) ? th.primary : '#9CA3AF' }}>
+              {th.title.slice(0, titleChars)}{show(2) && !show(3) && <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse align-middle" style={{ background: th.primary }} />}
+            </p>
+            <AnimatePresence>{show(3) && (
+              <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-2 flex items-center gap-2 rounded-xl p-2" style={{ background: `${th.primary}14` }}>
+                <span className="min-w-0 flex-1"><span className="block text-[8.5px] font-bold uppercase" style={{ color: th.primary }}>Próxima data livre</span><span className="block text-[11px] font-extrabold text-stone-800">Sábado, 22/11</span></span>
+                <span className="rounded-full px-2.5 py-1 text-[10px] font-bold text-white" style={{ background: th.primary }}>Quero</span>
+              </motion.div>
+            )}</AnimatePresence>
+            <div className="mt-2 grid grid-cols-7 gap-1">
+              {Array.from({ length: 14 }, (_, i) => (
+                <span key={i} className="grid h-6 place-items-center rounded-lg text-[9px] font-bold transition-colors duration-500"
+                      style={{ background: show(5) && [4, 5, 11, 12].includes(i) ? `${th.primary}22` : '#F3F4F6', color: show(5) && [4, 5, 11, 12].includes(i) ? th.primary : '#9CA3AF' }}>{i + 15}</span>
+              ))}
             </div>
           </div>
           <div className="rounded-[18px] bg-white p-3">
@@ -68,12 +74,6 @@ function BuildingPhone() {
                           className="flex items-center gap-1.5 py-0.5 text-[11px] text-stone-600">
                 <span className="grid h-3.5 w-3.5 place-items-center rounded-full" style={{ background: `${th.primary}22`, color: th.primary }}><Check className="h-2.5 w-2.5" /></span>{show(4) ? it : '▬▬▬▬▬▬'}
               </motion.div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1 rounded-[18px] bg-white p-2.5">
-            {Array.from({ length: 14 }, (_, i) => (
-              <span key={i} className="grid h-6 place-items-center rounded-lg text-[9px] font-bold transition-colors duration-500"
-                    style={{ background: show(5) && [5, 6, 12].includes(i) ? th.primary : '#F3F4F6', color: show(5) && [5, 6, 12].includes(i) ? '#fff' : '#9CA3AF' }}>{i + 1}</span>
             ))}
           </div>
           <div className="rounded-[18px] bg-white p-3" style={{ opacity: show(6) ? 1 : 0.2, transition: 'opacity .5s' }}>
@@ -111,7 +111,7 @@ export default function AiSiteShowcase({ cta }: { cta: React.ReactNode }) {
     { icon: Wand2, t: 'Prévia ao vivo', d: 'Você vê o seu site nascendo, ajusta o que quiser e publica com um toque.' },
   ];
   return (
-    <section id="site-com-ia" className="relative overflow-hidden px-5 py-24" style={{ background: 'linear-gradient(180deg, #FBFAFF 0%, #F4F1FF 100%)' }}>
+    <section id="site-com-ia" className="relative overflow-hidden px-5 py-16 sm:py-24" style={{ background: 'linear-gradient(180deg, #FBFAFF 0%, #F4F1FF 100%)' }}>
       <div aria-hidden className="pointer-events-none absolute -left-32 top-10 h-80 w-80 rounded-full opacity-50 blur-3xl" style={{ background: '#E9D5FF' }} />
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
         <div data-reveal>
@@ -121,8 +121,9 @@ export default function AiSiteShowcase({ cta }: { cta: React.ReactNode }) {
           <h2 className="mt-4 text-[34px] font-extrabold leading-[1.08] tracking-tight sm:text-[46px]">
             Seu site de reservas <span style={{ background: 'linear-gradient(135deg, #5B50F0, #C026D3)', WebkitBackgroundClip: 'text', color: 'transparent' }}>montado pela IA</span>, com a cara do seu espaço
           </h2>
-          <p className="mt-4 text-[17px] leading-relaxed" style={{ color: '#475467' }}>Nada de site igual ao do vizinho. Você envia a logo e as fotos, e a IA escreve os textos, escolhe as cores e organiza tudo. Cada espaço fica com o seu próprio site.</p>
-          <ul data-stagger className="mt-7 grid gap-4 sm:grid-cols-2">
+          <p className="mt-4 text-[16px] leading-relaxed sm:text-[17px]" style={{ color: '#475467' }}>Você envia a logo e as fotos. A IA escreve os textos, escolhe as cores e monta tudo. <span className="hidden sm:inline">Cada espaço fica com o seu próprio site, nada igual ao do vizinho.</span></p>
+          <div className="mt-5 flex flex-wrap gap-2 sm:hidden">{points.map(({ icon: Icon, t }) => <span key={t} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12.5px] font-bold" style={{ border: '1px solid #EEEAFD', color: '#344054' }}><Icon size={13} style={{ color: '#5B50F0' }} />{t.replace(' para começar', '').replace(' a partir das suas fotos e dados', ' com as suas fotos')}</span>)}</div>
+          <ul className="mt-7 hidden gap-4 sm:grid sm:grid-cols-2">
             {points.map(({ icon: Icon, t, d }) => (
               <li key={t} className="rounded-3xl bg-white p-5" style={{ border: '1px solid #EEEAFD' }}>
                 <span className="flex h-10 w-10 items-center justify-center rounded-2xl" style={{ background: '#F1EEFF', color: '#5B50F0' }}><Icon size={19} /></span>
@@ -131,9 +132,9 @@ export default function AiSiteShowcase({ cta }: { cta: React.ReactNode }) {
               </li>
             ))}
           </ul>
-          <div className="mt-8">{cta}</div>
+          <div className="mt-7 hidden sm:block">{cta}</div>
         </div>
-        <div data-reveal><BuildingPhone /></div>
+        <div><BuildingPhone /><div className="mt-6 flex justify-center sm:hidden">{cta}</div></div>
       </div>
     </section>
   );

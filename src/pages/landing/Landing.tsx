@@ -2,9 +2,9 @@
 // Animações com framer-motion (sem GSAP): entrada do topo, revelar ao rolar, menu e perguntas suaves.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  ArrowRight, Sparkles, CalendarDays, FileSignature, QrCode, Users, Bell, ScanLine, Check, Plus, ShieldCheck, Smartphone, Globe,
+  ArrowRight, ChevronDown, Sparkles, CalendarDays, FileSignature, QrCode, Users, Bell, ScanLine, Check, Plus, ShieldCheck, Smartphone, Globe,
 } from 'lucide-react';
 import PhoneMock from './PhoneMock';
 import AiSiteShowcase from './AiSiteShowcase';
@@ -73,75 +73,11 @@ function Burger({ open, onClick }: { open: boolean; onClick: () => void }) {
   const t = { type: 'spring', stiffness: 420, damping: 30 } as const;
   return (
     <button type="button" onClick={onClick} aria-label={open ? 'Fechar menu' : 'Abrir menu'} aria-expanded={open}
-            className="relative h-11 w-11 rounded-xl transition-colors hover:bg-black/[0.04] md:hidden">
+            className="relative h-11 w-11 rounded-xl [-webkit-tap-highlight-color:transparent] md:hidden">
       <motion.span className={line} style={{ top: 15 }} animate={open ? { top: 21, rotate: 45 } : { top: 15, rotate: 0 }} transition={t} />
       <motion.span className={line} style={{ top: 21 }} animate={open ? { opacity: 0, scaleX: 0.3 } : { opacity: 1, scaleX: 1 }} transition={{ duration: 0.15 }} />
       <motion.span className={line} style={{ top: 27 }} animate={open ? { top: 21, rotate: -45 } : { top: 27, rotate: 0 }} transition={t} />
     </button>
-  );
-}
-
-/** "Como funciona": 4 passos que trocam sozinhos (com barra de tempo) e por toque. */
-function HowItWorks() {
-  const reduce = useReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { margin: '-120px' });
-  const [step, setStep] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const DURATION = 4500;
-  useEffect(() => {
-    if (reduce || paused || !inView) return;
-    const t = window.setTimeout(() => setStep((s) => (s + 1) % STEPS.length), DURATION);
-    return () => window.clearTimeout(t);
-  }, [step, paused, inView, reduce]);
-  const pick = (i: number) => { setStep(i); setPaused(true); };
-
-  return (
-    <section id="como-funciona" className="px-5 py-20 sm:py-24" style={{ background: 'linear-gradient(180deg, #FBFAFF 0%, #F1EFFF 100%)' }}>
-      <div ref={ref} className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
-        <div>
-          <Reveal>
-            <Eyebrow>Como funciona</Eyebrow>
-            <h2 className="mt-3 text-[32px] font-extrabold leading-tight tracking-tight sm:text-[40px]">Mande o link. O cliente reserva sozinho.</h2>
-            <p className="mt-3 max-w-lg text-[16px] leading-relaxed" style={{ color: '#475467' }}>
-              Seu espaço ganha um site com a sua marca. Ele responde “tem data livre?”, fecha o contrato e recebe o sinal por você, 24 horas por dia.
-            </p>
-          </Reveal>
-          <ol className="mt-8 space-y-2" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-            {STEPS.map((s, i) => {
-              const on = i === step;
-              return (
-                <li key={s.title}>
-                  <button type="button" onClick={() => pick(i)} aria-current={on ? 'step' : undefined}
-                          className="relative flex w-full gap-4 overflow-hidden rounded-3xl p-4 text-left transition-colors duration-300"
-                          style={{ background: on ? '#FFFFFF' : 'transparent', boxShadow: on ? '0 16px 40px -22px rgba(49,46,129,0.4)' : 'none' }}>
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-[15px] font-extrabold transition-colors duration-300"
-                          style={{ background: on ? 'linear-gradient(135deg, #5B50F0, #7A5AF8)' : '#E9E7FF', color: on ? '#FFFFFF' : '#5B50F0' }}>{i + 1}</span>
-                    <span className="min-w-0">
-                      <span className="block text-[17px] font-extrabold" style={{ color: on ? '#101828' : '#475467' }}>{s.title}</span>
-                      <AnimatePresence initial={false}>
-                        {on && (
-                          <motion.span key="t" className="block overflow-hidden text-[14.5px] leading-relaxed" style={{ color: '#667085' }}
-                                       initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                                       transition={{ duration: 0.35, ease: EASE }}>
-                            <span className="block pt-1">{s.text}</span>
-                          </motion.span>
-                        )}
-                      </AnimatePresence>
-                    </span>
-                    {on && !reduce && !paused && inView && (
-                      <motion.span key={`bar-${step}`} aria-hidden className="absolute bottom-0 left-0 h-[3px] rounded-full" style={{ background: '#7A5AF8' }}
-                                   initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: DURATION / 1000, ease: 'linear' }} />
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-        <Reveal delay={0.1} className="flex justify-center"><PhoneMock step={step} /></Reveal>
-      </div>
-    </section>
   );
 }
 
@@ -152,12 +88,22 @@ export default function Landing() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [scrolled, setScrolled] = useState(false);
   const [heroStep, setHeroStep] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const STEP_MS = 4200;
   useEffect(() => { track('pagina', 'inicio'); }, []);
+  // Os passos do celular trocam sozinhos; ao tocar num número, para naquele passo
   useEffect(() => {
-    if (reduce) return;
-    const t = window.setInterval(() => setHeroStep((s) => (s + 1) % 4), 3000);
-    return () => window.clearInterval(t);
-  }, [reduce]);
+    if (reduce || paused) return;
+    const t = window.setTimeout(() => setHeroStep((s) => (s + 1) % STEPS.length), STEP_MS);
+    return () => window.clearTimeout(t);
+  }, [heroStep, paused, reduce]);
+  // Menu aberto: a página não rola por baixo
+  useEffect(() => {
+    if (!menu) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [menu]);
 
   useEffect(() => {
     document.title = 'FestCore — Site de reservas e CRM para espaços de festas';
@@ -197,8 +143,9 @@ export default function Landing() {
   return (
     <div className="relative overflow-x-clip" style={{ background: '#FBFAFF', color: '#101828' }}>
       {/* ─── Topo ─── */}
-      <header className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${scrolled || menu ? 'py-2' : 'py-4'}`}>
-        <div className={`mx-auto flex max-w-6xl items-center justify-between rounded-2xl px-4 transition-all duration-300 sm:px-5 ${scrolled || menu ? 'glass-strong mx-3 h-14 sm:mx-auto' : 'h-14'}`}>
+      <header className={`fixed inset-x-0 top-0 z-50 px-3 transition-[padding] duration-300 ${scrolled ? 'pt-2' : 'pt-3 sm:pt-4'}`}>
+        <div className={`mx-auto flex h-14 w-full max-w-6xl items-center justify-between rounded-2xl px-4 transition-[background-color,box-shadow,border-color] duration-300 sm:px-5 ${scrolled || menu ? 'bg-white/90 shadow-[0_8px_30px_-12px_rgba(16,24,40,0.18)] backdrop-blur-md' : 'bg-transparent'}`}
+             style={{ border: `1px solid ${scrolled || menu ? 'rgba(16,24,40,0.06)' : 'transparent'}` }}>
           <a href="#topo" className="flex items-center gap-2" onClick={() => setMenu(false)}>
             <img src="/brand/festcore-mark-160.png" alt="" className="h-8 w-8 object-contain" />
             <span className="text-[17px] font-extrabold tracking-tight">FestCore</span>
@@ -219,16 +166,17 @@ export default function Landing() {
         </div>
         <AnimatePresence>
           {menu && (
-            <motion.div key="menu" className="glass-strong mx-3 mt-2 origin-top overflow-hidden rounded-2xl md:hidden"
-                        initial={{ opacity: 0, y: -8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                        transition={{ duration: 0.25, ease: EASE }}>
-              <motion.nav className="p-2" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045, delayChildren: 0.05 } } }}>
+            <motion.div key="menu" className="mx-auto mt-2 max-w-6xl overflow-hidden rounded-2xl bg-white md:hidden"
+                        style={{ border: '1px solid rgba(16,24,40,0.06)', boxShadow: '0 20px 40px -20px rgba(16,24,40,0.25)' }}
+                        initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8, transition: { duration: 0.15 } }}
+                        transition={{ duration: 0.22, ease: EASE }}>
+              <motion.nav className="p-2" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04, delayChildren: 0.04 } } }}>
                 {nav.map((n) => (
-                  <motion.a key={n.href} href={n.href} onClick={() => setMenu(false)} variants={{ hidden: { opacity: 0, x: -10 }, show: { opacity: 1, x: 0 } }}
-                            className="flex h-12 items-center rounded-xl px-3 text-[16px] font-semibold active:bg-black/[0.04]">{n.label}</motion.a>
+                  <motion.a key={n.href} href={n.href} onClick={() => setMenu(false)} variants={{ hidden: { opacity: 0, y: -4 }, show: { opacity: 1, y: 0 } }}
+                            className="flex h-12 items-center rounded-xl px-3 text-[16px] font-semibold [-webkit-tap-highlight-color:transparent] active:bg-[#F4F3FF]">{n.label}</motion.a>
                 ))}
-                <motion.div variants={{ hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0 } }} className="mt-2 grid grid-cols-2 gap-2 border-t pt-3" style={{ borderColor: 'rgba(16,24,40,0.08)' }}>
-                  <Link to="/auth" className="flex h-12 items-center justify-center rounded-xl text-[15px] font-bold" style={{ border: '1px solid #EAECF0', color: '#344054', background: '#fff' }}>Entrar</Link>
+                <motion.div variants={{ hidden: { opacity: 0 }, show: { opacity: 1 } }} className="mt-2 grid grid-cols-2 gap-2 border-t pt-3" style={{ borderColor: '#F2F4F7' }}>
+                  <Link to="/auth" className="flex h-12 items-center justify-center rounded-xl text-[15px] font-bold" style={{ border: '1px solid #EAECF0', color: '#344054' }}>Entrar</Link>
                   <Link to={SIGNUP} onClick={() => trackLead('menu')} className="flex h-12 items-center justify-center rounded-xl text-[15px] font-bold text-white" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
                 </motion.div>
               </motion.nav>
@@ -236,10 +184,8 @@ export default function Landing() {
           )}
         </AnimatePresence>
       </header>
-      <AnimatePresence>
-        {menu && <motion.button key="veil" type="button" aria-label="Fechar menu" onClick={() => setMenu(false)} className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px] md:hidden"
-                                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />}
-      </AnimatePresence>
+      {/* Área para fechar o menu ao tocar fora (transparente: não escurece a tela nem a barra do navegador) */}
+      {menu && <button type="button" aria-label="Fechar menu" onClick={() => setMenu(false)} className="fixed inset-0 z-40 cursor-default md:hidden" style={{ background: 'transparent' }} />}
 
       {/* ─── Hero ─── */}
       <section id="topo" className="relative px-5 pb-16 pt-28 sm:pt-32 lg:pb-24">
@@ -272,60 +218,83 @@ export default function Landing() {
               ))}
             </motion.div>
           </motion.div>
-          <motion.div className="relative" initial={reduce ? false : { opacity: 0, y: 40, rotate: 3 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.9, delay: 0.25, ease: EASE }}>
-            <PhoneMock step={heroStep} />
-            <motion.div className="glass-strong absolute -left-2 top-16 hidden items-center gap-2.5 rounded-2xl px-3.5 py-3 sm:flex lg:-left-10"
-                        initial={reduce ? false : { opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.8, duration: 0.5, ease: EASE }}>
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: '#ECFDF3', color: '#12B76A' }}><QrCode size={17} /></span>
-              <span><span className="block text-[12.5px] font-bold">Sinal recebido</span><span className="block text-[11.5px]" style={{ color: '#667085' }}>R$ 720,00 · agora</span></span>
-            </motion.div>
-            <motion.div className="glass-strong absolute -right-2 bottom-24 hidden items-center gap-2.5 rounded-2xl px-3.5 py-3 sm:flex lg:-right-8"
-                        initial={reduce ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 1, duration: 0.5, ease: EASE }}>
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: '#F4F3FF', color: '#7A5AF8' }}><FileSignature size={17} /></span>
-              <span><span className="block text-[12.5px] font-bold">Contrato assinado</span><span className="block text-[11.5px]" style={{ color: '#667085' }}>pelo celular</span></span>
-            </motion.div>
+          <motion.div id="como-funciona" className="relative scroll-mt-24" initial={reduce ? false : { opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.25, ease: EASE }}>
+            <div className="relative">
+              <PhoneMock step={heroStep} />
+              <motion.div className="absolute -left-2 top-16 hidden items-center gap-2.5 rounded-2xl bg-white/95 px-3.5 py-3 shadow-[0_16px_40px_-20px_rgba(49,46,129,0.45)] sm:flex lg:-left-10"
+                          initial={reduce ? false : { opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.8, duration: 0.5, ease: EASE }}>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: '#ECFDF3', color: '#12B76A' }}><QrCode size={17} /></span>
+                <span><span className="block text-[12.5px] font-bold">Sinal recebido</span><span className="block text-[11.5px]" style={{ color: '#667085' }}>R$ 720,00 · agora</span></span>
+              </motion.div>
+            </div>
+            {/* Como funciona: toque nos números ou deixe passar sozinho */}
+            <div className="mx-auto mt-6 max-w-[340px]">
+              <div className="flex gap-2" role="tablist" aria-label="Como funciona">
+                {STEPS.map((st, i) => {
+                  const on = i === heroStep;
+                  return (
+                    <button key={st.title} type="button" role="tab" aria-selected={on} aria-label={`Passo ${i + 1}: ${st.title}`}
+                            onClick={() => { setHeroStep(i); setPaused(true); }}
+                            className="relative h-11 flex-1 overflow-hidden rounded-2xl text-[14px] font-extrabold transition-colors duration-300 [-webkit-tap-highlight-color:transparent]"
+                            style={{ background: on ? '#101828' : '#FFFFFF', color: on ? '#FFFFFF' : '#475467', border: '1px solid #EAECF0' }}>
+                      {i + 1}
+                      {on && !paused && !reduce && (
+                        <motion.span key={`p-${heroStep}`} aria-hidden className="absolute bottom-0 left-0 h-[3px] bg-[#A5B4FC]"
+                                     initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: STEP_MS / 1000, ease: 'linear' }} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="relative mt-3 min-h-[76px] text-center">
+                <AnimatePresence mode="wait">
+                  <motion.div key={heroStep} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
+                    <p className="text-[16px] font-extrabold">{STEPS[heroStep].title}</p>
+                    <p className="mt-1 text-[14px] leading-relaxed" style={{ color: '#667085' }}>{STEPS[heroStep].text}</p>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
           </motion.div>
         </div>
       </section>
 
       {/* ─── Antes x depois (a dor em uma linha) ─── */}
-      <section className="px-5 pb-16">
-        <Reveal className="mx-auto grid max-w-5xl gap-3 sm:grid-cols-3">
+      <section className="px-5 pb-12 sm:pb-16">
+        <Reveal className="mx-auto grid max-w-5xl gap-2 sm:grid-cols-3 sm:gap-3">
           {[
             { icon: Globe, t: 'Chega de “tem data livre?”', d: 'O site mostra as datas e os valores sozinho.' },
             { icon: FileSignature, t: 'Chega de contrato no papel', d: 'Assinado pelo celular em poucos minutos.' },
             { icon: CalendarDays, t: 'Chega de reservar duas vezes', d: 'A data paga é bloqueada na hora.' },
           ].map((x) => (
-            <div key={x.t} className="flex items-start gap-3 rounded-3xl bg-white p-5" style={{ border: '1px solid #EAECF0' }}>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl" style={{ background: '#F4F3FF', color: '#5B50F0' }}><x.icon size={19} /></span>
-              <span><span className="block text-[15.5px] font-extrabold">{x.t}</span><span className="mt-0.5 block text-[14px]" style={{ color: '#667085' }}>{x.d}</span></span>
+            <div key={x.t} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 sm:items-start sm:rounded-3xl sm:p-5" style={{ border: '1px solid #EAECF0' }}>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 sm:rounded-2xl" style={{ background: '#F4F3FF', color: '#5B50F0' }}><x.icon size={18} /></span>
+              <span><span className="block text-[15px] font-extrabold sm:text-[15.5px]">{x.t}</span><span className="mt-0.5 hidden text-[14px] sm:block" style={{ color: '#667085' }}>{x.d}</span></span>
             </div>
           ))}
         </Reveal>
       </section>
 
-      <HowItWorks />
-
       {/* ─── Diferencial: site montado pela IA ─── */}
       <AiSiteShowcase cta={<CTA where="site-ia">Quero meu site com IA</CTA>} />
 
       {/* ─── Recursos ─── */}
-      <section id="recursos" className="px-5 py-20 sm:py-24">
+      <section id="recursos" className="scroll-mt-20 px-5 py-14 sm:py-24">
         <div className="mx-auto max-w-6xl">
           <Reveal className="mx-auto max-w-2xl text-center">
             <Eyebrow>Por dentro do FestCore</Eyebrow>
             <h2 className="mt-3 text-[32px] font-extrabold leading-tight tracking-tight sm:text-[40px]">Tudo do seu espaço, num lugar só</h2>
-            <p className="mt-3 text-[16px]" style={{ color: '#475467' }}>No computador e no celular. Simples para quem nunca usou um sistema.</p>
+            <p className="mt-3 hidden text-[16px] sm:block" style={{ color: '#475467' }}>No computador e no celular. Simples para quem nunca usou um sistema.</p>
           </Reveal>
-          <motion.div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" initial="hidden" whileInView="show" viewport={{ once: true, margin: '-60px' }}
+          <motion.div className="mt-8 grid grid-cols-2 gap-2.5 sm:mt-12 sm:gap-3 lg:grid-cols-3" initial="hidden" whileInView="show" viewport={{ once: true, margin: '-60px' }}
                       variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07 } } }}>
             {FEATURES.map((f) => (
               <motion.div key={f.title} variants={reduce ? {} : { hidden: { opacity: 0, y: 22 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } } }}
-                          className="group flex gap-4 rounded-3xl bg-white p-5 transition-shadow duration-300 hover:shadow-[0_18px_40px_-24px_rgba(49,46,129,0.35)]" style={{ border: '1px solid #EAECF0' }}>
+                          className="group flex flex-col gap-2.5 rounded-2xl bg-white p-4 transition-shadow duration-300 hover:shadow-[0_18px_40px_-24px_rgba(49,46,129,0.35)] sm:flex-row sm:gap-4 sm:rounded-3xl sm:p-5" style={{ border: '1px solid #EAECF0' }}>
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110" style={{ background: `${f.tone}14`, color: f.tone }}><f.icon size={20} /></span>
                 <span>
-                  <span className="block text-[16.5px] font-extrabold">{f.title}</span>
-                  <span className="mt-1 block text-[14px] leading-relaxed" style={{ color: '#667085' }}>{f.text}</span>
+                  <span className="block text-[15px] font-extrabold leading-snug sm:text-[16.5px]">{f.title}</span>
+                  <span className="mt-1 hidden text-[14px] leading-relaxed sm:block" style={{ color: '#667085' }}>{f.text}</span>
                 </span>
               </motion.div>
             ))}
@@ -334,7 +303,7 @@ export default function Landing() {
       </section>
 
       {/* ─── Planos ─── */}
-      <section id="planos" className="relative px-5 py-20 sm:py-24">
+      <section id="planos" className="relative scroll-mt-20 px-5 py-14 sm:py-24">
         <div className="fc-aurora !absolute" aria-hidden="true"><span /></div>
         <div className="relative mx-auto max-w-6xl">
           <Reveal className="mx-auto max-w-2xl text-center">
@@ -342,9 +311,9 @@ export default function Landing() {
             <h2 className="mt-3 text-[32px] font-extrabold leading-tight tracking-tight sm:text-[40px]">Teste grátis. Escolha depois.</h2>
             <p className="mt-3 text-[16px]" style={{ color: '#475467' }}>7 dias com tudo liberado, sem cartão. Depois pague no cartão ou no Pix, sem fidelidade.</p>
           </Reveal>
-          <div className="mb-10 mt-8 flex justify-center"><CycleToggle cycle={cycle} onChange={setCycle} /></div>
-          <PlanCards cycle={cycle} actionFor={planAction} />
-          <div className="mt-8"><Guarantees /></div>
+          <div className="mb-6 mt-6 flex justify-center sm:mb-10 sm:mt-8"><CycleToggle cycle={cycle} onChange={setCycle} /></div>
+          <PlanCards cycle={cycle} actionFor={planAction} compact />
+          <div className="mt-8 hidden sm:block"><Guarantees /></div>
           <p className="mt-6 text-center text-[14px]" style={{ color: '#667085' }}>
             Quer ver tudo o que entra em cada plano? <Link to="/planos" className="font-bold underline-offset-2 hover:underline" style={{ color: '#5B50F0' }}>Comparar os planos</Link>
           </p>
@@ -352,7 +321,7 @@ export default function Landing() {
       </section>
 
       {/* ─── Dúvidas ─── */}
-      <section id="duvidas" className="px-5 py-16 sm:py-20">
+      <section id="duvidas" className="scroll-mt-20 px-5 py-12 sm:py-20">
         <div className="mx-auto max-w-3xl">
           <Reveal><h2 className="text-center text-[32px] font-extrabold tracking-tight sm:text-[40px]">Perguntas frequentes</h2></Reveal>
           <div className="mt-10 space-y-3">
@@ -423,6 +392,19 @@ export default function Landing() {
           </div>
         </div>
       </footer>
+
+      {/* Aviso para rolar (celular, antes de rolar): no lugar onde depois aparece o botão fixo */}
+      <AnimatePresence>
+        {!scrolled && !menu && (
+          <motion.a href="#como-funciona" key="hint" aria-label="Role para ver como funciona"
+                    className="fixed inset-x-0 bottom-0 z-40 flex flex-col items-center pb-[calc(env(safe-area-inset-bottom)+10px)] pt-6 text-[12.5px] font-bold md:hidden"
+                    style={{ color: '#475467', background: 'linear-gradient(180deg, rgba(251,250,255,0), rgba(251,250,255,0.92) 55%)' }}
+                    initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 1.2 } }} exit={{ opacity: 0 }}>
+            Role para ver como funciona
+            <motion.span animate={reduce ? undefined : { y: [0, 5, 0] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}><ChevronDown size={20} /></motion.span>
+          </motion.a>
+        )}
+      </AnimatePresence>
 
       {/* Botão fixo no celular */}
       <div className={`fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 transition-transform duration-300 md:hidden ${scrolled && !menu ? 'translate-y-0' : 'translate-y-full'}`}
