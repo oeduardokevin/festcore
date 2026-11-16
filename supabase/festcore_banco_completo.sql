@@ -6676,7 +6676,7 @@ BEGIN
 END $mig$;
 
 
--- ════════ 20260519100000_festcore_central_comercial.sql (Central do CEO — comercial) ════════
+-- ════════ 20260519900000_festcore_central_comercial.sql (Central do CEO — comercial) ════════
 -- FestCore — Central do CEO, Etapa 2: prospecção, funil comercial e pesquisas de mercado.
 -- Só cria objetos novos (tabelas hq_*, só admin). hq_metrics passa a incluir leads, demonstrações e o funil.
 
