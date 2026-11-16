@@ -158,7 +158,7 @@ export const PRICING_FAQ = [
   { q: 'E se eu não gostar?', a: 'Você tem 7 dias depois do primeiro pagamento para pedir o reembolso integral, com um clique em Configurações → Plano. O dinheiro volta no mesmo cartão.' },
   { q: 'Posso trocar de plano depois?', a: 'Pode, quando quiser. Ao subir de plano os recursos são liberados na hora e você paga só a diferença proporcional. Ao descer, a mudança vale na próxima renovação.' },
   { q: 'Tem fidelidade ou multa para cancelar?', a: 'Não. Você cancela quando quiser e continua usando até o fim do período já pago.' },
-  { q: 'Quais as formas de pagamento?', a: 'Cartão de crédito, com renovação automática, ou Pix. No cartão a cobrança é automática todo mês (ou todo ano). No Pix você não precisa de cartão: paga 1 mês (ou 1 ano) por vez, o plano é liberado assim que o Pix cai e avisamos antes de vencer para você pagar o próximo. No plano anual você ganha 2 meses grátis nas duas formas.' },
+  { q: 'Quais as formas de pagamento?', a: 'Cartão de crédito ou Pix Automático, os dois com renovação automática, ou Pix avulso. No Pix Automático você autoriza uma vez no app do banco e o Pix é debitado sozinho a cada período, com aviso do banco 3 dias antes. No Pix avulso você paga 1 mês (ou 1 ano) por vez, o plano é liberado assim que o Pix cai e avisamos antes de vencer. No plano anual você ganha 2 meses grátis em todas as formas.' },
   { q: 'E se eu não pagar? Perco meus dados?', a: 'Não. Se o teste acabar ou o plano vencer sem pagamento, sua conta passa para o plano Grátis: agenda, clientes, visitas, financeiro simples e até 3 contratos novos por mês, com 1 usuário. Nada é apagado. O que sai do ar é o site de reservas e as funções pagas — assine de novo e tudo volta na hora. Depois do vencimento você ainda tem 3 dias de tolerância.' },
   { q: 'Existe limite de contratos?', a: 'Sim, de contratos novos por mês: 30 no Essencial, 100 no Impulso e sem limite no Elite. Contratos importados de antes do FestCore não contam. Avisamos quando estiver perto do limite.' },
   { q: 'Posso assinar sem cartão de crédito?', a: 'Pode. Escolha "Pagar com Pix" no plano: você lê o QR Code no app do banco e o plano é liberado na hora. Não tem renovação automática, então você paga o próximo mês quando quiser, antes de vencer.' },
@@ -210,7 +210,7 @@ export const billing = {
     if (r.client_secret) {
       return openEmbeddedCheckout({
         clientSecret: r.client_secret, returnUrl: returnTo(plan),
-        title: `Assinar o ${planName(plan)}`, subtitle: cycle === 'yearly' ? 'Plano anual no cartão' : 'Plano mensal no cartão',
+        title: `Assinar o ${planName(plan)}`, subtitle: cycle === 'yearly' ? 'Plano anual: cartão ou Pix Automático' : 'Plano mensal: cartão ou Pix Automático',
       });
     }
     if (r.url) window.location.href = r.url;

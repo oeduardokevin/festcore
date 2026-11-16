@@ -863,7 +863,7 @@ function AdminCompanies({
     const sit = situation(t);
     const tt: any = t;
     if (sit === 'trial') { const d = Math.max(0, Math.ceil((new Date(t.trial_ends_at!).getTime() - Date.now()) / 86400000)); return `Teste acaba em ${d} ${d === 1 ? 'dia' : 'dias'}`; }
-    if (sit === 'paying') return `${t.plans?.display_name || 'Plano'} · ${tt.billing_method === 'pix' ? 'Pix' : 'Cartão'}${tt.plan_expires_at ? ` · até ${new Date(tt.plan_expires_at).toLocaleDateString('pt-BR')}` : ''}`;
+    if (sit === 'paying') return `${t.plans?.display_name || 'Plano'} · ${tt.billing_method === 'pix' ? 'Pix' : tt.billing_method === 'pix_auto' ? 'Pix Automático' : 'Cartão'}${tt.plan_expires_at ? ` · até ${new Date(tt.plan_expires_at).toLocaleDateString('pt-BR')}` : ''}`;
     return tt.plan_expires_at ? `Venceu em ${new Date(tt.plan_expires_at).toLocaleDateString('pt-BR')}` : t.trial_ends_at ? `Teste acabou em ${new Date(t.trial_ends_at).toLocaleDateString('pt-BR')}` : 'Sem plano';
   };
 

@@ -299,7 +299,14 @@ Deno.serve(async (req) => {
       const trialEnd = prepaid || (tenant.plan_status === "trial" && tenant.trial_ends_at ? Math.floor(new Date(tenant.trial_ends_at).getTime() / 1000) : 0);
       const keepTrial = trialEnd > Math.floor(Date.now() / 1000) + 3600 * 2;
 
-      const session = await stripe("POST", "/checkout/sessions", {
+      // Pix Automático: o cliente autoriza no app do banco e o Pix é debitado sozinho a cada período.
+      // Limite autorizado = valor do plano mais caro no mesmo ciclo (permite subir de plano sem nova autorização).
+      const { data: allPlans } = await admin.from("plans").select("price_monthly, price_yearly").eq("is_active", true).gt("price_monthly", 0);
+      const maxCents = Math.max(...(allPlans || []).map((p: any) => Math.round(Number(cycle === "yearly" ? p.price_yearly : p.price_monthly) * 100)), 0);
+      const pixAuto = maxCents > 0
+        ? { payment_method_options: { pix: { mandate_options: { amount: maxCents, amount_type: "maximum", payment_schedule: cycle === "yearly" ? "yearly" : "monthly" } } } }
+        : {};
+      const sessionParams = {
         mode: "subscription",
         customer,
         client_reference_id: tenant.id,
@@ -317,10 +324,19 @@ Deno.serve(async (req) => {
         },
         custom_text: {
           submit: { message: keepTrial
-            ? (prepaid ? "O cartão só será cobrado quando acabarem os dias já pagos com Pix. Cancele quando quiser." : "Você só será cobrado quando o teste grátis terminar. Cancele quando quiser.")
+            ? (prepaid ? "A primeira cobrança só acontece quando acabarem os dias já pagos com Pix. Cancele quando quiser." : "Você só será cobrado quando o teste grátis terminar. Cancele quando quiser.")
             : "Reembolso integral em até 7 dias se não gostar. Cancele quando quiser." },
         },
-      });
+      };
+      let session;
+      try {
+        session = await stripe("POST", "/checkout/sessions", { ...sessionParams, ...pixAuto });
+      } catch (e: any) {
+        // Se a Stripe recusar o Pix Automático nesta conta, segue só com cartão
+        if (!(pixAuto as any).payment_method_options) throw e;
+        console.error("[stripe-billing] pix automático recusado:", e?.message);
+        session = await stripe("POST", "/checkout/sessions", sessionParams);
+      }
       return json(embedded ? { client_secret: session.client_secret } : { url: session.url });
     }
 
@@ -330,7 +346,7 @@ Deno.serve(async (req) => {
       const { data: plan } = await admin.from("plans").select("*").eq("name", String(body.plan || "")).eq("is_active", true).gt("price_monthly", 0).maybeSingle();
       if (!plan) return json({ error: "Plano não encontrado." }, 400);
       if (hasLiveSubscription(tenant) && tenant.billing_method !== "pix") {
-        return json({ error: "Você já assina com cartão. Para passar para o Pix, cancele a renovação em \"Cartão, faturas e cancelamento\" e pague com Pix quando o período terminar." }, 400);
+        return json({ error: "Você já tem uma assinatura automática (cartão ou Pix Automático). Para pagar mês a mês com Pix, cancele a renovação em \"Cartão, faturas e cancelamento\" e pague com Pix quando o período terminar." }, 400);
       }
       const amount = Math.round(Number(cycle === "yearly" ? (plan as any).price_yearly : (plan as any).price_monthly) * 100);
       if (!amount) return json({ error: "Valor do plano não configurado." }, 503);

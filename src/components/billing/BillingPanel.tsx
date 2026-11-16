@@ -192,6 +192,9 @@ export default function BillingPanel() {
                             ? `Próxima cobrança de ${brl(sub.amount || 0, true)} em ${fmtDate(sub.current_period_end)}.`
                             : `Renova em ${fmtDate(t?.plan_expires_at)}.`}
                   </p>
+                  {t?.billing_method === 'pix_auto' && (
+                    <p className="mt-1 text-[12.5px]" style={{ color: 'var(--fc-text-300)' }}>Pix Automático: o banco debita sozinho a cada período e avisa 3 dias antes.</p>
+                  )}
                   {sub?.card && (
                     <p className="mt-1 text-[12.5px]" style={{ color: 'var(--fc-text-300)' }}>Cartão {sub.card.brand?.toUpperCase()} final {sub.card.last4}</p>
                   )}
@@ -221,7 +224,7 @@ export default function BillingPanel() {
                       className="inline-flex h-11 items-center gap-2 rounded-2xl px-4 text-[14px] font-bold disabled:opacity-60"
                       style={pastDue ? { background: '#D92D20', color: '#FFFFFF' } : { background: 'var(--fc-bg)', color: 'var(--fc-text-900)', border: '1px solid var(--fc-border-md)' }}>
                 {busy === 'portal' ? <Loader2 size={16} className="animate-spin" /> : <ExternalLink size={16} />}
-                {pastDue ? 'Atualizar cartão' : 'Cartão, faturas e cancelamento'}
+                {pastDue ? 'Atualizar forma de pagamento' : t?.billing_method === 'pix_auto' ? 'Faturas e cancelamento' : 'Cartão, faturas e cancelamento'}
               </button>
             </div>
           )}
@@ -275,10 +278,9 @@ export default function BillingPanel() {
         <div>
           <p className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Não tem cartão? Assine com Pix</p>
           <ul className="mt-2 space-y-1.5 text-[14px]" style={{ color: 'var(--fc-text-500)' }}>
-            <li>• Toque em <b style={{ color: 'var(--fc-text-700)' }}>Pagar com Pix</b> no plano, leia o QR Code no app do banco e pronto: o plano é liberado assim que o Pix cai.</li>
-            <li>• Você paga 1 mês (ou 1 ano, com 2 meses grátis) por vez. <b style={{ color: 'var(--fc-text-700)' }}>Não tem cobrança automática.</b></li>
-            <li>• Avisamos na tela e no celular antes de vencer. Pagando antes, os dias se somam, você não perde nenhum.</li>
-            <li>• Quer passar para o cartão depois? É só assinar no cartão: a primeira cobrança só acontece quando os dias pagos no Pix acabarem.</li>
+            <li>• <b style={{ color: 'var(--fc-text-700)' }}>Pix Automático:</b> toque em <b style={{ color: 'var(--fc-text-700)' }}>Assinar</b>, escolha Pix e autorize uma vez no app do banco. Depois o Pix é debitado sozinho a cada período, e o banco avisa 3 dias antes.</li>
+            <li>• <b style={{ color: 'var(--fc-text-700)' }}>Pix avulso:</b> toque em <b style={{ color: 'var(--fc-text-700)' }}>Pagar com Pix</b> e pague 1 mês (ou 1 ano, com 2 meses grátis) por vez, sem cobrança automática. Avisamos antes de vencer.</li>
+            <li>• Pagando antes de vencer, os dias se somam: você não perde nenhum.</li>
           </ul>
         </div>
       </div>

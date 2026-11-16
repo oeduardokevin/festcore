@@ -86,13 +86,20 @@ async function applySubscription(sub: any, tenantHint?: any) {
       return tenant; // incompleta: espera o pagamento
   }
 
+  // Assinatura automática: no cartão ('card') ou no Pix Automático ('pix_auto', o banco debita sozinho)
+  let method = "card";
+  const pmId = typeof sub.default_payment_method === "string" ? sub.default_payment_method : sub.default_payment_method?.id;
+  if (pmId) {
+    try { if ((await stripeGet(`/payment_methods/${pmId}`)).type === "pix") method = "pix_auto"; } catch { /* mantém cartão */ }
+  }
+
   const update: Record<string, unknown> = {
     plan_status: status,
     plan_expires_at: expires?.toISOString() ?? null,
     stripe_customer_id: sub.customer,
     stripe_subscription_id: sub.id,
     billing_cycle: interval === "year" ? "yearly" : "monthly",
-    billing_method: "card",
+    billing_method: method,
     access_blocked: false,
     access_blocked_reason: null,
   };
@@ -175,6 +182,10 @@ Deno.serve(async (req) => {
     switch (event.type) {
       case "checkout.session.async_payment_succeeded":
         if (obj.metadata?.kind === "pix_plan") tenant = await applyPix(obj, !!event.livemode);
+        else if (obj.subscription) { // assinatura com Pix Automático: o primeiro Pix caiu
+          tenant = await tenantFor(obj.customer, obj.client_reference_id || obj.metadata?.tenant_id);
+          if (tenant) await applySubscription(await stripeGet(`/subscriptions/${obj.subscription}`), tenant);
+        }
         break;
       case "checkout.session.async_payment_failed":
         tenant = await tenantFor(obj.customer, obj.metadata?.tenant_id || obj.client_reference_id);
@@ -225,7 +236,7 @@ Deno.serve(async (req) => {
               action: "send-notification",
               tenant_id: tenant.id,
               title: "Pagamento da assinatura não aprovado",
-              body: "Atualize o cartão em Configurações → Plano para não perder o acesso.",
+              body: "Confira a forma de pagamento em Configurações → Plano para não voltar ao plano Grátis.",
               url: "/settings?tab=plan",
               tag: "fc-billing",
             }),
