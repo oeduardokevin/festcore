@@ -92,3 +92,17 @@ describe('leitura automática', () => {
     expect(buildInsights(cur, null).find((i) => i.id === 'cac-limit')?.tone).toBe('bad');
   });
 });
+
+import { suggestScore, waLink } from '@/lib/hq';
+describe('prospecção', () => {
+  it('pontuação sugerida tem regras visíveis e fica entre 0 e 100', () => {
+    const a = suggestScore({ classification: 'operacao_manual', instagram: '@x', phone: '31999999999', city: 'Contagem', space_type: 'chacara', online_booking: false });
+    expect(a.score).toBe(80);
+    expect(a.reasons.length).toBeGreaterThan(3);
+    expect(suggestScore({ classification: 'sistema_identificado' }).score).toBe(0);
+  });
+  it('link do WhatsApp com DDI do Brasil', () => {
+    expect(waLink('(31) 99999-8888', 'Olá')).toBe('https://wa.me/5531999998888?text=Ol%C3%A1');
+    expect(waLink('', 'x')).toBeNull();
+  });
+});

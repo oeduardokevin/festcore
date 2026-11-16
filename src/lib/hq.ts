@@ -18,7 +18,7 @@ export type HqMetrics = {
   customers: { paying: number; paying_start: number; trials: number; past_due: number; inactive: number; new_paying: number; churned: number; reactivated: number; net_growth: number };
   acquisition: {
     visitors: number; signups: number; trials_started: number; new_paying: number; trial_conversion: number | null; trial_cohort: number;
-    visitor_to_signup: number | null; leads: null; qualified_leads: null; demos: null; marketing_spend: number; cac: number | null;
+    visitor_to_signup: number | null; leads: number | null; qualified_leads: number | null; demos: number | null; marketing_spend: number; cac: number | null;
     by_channel: { channel: string; amount: number }[];
   };
   retention: { churn_rate: number | null; revenue_churn: number | null; lifetime_months: number | null; ltv: number | null; ltv_churn: number | null; at_risk: RiskRow[] };
@@ -205,8 +205,10 @@ export const GOAL_METRICS: { id: string; label: string; format: KpiFormat; bette
   { id: 'churn_rate', label: 'Churn máximo (%)', format: 'pct', better: 'down', available: true },
   { id: 'operating_result', label: 'Resultado operacional', format: 'money', better: 'up', available: true },
   { id: 'cac', label: 'CAC máximo', format: 'money', better: 'down', available: true },
-  { id: 'leads', label: 'Leads qualificados', format: 'int', better: 'up', available: false },
-  { id: 'demos', label: 'Demonstrações', format: 'int', better: 'up', available: false },
+  { id: 'leads', label: 'Novos espaços no funil', format: 'int', better: 'up', available: true },
+  { id: 'qualified_leads', label: 'Leads qualificados', format: 'int', better: 'up', available: true },
+  { id: 'contacts', label: 'Contatos comerciais', format: 'int', better: 'up', available: true },
+  { id: 'demos', label: 'Demonstrações realizadas', format: 'int', better: 'up', available: true },
 ];
 export const metricFormat = (id: string): KpiFormat => GOAL_METRICS.find((g) => g.id === id)?.format ?? 'int';
 export const goalLabel = (g: HqGoal) => g.label || GOAL_METRICS.find((x) => x.id === g.metric)?.label || g.metric;
@@ -231,6 +233,10 @@ export function metricValue(metric: string, m: HqMetrics): number | null {
     case 'churn_rate': return m.retention.churn_rate;
     case 'operating_result': return m.operation.operating_result;
     case 'cac': return m.acquisition.cac;
+    case 'leads': return (m as any).sales?.new_in_period ?? m.acquisition.leads ?? null;
+    case 'qualified_leads': return (m as any).sales?.qualified ?? null;
+    case 'contacts': return (m as any).sales?.contacted ?? null;
+    case 'demos': return (m as any).sales?.demos_done ?? null;
     default: return null;
   }
 }
@@ -293,3 +299,63 @@ export function project(i: ProjectionInput, scenario: Scenario): ProjectionRow[]
 export const customersForMrr = (targetMrr: number, arpu: number | null) => (arpu && arpu > 0 ? Math.ceil(targetMrr / arpu) : null);
 
 export const RISK_LABEL: Record<RiskRow['reason'], string> = { past_due: 'Pagamento falhou', pix_due: 'Pix vence em breve', trial_ending: 'Teste acabando' };
+
+// ── Comercial e prospecção ──
+export const STAGES: { id: string; label: string; short: string }[] = [
+  { id: 'identified', label: 'Novo estabelecimento identificado', short: 'Identificado' },
+  { id: 'researched', label: 'Pesquisa concluída', short: 'Pesquisado' },
+  { id: 'qualified', label: 'Lead qualificado', short: 'Qualificado' },
+  { id: 'contacted', label: 'Primeiro contato realizado', short: 'Contatado' },
+  { id: 'waiting', label: 'Aguardando resposta', short: 'Aguardando' },
+  { id: 'demo_scheduled', label: 'Demonstração agendada', short: 'Demo agendada' },
+  { id: 'demo_done', label: 'Demonstração realizada', short: 'Demo feita' },
+  { id: 'trial', label: 'Teste iniciado', short: 'Em teste' },
+  { id: 'proposal', label: 'Proposta enviada', short: 'Proposta' },
+  { id: 'won', label: 'Cliente convertido', short: 'Cliente' },
+  { id: 'lost', label: 'Perdido', short: 'Perdido' },
+  { id: 'followup', label: 'Follow-up futuro', short: 'Follow-up' },
+];
+export const CLASSIFICATIONS: Record<string, string> = {
+  sistema_identificado: 'Sistema identificado',
+  sistema_nao_identificado: 'Sistema não identificado publicamente',
+  operacao_manual: 'Operação aparentemente manual',
+  site_sem_reserva: 'Site sem reserva online',
+  presenca_limitada: 'Presença digital limitada',
+  nao_verificado: 'Não foi possível verificar',
+};
+export const SPACE_TYPES: Record<string, string> = {
+  chacara: 'Chácara', sitio: 'Sítio', salao: 'Salão de festas', gourmet: 'Espaço gourmet', infantil: 'Festas infantis',
+  casamento: 'Casamentos', piscina: 'Piscina e churrasqueira', recepcao: 'Casa de recepção', outro: 'Outro',
+};
+export const PRIORITY_CITIES = ['Belo Horizonte', 'Contagem', 'Betim', 'Ribeirão das Neves', 'Santa Luzia', 'Vespasiano', 'Lagoa Santa', 'Nova Lima', 'Sabará', 'Ibirité', 'Sete Lagoas', 'Juiz de Fora', 'Uberlândia', 'Montes Claros'];
+export type Prospect = {
+  id: string; name: string; city: string | null; neighborhood: string | null; state: string; space_type: string | null;
+  instagram: string | null; website: string | null; phone: string | null; email: string | null;
+  digital_presence: string | null; online_booking: boolean | null; system_found: string | null; manual_signals: string | null;
+  classification: string; score: number | null; stage: string; source: string | null; researched_at: string | null;
+  next_action_at: string | null; lost_reason: string | null; notes: string | null; created_by: string; updated_at: string;
+};
+/** Pontuação sugerida (0–100) com regras visíveis. O CEO pode ajustar. */
+export function suggestScore(p: Partial<Prospect>): { score: number; reasons: string[] } {
+  const r: string[] = []; let s = 0;
+  const add = (n: number, why: string) => { s += n; r.push(`${n > 0 ? '+' : ''}${n} ${why}`); };
+  if (p.classification === 'sistema_identificado') add(-20, 'já usa um sistema identificado');
+  if (p.classification === 'operacao_manual') add(25, 'sinais de operação manual');
+  if (p.classification === 'site_sem_reserva') add(20, 'site sem reserva online');
+  if (p.classification === 'sistema_nao_identificado') add(15, 'nenhum sistema identificado publicamente');
+  if (p.classification === 'presenca_limitada') add(10, 'presença digital limitada');
+  if (p.online_booking === false) add(10, 'sem reserva online');
+  if (p.manual_signals) add(10, 'sinais de processo manual descritos');
+  if (p.instagram) add(10, 'tem Instagram (dá para abordar e personalizar)');
+  if (p.phone) add(10, 'tem contato comercial público');
+  if (p.website) add(5, 'tem site');
+  if (p.city && PRIORITY_CITIES.slice(0, 11).includes(p.city)) add(15, 'cidade prioritária (BH e região)');
+  else if (p.city && PRIORITY_CITIES.includes(p.city)) add(10, 'cidade prioritária do interior');
+  if (p.space_type && p.space_type !== 'outro') add(10, 'tipo de espaço do público-alvo');
+  return { score: Math.max(0, Math.min(100, s)), reasons: r };
+}
+export const waLink = (phone: string | null | undefined, text: string) => {
+  const d = String(phone || '').replace(/\D/g, '');
+  if (!d) return null;
+  return `https://wa.me/${d.length <= 11 ? `55${d}` : d}?text=${encodeURIComponent(text)}`;
+};

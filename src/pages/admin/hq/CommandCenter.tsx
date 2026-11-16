@@ -177,7 +177,7 @@ export default function CommandCenter({ me, onGo, onAsk }: { me?: string; onGo: 
                     <span className="block truncate text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{ag.name}</span>
                     <span className="block truncate text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{ag.department}</span>
                   </span>
-                  {ag.stage <= 1 ? <Pill tone="good">Disponível</Pill> : <Pill tone="muted">Base pronta</Pill>}
+                  {ag.stage <= 2 ? <Pill tone="good">Disponível</Pill> : <Pill tone="muted">Base pronta</Pill>}
                 </button>
               </li>
             ))}
@@ -270,8 +270,8 @@ export default function CommandCenter({ me, onGo, onAsk }: { me?: string; onGo: 
               <KpiCard i={3} id="new_paying" value={a!.new_paying} prev={pr?.acquisition.new_paying} label="Assinaturas contratadas" />
               <KpiCard i={4} id="marketing_spend" value={a!.marketing_spend} prev={pr?.acquisition.marketing_spend} />
               <KpiCard i={5} id="cac" value={a!.cac} prev={pr?.acquisition.cac} missing={miss.cac} />
-              <KpiCard i={6} id="leads" label="Leads qualificados" value={null} missing={miss.leads} />
-              <KpiCard i={7} id="demos" label="Demonstrações" value={null} missing={miss.demos} />
+              <KpiCard i={6} id="leads" label="Leads qualificados" value={a!.qualified_leads ?? null} missing={miss.leads} />
+              <KpiCard i={7} id="demos" label="Demonstrações" value={a!.demos ?? null} missing={miss.demos} />
             </>}
             {group === 'retention' && <>
               <KpiCard i={0} id="churn_rate" value={ret!.churn_rate} prev={pr?.retention.churn_rate} missing={miss.churn_rate} />

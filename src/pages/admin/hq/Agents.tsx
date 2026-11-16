@@ -7,14 +7,14 @@ import { supabase } from '@/integrations/supabase/client';
 import { Sheet } from '@/components/kit/Sheet';
 import { PillTabs } from '@/components/kit/finora';
 import { Button, Empty, Field, Input, Pill, SectionHead, Select, Textarea, TONES } from '@/components/hq/ui';
-import { brlFmt, fmtDay, todayBR } from '@/lib/hq';
+import { brlFmt, fmtDay, todayBR, waLink } from '@/lib/hq';
 
 const db = supabase as any;
 type Agent = { key: string; name: string; department: string; role: string; objective: string; color: string; stage: number; enabled: boolean; can_do: string[]; needs_approval: string[]; tools: string[] };
 type Msg = { id: string; role: 'user' | 'assistant'; content: string; steps?: string[]; agent_key?: string; error?: string };
 type Conv = { id: string; agent_key: string; title: string; updated_at: string };
 type Task = { id: string; title: string; description: string; agent_key: string | null; priority: 'P0' | 'P1' | 'P2' | 'P3'; status: 'todo' | 'doing' | 'done' | 'canceled'; due_date: string | null; source: string; result: string | null };
-type Approval = { id: string; agent_key: string | null; action_type: string; title: string; details: string; estimated_cost: number | null; status: string; created_at: string; decided_at: string | null; decision_note: string | null };
+type Approval = { id: string; agent_key: string | null; action_type: string; title: string; details: string; payload?: any; estimated_cost: number | null; status: string; created_at: string; decided_at: string | null; decision_note: string | null };
 type Memory = { id: string; kind: string; title: string; content: string; source: string; is_active: boolean; updated_at: string };
 type Side = 'chat' | 'tasks' | 'approvals' | 'memory' | 'costs';
 
@@ -26,8 +26,8 @@ const SUGGESTIONS: Record<string, string[]> = {
   cmo: ['Crie uma campanha para conquistar espaços de festas em Belo Horizonte.', 'Qual posicionamento usar contra planilha e WhatsApp?'],
   traffic: ['Monte um briefing de campanha no Meta Ads para salões de festas em BH.', 'Que testes A/B devemos fazer primeiro?'],
   content: ['Escreva 3 roteiros de Reels a partir do anúncio "Você ainda precisa parar tudo para responder se uma data está disponível?"', 'Monte um calendário editorial de 2 semanas.'],
-  sales: ['Como priorizar a prospecção dos 100 espaços em Minas Gerais?', 'Escreva uma primeira mensagem de WhatsApp para uma chácara de eventos.'],
-  market: ['O que os concorrentes diretos oferecem que nós não?', 'Qual cidade de MG devemos prospectar primeiro?'],
+  sales: ['Quais espaços do funil devo priorizar esta semana?', 'Pesquise 5 salões de festas em Contagem e cadastre no funil com as fontes.', 'Monte um roteiro de demonstração de 15 minutos para dono de chácara.'],
+  market: ['Pesquise os preços atuais dos concorrentes diretos e compare com os nossos.', 'Qual cidade de MG devemos prospectar primeiro? Use dados com fonte.', 'Que funcionalidade pode nos dar vantagem competitiva?'],
   cs: ['Quais clientes precisam de atenção agora?', 'Que roteiro de acompanhamento usar nos 7 dias de teste?'],
   product: ['O que devemos melhorar no produto para converter mais testes?'],
 };
@@ -125,7 +125,7 @@ export default function Agents({ initial }: { initial?: { q?: string; agent?: st
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white" style={{ background: a.color }}><Bot size={17} /></span>
                       <span className="min-w-0 pr-1">
                         <span className="block whitespace-nowrap text-[13.5px] font-bold lg:truncate" style={{ color: 'var(--fc-text-900)' }}>{a.name}</span>
-                        <span className="block whitespace-nowrap text-[11.5px] lg:truncate" style={{ color: 'var(--fc-text-500)' }}>{a.stage <= 1 ? a.department : `${a.department} · completo na etapa ${a.stage}`}</span>
+                        <span className="block whitespace-nowrap text-[11.5px] lg:truncate" style={{ color: 'var(--fc-text-500)' }}>{a.stage <= 2 ? a.department : `${a.department} · completo na etapa ${a.stage}`}</span>
                       </span>
                     </button>
                   </li>
@@ -349,7 +349,7 @@ function Approvals({ agents, onChange }: { agents: Agent[]; onChange: () => void
     const note = status === 'rejected' ? window.prompt('Motivo (opcional):') ?? '' : '';
     const { data: u } = await supabase.auth.getUser();
     const { error } = await db.from('hq_action_requests').update({ status, decided_at: new Date().toISOString(), decided_by: u.user?.id, decision_note: note || null }).eq('id', a.id);
-    if (error) toast.error(error.message); else { toast.success(status === 'approved' ? 'Aprovado. Execute a ação manualmente (execução automática chega com as integrações).' : 'Recusado'); load(); onChange(); }
+    if (error) toast.error(error.message); else { toast.success(status === 'approved' ? 'Aprovado. Nada é enviado sozinho: use o botão para abrir e enviar você mesmo.' : 'Recusado'); load(); onChange(); }
   };
   const name = (k: string | null) => agents.find((x) => x.key === k)?.name ?? 'Agente';
   return (
@@ -368,6 +368,11 @@ function Approvals({ agents, onChange }: { agents: Agent[]; onChange: () => void
                   <Pill tone={a.status === 'pending' ? 'warn' : a.status === 'approved' ? 'good' : 'muted'}>{a.status === 'pending' ? 'Aguardando' : a.status === 'approved' ? 'Aprovada' : a.status === 'rejected' ? 'Recusada' : a.status}</Pill>
                 </div>
                 {a.details && <p className="mt-2 whitespace-pre-line text-[13.5px]" style={{ color: 'var(--fc-text-700)' }}>{a.details}</p>}
+                {a.status === 'approved' && a.action_type === 'send_message' && a.payload?.text && (() => {
+                  const href = a.payload.channel === 'email' ? (a.payload.to ? `mailto:${a.payload.to}?subject=${encodeURIComponent(a.payload.subject || 'FestCore')}&body=${encodeURIComponent(a.payload.text)}` : null) : waLink(a.payload.to, a.payload.text);
+                  return href ? <a href={href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-white" style={{ background: '#25D366' }}>Abrir {a.payload.channel === 'email' ? 'e-mail' : 'WhatsApp'} com a mensagem (você envia)</a>
+                    : <p className="mt-2 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>Sem contato público cadastrado: copie o texto acima.</p>;
+                })()}
                 {a.decision_note && <p className="mt-1 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>Nota: {a.decision_note}</p>}
                 {a.status === 'pending' && (
                   <div className="mt-3 flex gap-2">

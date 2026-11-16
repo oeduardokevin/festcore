@@ -98,6 +98,52 @@ const TOOL_DEFS: Record<string, Row> = {
       required: ["tipo", "titulo", "detalhes"],
     },
   },
+  prospects: {
+    name: "listar_espacos",
+    description: "Lista os espaços de eventos cadastrados na prospecção (funil comercial), com filtros. Use para priorizar e acompanhar.",
+    parameters: { type: "object", properties: {
+      etapa: { type: "string", enum: ["identified", "researched", "qualified", "contacted", "waiting", "demo_scheduled", "demo_done", "trial", "proposal", "won", "lost", "followup"] },
+      cidade: { type: "string" }, pontuacao_minima: { type: "number" }, limite: { type: "number" } } },
+  },
+  prospect_save: {
+    name: "salvar_espaco",
+    description: "Cadastra ou atualiza um espaço de eventos na prospecção (só dados PÚBLICOS, com a fonte). Nunca afirme que o espaço não tem sistema: use 'sistema_nao_identificado' quando não houver evidência pública.",
+    parameters: { type: "object", properties: {
+      nome: { type: "string" }, cidade: { type: "string" }, bairro: { type: "string" },
+      tipo: { type: "string", enum: ["chacara", "sitio", "salao", "gourmet", "infantil", "casamento", "piscina", "recepcao", "outro"] },
+      instagram: { type: "string" }, site: { type: "string" }, telefone_publico: { type: "string" },
+      presenca_digital: { type: "string", enum: ["forte", "media", "limitada", "nenhuma", "nao_verificado"] },
+      reserva_online: { type: "boolean" }, sistema_identificado: { type: "string" }, sinais_manuais: { type: "string" },
+      classificacao: { type: "string", enum: ["sistema_identificado", "sistema_nao_identificado", "operacao_manual", "site_sem_reserva", "presenca_limitada", "nao_verificado"] },
+      pontuacao: { type: "number", description: "0 a 100" }, fonte: { type: "string", description: "URL(s) de onde veio a informação" }, observacoes: { type: "string" } },
+      required: ["nome", "cidade", "fonte"] },
+  },
+  prospect_stage: {
+    name: "mover_no_funil",
+    description: "Muda a etapa de um espaço no funil e registra uma nota. Não envia nada para fora.",
+    parameters: { type: "object", properties: {
+      id: { type: "string" }, etapa: { type: "string", enum: ["identified", "researched", "qualified", "contacted", "waiting", "demo_scheduled", "demo_done", "trial", "proposal", "won", "lost", "followup"] },
+      nota: { type: "string" }, proxima_acao: { type: "string", description: "AAAA-MM-DD" } }, required: ["id", "etapa"] },
+  },
+  draft_message: {
+    name: "escrever_abordagem",
+    description: "Escreve uma mensagem personalizada (WhatsApp ou e-mail) para um espaço e a coloca na fila de aprovação do CEO. NUNCA envia sozinha.",
+    parameters: { type: "object", properties: {
+      id: { type: "string" }, canal: { type: "string", enum: ["whatsapp", "email"] }, assunto: { type: "string" }, texto: { type: "string" } },
+      required: ["id", "canal", "texto"] },
+  },
+  web_research: {
+    name: "pesquisar_internet",
+    description: "Pesquisa na internet e devolve um resumo com as fontes (links) e a data da pesquisa. Use para concorrentes, preços, tendências, regiões e para achar espaços de eventos reais.",
+    parameters: { type: "object", properties: {
+      pergunta: { type: "string" }, tema: { type: "string", enum: ["concorrente", "preco", "funcionalidade", "tendencia", "regiao", "estabelecimento", "outro"] } },
+      required: ["pergunta", "tema"] },
+  },
+  research_list: {
+    name: "pesquisas_salvas",
+    description: "Lista as pesquisas de mercado já feitas (com fontes e datas), para não repetir trabalho.",
+    parameters: { type: "object", properties: { tema: { type: "string" } } },
+  },
   consult_agent: {
     name: "consultar_especialista",
     description: "Pede a análise de um agente especialista (CFO, CMO, gestor de tráfego, conteúdo, comercial, mercado, customer success, produto). Use para perguntas que envolvem mais de um departamento.",
@@ -213,6 +259,8 @@ AGUARDANDO APROVAÇÃO DO CEO: ${JSON.stringify(pending ?? [])}`;
 - Você pode analisar, planejar, criar tarefas internas e registrar memória quando o CEO confirmar uma decisão.
 - Gastos, publicação de anúncios, mensagens para clientes/prospects, pagamentos, exclusões e alterações financeiras: NUNCA execute. Use "pedir_aprovacao" e avise que ficou aguardando o CEO.
 - Integrações ainda não conectadas (Meta Ads, Google Ads, GA4, Search Console, geração de imagem/vídeo): não prometa resultado delas; diga que dependem de conexão.
+- Informação externa (concorrentes, preços, espaços, mercado) SEMPRE com a fonte (link) e a data da pesquisa. Sem fonte, diga que não verificou.
+- Prospecção: só dados públicos de empresas. Não afirme que um espaço "não tem sistema" — no máximo "não identificado publicamente".
 - Termine com próximos passos práticos quando fizer sentido. Use **negrito** só no essencial.`;
 
         const sysFor = (a: Row) => `Você é "${a.name}" (${a.department}) da central de comando do FestCore.
@@ -314,6 +362,78 @@ ${shared}`;
               });
               step(`Pediu sua aprovação: ${String(args.titulo).slice(0, 60)}`);
               return error ? { erro: error.message } : { ok: true, status: "aguardando aprovação do CEO" };
+            }
+            case "listar_espacos": {
+              step("Consultou o funil de prospecção");
+              let q = userDb.from("hq_prospects").select("id, name, city, neighborhood, space_type, instagram, website, phone, classification, score, stage, next_action_at, source, notes").order("score", { ascending: false, nullsFirst: false }).limit(Math.min(100, Number(args.limite) || 40));
+              if (args.etapa) q = q.eq("stage", args.etapa);
+              if (args.cidade) q = q.ilike("city", `%${String(args.cidade)}%`);
+              if (args.pontuacao_minima) q = q.gte("score", Number(args.pontuacao_minima));
+              const { data, error } = await q;
+              return error ? { erro: error.message } : data ?? [];
+            }
+            case "salvar_espaco": {
+              const row: Row = {
+                name: String(args.nome).slice(0, 160), city: args.cidade ?? null, neighborhood: args.bairro ?? null, space_type: args.tipo ?? null,
+                instagram: args.instagram ?? null, website: args.site ?? null, phone: args.telefone_publico ?? null,
+                digital_presence: args.presenca_digital ?? null, online_booking: typeof args.reserva_online === "boolean" ? args.reserva_online : null,
+                system_found: args.sistema_identificado ?? null, manual_signals: args.sinais_manuais ?? null,
+                classification: args.classificacao ?? "nao_verificado", score: args.pontuacao != null ? Math.max(0, Math.min(100, Math.round(Number(args.pontuacao)))) : null,
+                source: String(args.fonte || "").slice(0, 1000), researched_at: today, notes: args.observacoes ?? null,
+              };
+              const { data: found } = await userDb.from("hq_prospects").select("id").ilike("name", row.name).ilike("city", row.city ?? "").maybeSingle();
+              const res = found
+                ? await userDb.from("hq_prospects").update(Object.fromEntries(Object.entries(row).filter(([, v]) => v != null))).eq("id", found.id).select("id").single()
+                : await userDb.from("hq_prospects").insert({ ...row, stage: "researched", created_by: `agent:${who}` }).select("id").single();
+              step(`${found ? "Atualizou" : "Cadastrou"} ${row.name}${row.city ? ` (${row.city})` : ""}`);
+              return res.error ? { erro: res.error.message } : { ok: true, id: res.data.id };
+            }
+            case "mover_no_funil": {
+              const { data: p, error } = await userDb.from("hq_prospects").update({ stage: args.etapa, next_action_at: args.proxima_acao ?? undefined }).eq("id", args.id).select("name").single();
+              if (error) return { erro: error.message };
+              if (args.nota) await userDb.from("hq_prospect_events").insert({ prospect_id: args.id, kind: "note", content: String(args.nota).slice(0, 2000), actor: `agent:${who}` });
+              step(`Moveu ${p.name} no funil`);
+              return { ok: true };
+            }
+            case "escrever_abordagem": {
+              const { data: p } = await userDb.from("hq_prospects").select("id, name, phone, email, city").eq("id", args.id).maybeSingle();
+              if (!p) return { erro: "espaço não encontrado" };
+              const text = String(args.texto).slice(0, 3000);
+              await userDb.from("hq_prospect_events").insert({ prospect_id: p.id, kind: "message_draft", content: text, actor: `agent:${who}` });
+              await userDb.from("hq_action_requests").insert({
+                agent_key: who, action_type: "send_message", title: `${args.canal === "email" ? "E-mail" : "WhatsApp"} para ${p.name}`,
+                details: text, conversation_id: conversationId,
+                payload: { prospect_id: p.id, channel: args.canal, to: args.canal === "email" ? p.email : p.phone, subject: args.assunto ?? null, text },
+              });
+              step(`Escreveu a abordagem para ${p.name} (aguardando sua aprovação)`);
+              return { ok: true, status: "na fila de aprovação; nada foi enviado" };
+            }
+            case "pesquisar_internet": {
+              step(`Pesquisou na internet: ${String(args.pergunta).slice(0, 70)}`);
+              const ask = async (tool: string) => fetch(`${baseUrl}/responses`, {
+                method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ model, tools: [{ type: tool, user_location: { type: "approximate", country: "BR", region: "Minas Gerais" } }],
+                  input: `Pesquise e responda em português do Brasil, com fatos verificáveis e citando as fontes. Data de hoje: ${today}. Pergunta: ${String(args.pergunta).slice(0, 1500)}` }),
+              });
+              let res = await ask("web_search");
+              if (res.status === 400) res = await ask("web_search_preview");
+              if (!res.ok) { console.error("[hq-copilot] pesquisa", res.status, await res.text().catch(() => "")); return { erro: "A pesquisa na internet não está disponível agora." }; }
+              const j = await res.json();
+              const [pin, pout] = price(model);
+              const i = Number(j.usage?.input_tokens || 0), o = Number(j.usage?.output_tokens || 0);
+              await admin.from("hq_ai_usage").insert({ agent_key: who, conversation_id: conversationId, model, input_tokens: i, output_tokens: o, cost_usd: (i * pin + o * pout) / 1e6 + Number(Deno.env.get("HQ_WEB_SEARCH_USD") || 0.025), purpose: "research" });
+              const parts = (j.output ?? []).filter((x: Row) => x.type === "message").flatMap((x: Row) => x.content ?? []);
+              const text = parts.map((c: Row) => c.text || "").join("\n").trim();
+              const sources = [...new Map(parts.flatMap((c: Row) => c.annotations ?? []).filter((a: Row) => a.url).map((a: Row) => [a.url, { url: a.url, title: a.title || a.url }])).values()].slice(0, 12);
+              if (text) await userDb.from("hq_research").insert({ topic: args.tema || "outro", title: String(args.pergunta).slice(0, 200), summary: text.slice(0, 8000), sources, agent_key: who, query: String(args.pergunta).slice(0, 1000) });
+              return { data_da_pesquisa: today, resumo: text.slice(0, 6000), fontes: sources };
+            }
+            case "pesquisas_salvas": {
+              step("Conferiu as pesquisas já feitas");
+              let q = userDb.from("hq_research").select("topic, title, summary, sources, researched_at").eq("is_active", true).order("researched_at", { ascending: false }).limit(15);
+              if (args.tema) q = q.eq("topic", args.tema);
+              const { data } = await q;
+              return (data ?? []).map((r: Row) => ({ ...r, summary: String(r.summary).slice(0, 800) }));
             }
             case "consultar_especialista": {
               const spec = (agents ?? []).find((a: Row) => a.key === args.agente);
