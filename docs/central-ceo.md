@@ -135,10 +135,9 @@ hq_goals · hq_tasks · hq_memory · hq_action_requests · hq_conversations/mess
 
 **P3 — Etapas 4 e 5** — Customer Success com sinais de uso, analista de mercado com pesquisa datada, consultor de produto, reunião executiva semanal automática (agendada), relatórios mensais/trimestrais, alertas no celular, agente executor local.
 
-## Pendências desta etapa (Eduardo)
+## Situação (16/11, 08h50)
 
-1. Autorizar a aplicação da migration no banco de produção (só cria tabelas novas; nada é apagado).
-2. Autorizar a publicação da função `hq-copilot` no Supabase.
-3. Criar o segredo `OPENAI_API_KEY` (mesmo pendente do consultor do Elite).
-4. Lançar as despesas recorrentes e o saldo inicial do caixa.
-5. Decidir quando publicar o front (merge da branch `central-ceo` na `main` = produção na Vercel).
+- ✅ Banco aplicado em produção (tabelas `hq_*`, gatilho, `hq_metrics`, conciliação diária `festcore-central-diaria`). Conferido: não admin não enxerga nenhuma linha; os números reais batem (1 empresa em teste, MRR 0).
+- ✅ Função `hq-copilot` publicada (v1). `GET` responde `ai_configured: true` — a chave da OpenAI está no Supabase.
+- ✅ Branch `central-ceo` juntada na `main` (commit `2e8b802`), em cima da Etapa T. Build e testes passaram.
+- Pendente (Eduardo): fazer a primeira pergunta ao CEO Copilot no ar (confirma IA de ponta a ponta), lançar as despesas recorrentes e o saldo inicial do caixa.
