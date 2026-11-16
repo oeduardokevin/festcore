@@ -63,17 +63,6 @@ serve(async (req) => {
       });
     }
 
-    // If custom_amount is provided (e.g. paying remaining balance), always create a new preference
-    if (!custom_amount && contract.mp_preference_id) {
-      return new Response(JSON.stringify({ 
-        preference_id: contract.mp_preference_id,
-        init_point: `https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=${contract.mp_preference_id}`,
-        already_exists: true,
-      }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
     // Conta Mercado Pago do espaço (conectada em Configurações → Recebimentos); contas antigas por usuário ainda valem
     let { data: mpSettings } = await supabase
       .from("mercado_pago_settings")
@@ -144,71 +133,89 @@ serve(async (req) => {
       pending: mpSettings.pending_url || `${siteUrl}/pagamento/pendente`,
     };
 
-    // Create Mercado Pago preference
+    // Cria o pagamento pela API de Orders (Checkout Pro). Se a conta recusar, usa a API antiga de preferências.
     const externalReference = contract.id;
-    const preferencePayload: Record<string, any> = {
-      items: [
-        {
-          title: checkoutTitle,
-          description: `Pagamento para ${client?.name || sig.client_name} - ${contract.event_type} em ${contract.event_date}`,
-          quantity: 1,
-          currency_id: "BRL",
-          unit_price: checkoutAmount,
-        },
-      ],
+    const amountStr = Number(checkoutAmount).toFixed(2);
+    const notificationUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/mp-webhook`;
+    const orderPayload: Record<string, any> = {
+      type: "online",
+      processing_mode: "manual",
+      total_amount: amountStr,
       external_reference: externalReference,
-      notification_url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/mp-webhook`,
-      statement_descriptor: tenantName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").slice(0, 22) || undefined,
-      auto_return: "approved",
-      back_urls: backUrls,
+      description: checkoutTitle.slice(0, 150),
+      items: [{ title: checkoutTitle.slice(0, 150), unit_price: amountStr, quantity: 1 }],
+      config: {
+        notification_url: notificationUrl,
+        online: { success_url: backUrls.success, failure_url: backUrls.failure, pending_url: backUrls.pending, auto_return: "approved" },
+      },
     };
+    if (client?.email) orderPayload.payer = { email: client.email };
 
-    if (client?.email) {
-      preferencePayload.payer = { email: client.email };
-    }
-
-    const mpRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
+    let checkoutUrl: string | null = null;
+    let mpRefId: string | null = null;
+    const orderRes = await fetch("https://api.mercadopago.com/v1/orders", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        accept: "application/json",
         Authorization: `Bearer ${mpSettings.access_token}`,
+        "X-Idempotency-Key": crypto.randomUUID(),
       },
-      body: JSON.stringify(preferencePayload),
+      body: JSON.stringify(orderPayload),
     });
-
-    const mpData = await mpRes.json();
-
-    if (!mpRes.ok) {
-      console.error("MP API error:", mpData);
-      return new Response(JSON.stringify({ error: "Erro ao criar checkout no Mercado Pago", details: mpData.message || mpData }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const orderData = await orderRes.json().catch(() => ({}));
+    if (orderRes.ok && orderData?.checkout_url) {
+      checkoutUrl = orderData.checkout_url;
+      mpRefId = orderData.id;
+    } else {
+      console.error("MP Orders API error, usando preferências:", orderData?.message || orderData);
+      const preferencePayload: Record<string, any> = {
+        items: [{
+          title: checkoutTitle,
+          description: `Pagamento para ${client?.name || sig.client_name} - ${contract.event_type} em ${contract.event_date}`,
+          quantity: 1, currency_id: "BRL", unit_price: Number(amountStr),
+        }],
+        external_reference: externalReference,
+        notification_url: notificationUrl,
+        auto_return: "approved",
+        back_urls: backUrls,
+      };
+      if (client?.email) preferencePayload.payer = { email: client.email };
+      const mpRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${mpSettings.access_token}` },
+        body: JSON.stringify(preferencePayload),
       });
+      const mpData = await mpRes.json();
+      if (!mpRes.ok) {
+        console.error("MP API error:", mpData);
+        return new Response(JSON.stringify({ error: "Não foi possível abrir o pagamento com cartão agora. Tente de novo ou escolha outra forma." }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      checkoutUrl = mpData.init_point;
+      mpRefId = mpData.id;
     }
 
-    // Save preference ID and external reference in contract
+    // Guarda a referência (id da order, começa com ORD, ou da preferência antiga)
     await supabase.from("contracts").update({
-      mp_preference_id: mpData.id,
+      mp_preference_id: mpRefId,
       mp_external_reference: externalReference,
       payment_method_selected: "cartao",
       payment_choice: "pagar_agora",
     }).eq("id", contract.id);
 
-    // Log the creation
     await supabase.from("mp_payment_logs").insert({
       user_id: sig.user_id,
       contract_id: contract.id,
       mp_payment_id: "",
-      status: "preference_created",
-      amount: depositValue,
-      raw_payload: { preference_id: mpData.id, init_point: mpData.init_point },
+      status: "checkout_created",
+      amount: Number(amountStr),
+      raw_payload: { ref: mpRefId, checkout_url: checkoutUrl },
     });
 
-    return new Response(JSON.stringify({
-      preference_id: mpData.id,
-      init_point: mpData.init_point,
-      sandbox_init_point: mpData.sandbox_init_point,
-    }), {
+    return new Response(JSON.stringify({ preference_id: mpRefId, init_point: checkoutUrl }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
 

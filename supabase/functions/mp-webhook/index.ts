@@ -65,8 +65,7 @@ serve(async (req) => {
         .eq("is_active", true)
         .neq("webhook_secret", "");
 
-      const secrets = (allSettingsForSig || [])
-        .map((s: any) => s.webhook_secret)
+      const secrets = [Deno.env.get("MP_WEBHOOK_SECRET") || "", ...(allSettingsForSig || []).map((s: any) => s.webhook_secret)]
         .filter(Boolean);
 
       if (secrets.length > 0) {
@@ -80,7 +79,7 @@ serve(async (req) => {
         const v1 = parts["v1"];
 
         if (ts && v1) {
-          const dataId = String(body.data.id);
+          const dataId = String(new URL(req.url).searchParams.get("data.id") || body.data.id).toLowerCase();
           const manifest = `id:${dataId};request-id:${xRequestId || ""};ts:${ts};`;
 
           let signatureValid = false;
@@ -119,16 +118,18 @@ serve(async (req) => {
     }
 
     const { type, data: webhookData, action } = body ?? {};
+    const isOrder = type === "order" || String(action || "").startsWith("order.");
+    const isPayment = type === "payment" || action === "payment.updated" || action === "payment.created";
 
-    if (type !== "payment" && action !== "payment.updated" && action !== "payment.created") {
+    if (!isOrder && !isPayment) {
       return jsonResponse({ status: "received" });
     }
 
-    const mpPaymentId = webhookData?.id;
+    const notifId = webhookData?.id ? String(webhookData.id) : "";
 
-    if (!mpPaymentId) {
-      console.error("MP webhook without payment id", body);
-      return jsonResponse({ status: "received", note: "missing_payment_id" });
+    if (!notifId) {
+      console.error("MP webhook without id", body);
+      return jsonResponse({ status: "received", note: "missing_id" });
     }
 
     const { data: allSettings, error: settingsError } = await supabase
@@ -146,44 +147,63 @@ serve(async (req) => {
       return jsonResponse({ status: "received", note: "mp_not_configured" });
     }
 
-    let paymentData: any = null;
+    // Busca o pagamento (API antiga) ou a order (API de Orders) na conta de cada espaço até achar
+    let found: any = null;
     let matchedSettings: any = null;
+    const lookupUrl = isOrder
+      ? `https://api.mercadopago.com/v1/orders/${encodeURIComponent(notifId)}`
+      : `https://api.mercadopago.com/v1/payments/${encodeURIComponent(notifId)}`;
 
     for (const settings of allSettings) {
+      if (!settings.access_token) continue;
       try {
-        const paymentRes = await fetch(`https://api.mercadopago.com/v1/payments/${mpPaymentId}`, {
-          headers: { Authorization: `Bearer ${settings.access_token}` },
-        });
-
-        if (paymentRes.ok) {
-          paymentData = await paymentRes.json();
+        const res = await fetch(lookupUrl, { headers: { Authorization: `Bearer ${settings.access_token}` } });
+        if (res.ok) {
+          found = await res.json();
           matchedSettings = settings;
           break;
         }
-
-        console.error("Mercado Pago payment lookup failed", {
-          mpPaymentId: String(mpPaymentId),
-          status: paymentRes.status,
-          userId: settings.user_id,
-        });
       } catch (lookupError) {
-        console.error("Mercado Pago payment lookup error", lookupError);
+        console.error("Mercado Pago lookup error", lookupError);
       }
     }
 
-    if (!paymentData) {
-      console.error("Could not fetch payment from MP", { mpPaymentId: String(mpPaymentId) });
-      return jsonResponse({ status: "received", note: "payment_not_found" });
+    if (!found) {
+      console.error("Could not fetch from MP", { id: notifId, isOrder });
+      return jsonResponse({ status: "received", note: "not_found" });
     }
 
-    const externalReference = paymentData.external_reference;
-    const mpStatus = paymentData.status;
-    const paidAmount = Number(paymentData.transaction_amount) || 0;
+    // Normaliza: referência do contrato, situação, valor pago e id usado para não lançar duas vezes
+    let externalReference: string | null = found.external_reference || null;
+    let mpStatus: string;
+    let paidAmount: number;
+    let mpPaymentId: string;
+    if (isOrder) {
+      const pays: any[] = found?.transactions?.payments || [];
+      const ost = String(found.status || "").toLowerCase();
+      const pst = pays.map((p) => String(p.status || "").toLowerCase());
+      const paid = Number(found.total_paid_amount) || pays.reduce((sum, p) => sum + (Number(p.paid_amount) || 0), 0);
+      if (["refunded", "charged_back"].includes(ost)) mpStatus = "refunded";
+      else if (["canceled", "cancelled", "expired"].includes(ost)) mpStatus = "cancelled";
+      else if (ost === "processed" || pst.some((x) => x === "processed" || x === "approved" || x === "accredited")) mpStatus = "approved";
+      else if (["failed"].includes(ost) || pst.every((x) => x === "failed" || x === "rejected") && pst.length) mpStatus = "rejected";
+      else mpStatus = "pending";
+      paidAmount = paid || Number(found.total_amount) || 0;
+      mpPaymentId = String(found.id);
+    } else {
+      mpStatus = found.status;
+      paidAmount = Number(found.transaction_amount) || 0;
+      mpPaymentId = String(found.id);
+    }
 
     if (!externalReference) {
-      console.error("No external_reference in payment", { mpPaymentId: String(mpPaymentId) });
+      console.error("No external_reference", { id: notifId });
       return jsonResponse({ status: "received", note: "no_external_reference" });
     }
+    if (!/^[0-9a-f-]{36}$/i.test(externalReference)) {
+      return jsonResponse({ status: "received", note: "not_a_contract" });
+    }
+    const paymentData = found;
 
     const { data: contract, error: contractError } = await supabase
       .from("contracts")
@@ -209,6 +229,11 @@ serve(async (req) => {
     if (!sameAccount) {
       console.error("MP payment account does not belong to the contract's venue", { contract: contract.id });
       return jsonResponse({ status: "received", note: "account_mismatch" });
+    }
+
+    // Contrato pago pela API de Orders: os avisos de "payment" são ignorados (a order já conta o pagamento)
+    if (!isOrder && String(contract.mp_preference_id || "").startsWith("ORD")) {
+      return jsonResponse({ status: "received", skipped: "handled_by_order" });
     }
 
     const { data: existingLog, error: existingLogError } = await supabase

@@ -114,14 +114,25 @@ Deno.serve(async (req) => {
       await owner(req, tenantId);
       const { data: mp } = await admin.from("mercado_pago_settings").select("access_token").eq("tenant_id", tenantId).eq("is_active", true).maybeSingle();
       if (!mp?.access_token) return json({ error: "Conecte o Mercado Pago primeiro." }, 400);
-      const res = await fetch("https://api.mercadopago.com/checkout/preferences", {
+      const auth = { "Content-Type": "application/json", accept: "application/json", Authorization: `Bearer ${mp.access_token}` };
+      const ord = await fetch("https://api.mercadopago.com/v1/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${mp.access_token}` },
-        body: JSON.stringify({ items: [{ title: "Teste de pagamento — FestCore", quantity: 1, currency_id: "BRL", unit_price: 1 }], external_reference: `teste-${tenantId}` }),
+        headers: { ...auth, "X-Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({
+          type: "online", processing_mode: "manual", total_amount: "1.00", external_reference: `teste-${tenantId}`,
+          items: [{ title: "Teste de pagamento - FestCore", unit_price: "1.00", quantity: 1 }],
+        }),
+      });
+      const od = await ord.json().catch(() => ({}));
+      if (ord.ok && od?.checkout_url) return json({ url: od.checkout_url, api: "orders" });
+      console.error("[mp-oauth] teste orders", od?.message || od);
+      const res = await fetch("https://api.mercadopago.com/checkout/preferences", {
+        method: "POST", headers: auth,
+        body: JSON.stringify({ items: [{ title: "Teste de pagamento - FestCore", quantity: 1, currency_id: "BRL", unit_price: 1 }], external_reference: `teste-${tenantId}` }),
       });
       const data = await res.json();
       if (!res.ok) return json({ error: "O Mercado Pago recusou o teste. Desconecte e conecte de novo." }, 502);
-      return json({ url: data.init_point });
+      return json({ url: data.init_point, api: "preferences" });
     }
     return json({ error: "Ação desconhecida." }, 400);
   } catch (e: any) {
