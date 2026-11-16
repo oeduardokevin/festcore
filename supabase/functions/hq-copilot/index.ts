@@ -37,7 +37,7 @@ const SENSITIVE = ["spend", "publish_ad", "send_message", "payment", "delete_dat
 const TOOL_DEFS: Record<string, Row> = {
   metrics: {
     name: "indicadores",
-    description: "Indicadores reais do FestCore num período (MRR, ARR, receita recebida, clientes, novos, cancelados, churn, CAC, LTV, custos, margem, caixa, série mensal). Campos nulos têm o motivo em 'missing'.",
+    description: "Indicadores reais do FestCore num período (MRR, ARR, receita recebida, clientes, novos, cancelados, churn, CAC, LTV, custos, margem, caixa, série mensal, funil comercial). Campos nulos têm o motivo em 'missing'.",
     parameters: { type: "object", properties: { de: { type: "string", description: "AAAA-MM-DD" }, ate: { type: "string", description: "AAAA-MM-DD" } }, required: ["de", "ate"] },
   },
   expenses: {
@@ -337,7 +337,7 @@ ${shared}`;
                   investimento_estimado: useCac ? Math.round(useCac * n) : null,
                   mrr_adicional_estimado: h.revenue?.arpu ? Math.round(h.revenue.arpu * n) : null,
                 },
-                obs: "Demonstrações e leads qualificados entram com o funil comercial (Etapa 2). Se alguma taxa for hipótese, apresente como cenário.",
+                obs: "Use o funil comercial (listar_espacos) para contatos e demonstrações. Se alguma taxa for hipótese, apresente como cenário.",
               };
             }
             case "criar_tarefa": {
@@ -460,8 +460,8 @@ ${shared}`;
         const messages: Row[] = [{ role: "system", content: sysFor(agent) }, ...history, { role: "user", content: question }];
         const tools = toolsFor(agent, agent.key === "ceo");
         let answer = "";
-        for (let round = 0; round < 5; round++) {
-          const msg = await callAI(messages, tools, agent.key, "chat", round === 4);
+        for (let round = 0; round < 6; round++) {
+          const msg = await callAI(messages, tools, agent.key, "chat", round === 5);
           if (!msg?.tool_calls?.length) { answer = msg?.content || ""; break; }
           messages.push({ role: "assistant", content: msg.content ?? null, tool_calls: msg.tool_calls });
           for (const c of msg.tool_calls) {
