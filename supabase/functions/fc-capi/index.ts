@@ -12,7 +12,7 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 
 const PIXEL_ID = Deno.env.get('META_PIXEL_ID') || '4676097116043504';
 const ALLOWED = new Set(['PageView', 'ViewContent', 'Lead', 'CTA_TesteGratis', 'CompleteRegistration', 'StartTrial', 'InitiateCheckout', 'Subscribe']);
-const HOSTS = new Set(['festcore.com.br', 'www.festcore.com.br']);
+const HOSTS = new Set(['festcore.com.br', 'www.festcore.com.br', 'app.festcore.com.br']);
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });

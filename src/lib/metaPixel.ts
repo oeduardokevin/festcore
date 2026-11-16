@@ -20,10 +20,24 @@ type W = Window & { fbq?: Fbq; _fbq?: Fbq };
 export type Consent = 'all' | 'essential' | null;
 
 export function getConsent(): Consent {
-  try { const v = localStorage.getItem(CONSENT_KEY); return v === 'all' || v === 'essential' ? v : null; } catch { return null; }
+  try {
+    const v = localStorage.getItem(CONSENT_KEY) ?? consentCookie();
+    return v === 'all' || v === 'essential' ? v : null;
+  } catch { return null; }
+}
+function consentCookie(v?: string): string | undefined {
+  try {
+    if (v) {
+      const dom = /(^|\.)festcore\.com\.br$/.test(location.hostname) ? '; domain=.festcore.com.br' : '';
+      document.cookie = `${CONSENT_KEY}=${v}; path=/; max-age=${180 * 86400}; samesite=lax${dom}`;
+      return v;
+    }
+    return cookie(CONSENT_KEY);
+  } catch { return undefined; }
 }
 export function setConsent(v: 'all' | 'essential') {
   try { localStorage.setItem(CONSENT_KEY, v); } catch { /* sem armazenamento */ }
+  consentCookie(v);
   if (v === 'all') { initPixel(); pageView(); } else { removePixel(); }
 }
 
@@ -93,5 +107,23 @@ export function pageView() {
   if (/^\/(planos|para\/)/.test(location.pathname)) {
     sendPixelEvent('ViewContent', { content_name: location.pathname.startsWith('/planos') ? 'Planos' : 'Página por tipo de espaço', content_category: location.pathname });
   }
+}
+
+/**
+ * Início do teste grátis (conta criada). Roda no cadastro (app.festcore.com.br), onde o Pixel não é carregado:
+ * vai só pela API de Conversões, ligada ao anúncio pelos cookies _fbp/_fbc (compartilhados entre os subdomínios).
+ * Só se a pessoa aceitou os cookies na apresentação.
+ */
+export function trackTrialStart() {
+  try {
+    if (!URL_ || !KEY || consentCookie() !== 'all') return;
+    if (/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname)) return;
+    if (!/(^|\.)festcore\.com\.br$/.test(location.hostname)) return;
+    void fetch(`${URL_}/functions/v1/fc-capi`, {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
+      body: JSON.stringify({ event_name: 'StartTrial', event_id: eid(), event_source_url: location.origin + '/cadastro', fbp: cookie('_fbp'), fbc: fbc(), custom_data: { content_name: 'Teste grátis de 7 dias' } }),
+    }).catch(() => undefined);
+  } catch { /* medição nunca atrapalha o cadastro */ }
 }
 export type { Std };

@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getSafeErrorMessage } from "@/lib/errorSanitizer";
 import { LEGAL_VERSION } from "@/lib/legal";
 import { getAttribution } from "@/lib/attribution";
+import { trackTrialStart } from "@/lib/metaPixel";
 import AuthShowcase from "@/components/auth/AuthShowcase";
 import { AuthField, PasswordField, PrimaryButton } from "@/components/auth/AuthFields";
 
@@ -158,6 +159,7 @@ export default function RegisterCompany() {
         if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           throw new Error("already registered");
         }
+        trackTrialStart();
         hasSession = !!data.session;
       }
       if (timedOut) return;
