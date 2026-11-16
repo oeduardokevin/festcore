@@ -6,6 +6,7 @@ import { useTenant } from '@/contexts/TenantContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
 import { toast } from 'sonner';
+import { screenOfPath } from '@/lib/navigation';
 
 interface QuickAction {
   label: string;
@@ -36,7 +37,7 @@ export function QuickActionButton() {
   const navigate = useNavigate();
   const location = useLocation();
   const ref = useRef<HTMLDivElement>(null);
-  const { tenant } = useTenant();
+  const { tenant, canScreen } = useTenant();
   const isMobile = useIsMobile();
   const { canAccess } = usePlanFeatures();
   const slug = tenant?.slug || localStorage.getItem('tenant_slug') || '';
@@ -100,7 +101,7 @@ export function QuickActionButton() {
                 </button>
               </div>
               <div className="space-y-0.5">
-                {ACTIONS.map((a, i) => <ActionRow key={a.label} a={a} i={i} />)}
+                {ACTIONS.filter((a) => canScreen(screenOfPath(a.path))).map((a, i) => <ActionRow key={a.label} a={a} i={i} />)}
               </div>
             </motion.div>
           </>
@@ -117,7 +118,7 @@ export function QuickActionButton() {
             initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
             transition={{ duration: 0.18 }}>
             <p className="px-3 pt-2 pb-1 text-[12px] font-bold uppercase tracking-wider" style={{ color: 'var(--fc-text-300)' }}>Criar novo</p>
-            {ACTIONS.map((a, i) => <ActionRow key={a.label} a={a} i={i} />)}
+            {ACTIONS.filter((a) => canScreen(screenOfPath(a.path))).map((a, i) => <ActionRow key={a.label} a={a} i={i} />)}
           </motion.div>
         )}
       </AnimatePresence>

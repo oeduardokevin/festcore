@@ -1,17 +1,86 @@
 // Equipe: quem usa o sistema, convites por link e limite de usuários do plano.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Copy, Crown, Link2, Loader2, MessageCircle, Shield, Trash2, UserPlus, X } from 'lucide-react';
+import { Check, Copy, Crown, Link2, Loader2, MessageCircle, Shield, SlidersHorizontal, Trash2, UserPlus, X } from 'lucide-react';
+import { Sheet } from '@/components/kit/Sheet';
+import { ACCESS_PRESETS, SCREENS } from '@/lib/navigation';
 import { supabase } from '@/integrations/supabase/client';
 import { Tile } from '@/components/kit/finora';
 
-type Member = { id: string; user_id: string; role: string; email: string; name: string; joined_at: string };
-type Invite = { id: string; email: string; role: string; token: string; expires_at: string };
+type Member = { id: string; user_id: string; role: string; email: string; name: string; joined_at: string; permissions: string[] | null };
+type Invite = { id: string; email: string; role: string; token: string; expires_at: string; permissions: string[] | null };
+type Access = { role: 'member' | 'admin'; screens: string[] | null };
 type TeamData = { limit: number; can_manage: boolean; me: string; members: Member[]; invites: Invite[] };
 
 const ROLE_LABEL: Record<string, string> = { owner: 'Dono', admin: 'Administrador', member: 'Membro' };
 const inviteUrl = (token: string) => `${window.location.origin}/convite/${token}`;
 const shortDate = (d: string) => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+
+/** Resumo do acesso em palavras: "Tudo", "Atendimento", "Agenda, Clientes e mais 2". */
+export function accessSummary(role: string, screens: string[] | null) {
+  if (role === 'owner') return 'Dono · tudo';
+  if (role === 'admin') return 'Administrador · tudo e a equipe';
+  if (!screens) return 'Tudo, menos a equipe';
+  const preset = ACCESS_PRESETS.find((p) => p.screens && p.screens.length === screens.length && p.screens.every((x) => screens.includes(x)));
+  if (preset) return preset.label;
+  if (!screens.length) return 'Só o Início';
+  const names = SCREENS.filter((x) => screens.includes(x.key)).map((x) => x.label);
+  return names.length > 2 ? `${names.slice(0, 2).join(', ')} e mais ${names.length - 2}` : names.join(' e ');
+}
+
+/** Escolha do acesso: modelo pronto ou telas uma a uma. */
+function AccessPicker({ value, onChange }: { value: Access; onChange: (v: Access) => void }) {
+  const presetKey = value.role === 'admin' ? 'admin'
+    : ACCESS_PRESETS.find((p) => (p.screens === null && value.screens === null) || (p.screens && value.screens && p.screens.length === value.screens.length && p.screens.every((x) => value.screens!.includes(x))))?.key || 'custom';
+  const options = [
+    ...ACCESS_PRESETS.map((p) => ({ key: p.key, label: p.label, hint: p.hint, pick: () => onChange({ role: 'member', screens: p.screens ? [...p.screens] : null }) })),
+    { key: 'admin', label: 'Administrador', hint: 'Tudo, e também convida e remove pessoas.', pick: () => onChange({ role: 'admin', screens: null }) },
+    { key: 'custom', label: 'Escolher as telas', hint: 'Marque uma a uma o que a pessoa pode ver.', pick: () => onChange({ role: 'member', screens: value.screens ?? SCREENS.map((x) => x.key) }) },
+  ];
+  const toggle = (k: string) => {
+    const cur = value.screens ?? SCREENS.map((x) => x.key);
+    onChange({ role: 'member', screens: cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k] });
+  };
+  return (
+    <div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {options.map((o) => {
+          const on = presetKey === o.key;
+          return (
+            <button key={o.key} type="button" onClick={o.pick} aria-pressed={on}
+                    className="min-h-[60px] rounded-xl border px-3 py-2.5 text-left transition-colors"
+                    style={on ? { borderColor: 'var(--fc-primary)', background: 'rgba(91,80,240,0.06)', boxShadow: 'inset 0 0 0 1px var(--fc-primary)' }
+                              : { borderColor: 'var(--fc-border-md, #D0D5DD)', background: 'var(--fc-surface, #fff)' }}>
+              <span className="block text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{o.label}</span>
+              <span className="block text-[12.5px] leading-snug" style={{ color: 'var(--fc-text-500)' }}>{o.hint}</span>
+            </button>
+          );
+        })}
+      </div>
+      {presetKey === 'custom' && (
+        <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+          {SCREENS.map((sc) => {
+            const on = (value.screens ?? []).includes(sc.key);
+            return (
+              <li key={sc.key}>
+                <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(sc.key)}
+                        className="flex min-h-[52px] w-full items-center gap-3 rounded-xl border px-3 py-2 text-left"
+                        style={{ borderColor: on ? 'var(--fc-primary)' : 'var(--fc-border, #EAECF0)', background: on ? 'rgba(91,80,240,0.04)' : 'transparent' }}>
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md border-2" style={{ borderColor: on ? 'var(--fc-primary)' : '#D0D5DD', background: on ? 'var(--fc-primary)' : 'transparent' }}>
+                    {on && <Check size={13} color="#fff" strokeWidth={3} />}
+                  </span>
+                  <span className="min-w-0"><span className="block text-[13.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{sc.label}</span>
+                    <span className="block text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{sc.hint}</span></span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="mt-2 text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>O Início e os avisos ficam sempre liberados. Sem “Financeiro”, os valores do Início aparecem escondidos.</p>
+    </div>
+  );
+}
 
 function errText(e: any) {
   const m = String(e?.message || '');
@@ -22,7 +91,10 @@ export default function TeamTab({ tenant, showToast }: { tenant: any; showToast:
   const [data, setData] = useState<TeamData | null>(null);
   const [loadError, setLoadError] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<'member' | 'admin'>('member');
+  const [access, setAccess] = useState<Access>({ role: 'member', screens: [...ACCESS_PRESETS[0].screens!] });
+  const [editing, setEditing] = useState<Member | null>(null);
+  const [editAccess, setEditAccess] = useState<Access>({ role: 'member', screens: null });
+  const [savingAccess, setSavingAccess] = useState(false);
   const [sending, setSending] = useState(false);
   const [formError, setFormError] = useState('');
   const [fresh, setFresh] = useState<{ email: string; token: string } | null>(null);
@@ -64,7 +136,7 @@ export default function TeamTab({ tenant, showToast }: { tenant: any; showToast:
     const v = email.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { setFormError('Digite um e-mail válido, ex.: nome@gmail.com'); return; }
     setSending(true);
-    const { data: token, error } = await (supabase as any).rpc('team_invite', { p_tenant: tenant.id, p_email: v, p_role: role });
+    const { data: token, error } = await (supabase as any).rpc('team_invite', { p_tenant: tenant.id, p_email: v, p_role: access.role, p_perms: access.role === 'admin' ? null : access.screens });
     setSending(false);
     if (error) { setFormError(errText(error)); return; }
     setFresh({ email: v, token });
@@ -79,6 +151,18 @@ export default function TeamTab({ tenant, showToast }: { tenant: any; showToast:
     if (error) { showToast(errText(error), 'error'); return; }
     if (fresh?.token === inv.token) setFresh(null);
     showToast('Convite cancelado');
+    load();
+  };
+
+  const openEdit = (m: Member) => { setEditing(m); setEditAccess({ role: m.role === 'admin' ? 'admin' : 'member', screens: m.permissions }); };
+  const saveAccess = async () => {
+    if (!editing) return;
+    setSavingAccess(true);
+    const { error } = await (supabase as any).rpc('team_set_access', { p_member: editing.id, p_role: editAccess.role, p_perms: editAccess.role === 'admin' ? null : editAccess.screens });
+    setSavingAccess(false);
+    if (error) { showToast(errText(error), 'error'); return; }
+    showToast(`Acesso de ${editing.name} atualizado. Vale na próxima vez que a pessoa abrir o app.`);
+    setEditing(null);
     load();
   };
 
@@ -149,22 +233,8 @@ export default function TeamTab({ tenant, showToast }: { tenant: any; showToast:
               </div>
 
               <fieldset>
-                <legend className="mb-1.5 text-[13px] font-semibold" style={{ color: 'var(--fc-text-700)' }}>O que ela pode fazer</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {([
-                    { v: 'member', t: 'Membro', d: 'Usa todo o sistema' },
-                    { v: 'admin', t: 'Administrador', d: 'Também convida e remove pessoas' },
-                  ] as const).map((o) => (
-                    <button key={o.v} type="button" onClick={() => setRole(o.v)} aria-pressed={role === o.v}
-                            className="min-h-[56px] rounded-xl border px-3 py-2.5 text-left transition-colors"
-                            style={role === o.v
-                              ? { borderColor: 'var(--fc-primary)', background: 'rgba(91,80,240,0.06)', boxShadow: 'inset 0 0 0 1px var(--fc-primary)' }
-                              : { borderColor: 'var(--fc-border-md, #D0D5DD)', background: '#fff' }}>
-                      <span className="block text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{o.t}</span>
-                      <span className="block text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>{o.d}</span>
-                    </button>
-                  ))}
-                </div>
+                <legend className="mb-1.5 text-[13px] font-semibold" style={{ color: 'var(--fc-text-700)' }}>O que ela pode ver e fazer</legend>
+                <AccessPicker value={access} onChange={setAccess} />
               </fieldset>
 
               <button type="submit" disabled={sending}
@@ -221,11 +291,18 @@ export default function TeamTab({ tenant, showToast }: { tenant: any; showToast:
                     {isMe && <span className="shrink-0 rounded-full px-1.5 text-[11px] font-bold" style={{ background: 'var(--fc-track, #F2F4F7)', color: 'var(--fc-text-500)' }}>você</span>}
                   </p>
                   <p className="truncate text-[13px]" style={{ color: 'var(--fc-text-500)' }}>{m.email}</p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: 'var(--fc-text-600, #475467)' }}>
+                    {m.role === 'owner' ? <Crown size={13} style={{ color: '#F79009' }} /> : m.role === 'admin' ? <Shield size={13} style={{ color: 'var(--fc-primary)' }} /> : null}
+                    {accessSummary(m.role, m.permissions)}
+                  </p>
                 </div>
-                <span className="hidden shrink-0 items-center gap-1 text-[12.5px] font-semibold sm:inline-flex" style={{ color: 'var(--fc-text-600, #475467)' }}>
-                  {m.role === 'owner' ? <Crown size={14} style={{ color: '#F79009' }} /> : m.role === 'admin' ? <Shield size={14} style={{ color: 'var(--fc-primary)' }} /> : null}
-                  {ROLE_LABEL[m.role] ?? m.role}
-                </span>
+                {canRemove && (
+                  <button type="button" onClick={() => openEdit(m)} aria-label={`Mudar o acesso de ${m.name}`}
+                          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-bold"
+                          style={{ borderColor: 'var(--fc-border-md, #D0D5DD)', color: 'var(--fc-text-700)' }}>
+                    <SlidersHorizontal size={15} /> <span className="hidden sm:inline">Acesso</span>
+                  </button>
+                )}
                 {canRemove && (
                   <button type="button" onClick={() => remove(m)} disabled={busyId === m.id} aria-label={`Remover ${m.name}`}
                           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-[rgba(240,68,56,0.08)]"
@@ -250,7 +327,7 @@ export default function TeamTab({ tenant, showToast }: { tenant: any; showToast:
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{inv.email}</p>
-                  <p className="text-[13px]" style={{ color: 'var(--fc-text-500)' }}>{ROLE_LABEL[inv.role]} · vale até {shortDate(inv.expires_at)}</p>
+                  <p className="text-[13px]" style={{ color: 'var(--fc-text-500)' }}>{accessSummary(inv.role, inv.permissions)} · vale até {shortDate(inv.expires_at)}</p>
                 </div>
                 <button type="button" onClick={() => copy(inv.token)} aria-label={`Copiar link de ${inv.email}`}
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-[var(--fc-track,#F2F4F7)]" style={{ color: 'var(--fc-text-700)' }}>
@@ -269,6 +346,17 @@ export default function TeamTab({ tenant, showToast }: { tenant: any; showToast:
           </ul>
         </Tile>
       )}
+
+      <Sheet open={!!editing} onClose={() => setEditing(null)} wide title={editing ? `Acesso de ${editing.name}` : ''} subtitle="Escolha o que essa pessoa pode ver no sistema"
+             icon={<SlidersHorizontal size={20} />}
+             footer={<div className="flex gap-2">
+               <button type="button" onClick={() => setEditing(null)} className="h-12 flex-1 rounded-xl border text-[15px] font-bold" style={{ borderColor: 'var(--fc-border-md, #D0D5DD)', color: 'var(--fc-text-700)' }}>Cancelar</button>
+               <button type="button" onClick={saveAccess} disabled={savingAccess} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-[15px] font-bold text-white disabled:opacity-60" style={{ background: 'var(--fc-primary)' }}>
+                 {savingAccess && <Loader2 size={17} className="animate-spin" />} Salvar acesso
+               </button>
+             </div>}>
+        <AccessPicker value={editAccess} onChange={setEditAccess} />
+      </Sheet>
 
       {!data.can_manage && (
         <p className="px-1 text-[13px]" style={{ color: 'var(--fc-text-500)' }}>Só o dono ou um administrador pode convidar e remover pessoas.</p>

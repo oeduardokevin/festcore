@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTenant } from "@/contexts/TenantContext";
 import { usePlanFeatures } from "@/hooks/usePlanFeatures";
 import { toast } from "sonner";
-import { NAV_GROUPS, SETTINGS_ITEM, currentSection, findNavItem, type NavItem } from "@/lib/navigation";
+import { NAV_GROUPS, SETTINGS_ITEM, currentSection, findNavItem, screenOfPath, type NavItem } from "@/lib/navigation";
 import { SupportMenuItem } from "@/components/support/SupportMenuItem";
 
 // Gaveta "Mais" do celular: criar algo novo, tema claro/escuro e as demais telas.
@@ -13,6 +13,7 @@ export default function MobileMoreMenu({ open, onClose }: { open: boolean; onClo
   const { pathname, search } = useLocation();
   const { tenant } = useTenant();
   const { canAccess } = usePlanFeatures();
+  const { canScreen } = useTenant();
   const tenantSlug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
   const current = findNavItem(currentSection(pathname), search);
   const theme = useTheme();
@@ -47,7 +48,7 @@ export default function MobileMoreMenu({ open, onClose }: { open: boolean; onClo
     { label: "Visita", icon: CalendarClock, tone: "var(--fc-receivable)", path: "/visits?new=1", feature: "tab_visits" },
     { label: "Entrada", icon: DollarSign, tone: "var(--fc-income)", path: "/financial?action=new", feature: "tab_financial" },
     { label: "Comprovante", icon: ScanLine, tone: "var(--fc-pending)", path: "/financial?action=receipt", feature: "ai_receipts" },
-  ].filter((c) => canAccess(c.feature));
+  ].filter((c) => canAccess(c.feature) && canScreen(screenOfPath(c.path)));
 
   return (
     <AnimatePresence>
@@ -103,7 +104,7 @@ export default function MobileMoreMenu({ open, onClose }: { open: boolean; onClo
               </div>
 
               {NAV_GROUPS.map((g) => {
-                const items = g.items.filter((i) => !MAIN.includes(i.to));
+                const items = g.items.filter((i) => !MAIN.includes(i.to) && canScreen(i.screen));
                 if (!items.length) return null;
                 return (
                   <div key={g.title} className="mb-3">

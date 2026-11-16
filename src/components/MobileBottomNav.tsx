@@ -7,10 +7,10 @@ import { currentSection } from "@/lib/navigation";
 
 // Barra de baixo do celular: as 4 telas principais + "Mais". Criar algo novo fica no topo do "Mais".
 const TABS = [
-  { to: "/dashboard", label: "Início", icon: Home, feature: "" },
-  { to: "/contracts", label: "Contratos", icon: FileText, feature: "tab_contracts" },
-  { to: "/agenda", label: "Agenda", icon: Calendar, feature: "tab_agenda" },
-  { to: "/clients", label: "Clientes", icon: Users, feature: "tab_clients" },
+  { to: "/dashboard", label: "Início", icon: Home, feature: "", screen: "" },
+  { to: "/contracts", label: "Contratos", icon: FileText, feature: "tab_contracts", screen: "contratos" },
+  { to: "/agenda", label: "Agenda", icon: Calendar, feature: "tab_agenda", screen: "agenda" },
+  { to: "/clients", label: "Clientes", icon: Users, feature: "tab_clients", screen: "clientes" },
 ];
 const MORE_SECTIONS = ["/settings", "/financial", "/financial-ai", "/reports", "/budgets", "/visits", "/site"];
 
@@ -18,7 +18,7 @@ export const openQuickActions = () => window.dispatchEvent(new Event("fc:quick-a
 
 export default function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
   const { pathname } = useLocation();
-  const { tenant } = useTenant();
+  const { tenant, canScreen } = useTenant();
   const { canAccess } = usePlanFeatures();
   const tenantSlug = tenant?.slug || localStorage.getItem("tenant_slug") || "";
   const section = currentSection(pathname);
@@ -47,7 +47,7 @@ export default function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => voi
   return (
     <nav className="fc-bottom-nav md:hidden" aria-label="Menu">
       <div className="fc-nav-bar fc-liquid-glass">
-        {TABS.map((i) => <Tab key={i.to} item={i} />)}
+        {TABS.filter((i) => canScreen(i.screen)).map((i) => <Tab key={i.to} item={i} />)}
         <button type="button" onClick={onOpenMenu} className={`fc-nav-item ${moreActive ? "is-active" : ""}`} aria-haspopup="dialog">
           <span className="fc-nav-pill"><Menu size={21} strokeWidth={moreActive ? 2.3 : 1.9} /></span>
           <span className="fc-nav-label">Mais</span>

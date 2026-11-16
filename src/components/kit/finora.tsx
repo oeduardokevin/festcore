@@ -10,8 +10,19 @@ export function setValuesHidden(v: boolean) {
   try { localStorage.setItem(PRIV_KEY, v ? '1' : '0'); } catch { /* sem armazenamento */ }
   listeners.forEach((l) => l());
 }
+// Pessoa da equipe sem a permissão "Financeiro": valores sempre escondidos (Etapa P)
+let moneyLocked = false;
+export function setMoneyLocked(v: boolean) {
+  if (moneyLocked === v) return;
+  moneyLocked = v;
+  listeners.forEach((l) => l());
+}
+const readHiddenOrLocked = () => moneyLocked || readHidden();
+export function useMoneyLocked() {
+  return useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb); }, () => moneyLocked, () => false);
+}
 export function useValuesHidden() {
-  return useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb); }, readHidden, () => false);
+  return useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb); }, readHiddenOrLocked, () => false);
 }
 
 export const brl = (v: number, cents = false) =>
@@ -26,6 +37,8 @@ export function Money({ value, cents = false, className = '', tone }: { value: n
 
 export function HideValuesButton({ className = '' }: { className?: string }) {
   const hidden = useValuesHidden();
+  const locked = useMoneyLocked();
+  if (locked) return null;
   return (
     <button type="button" onClick={() => setValuesHidden(!hidden)} aria-pressed={hidden} aria-label={hidden ? 'Mostrar valores' : 'Esconder valores'}
             className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-black/[0.05] ${className}`} style={{ color: 'var(--fc-text-500)' }}>

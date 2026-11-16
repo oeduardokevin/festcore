@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { publicBase } from "@/lib/hosts";
 import { LogOut, Settings, ChevronDown, Lock, Sparkles, ExternalLink, Sun, Moon } from "lucide-react";
 import { activateAppTheme, useTheme } from "@/lib/theme";
+import { setMoneyLocked } from "@/components/kit/finora";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useContractNotifications } from "@/hooks/useContractNotifications";
@@ -84,7 +85,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   useEffect(() => { activateAppTheme(true); return () => activateAppTheme(false); }, []);
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
-  const { tenant, isTrialing, trialDaysLeft } = useTenant();
+  const { tenant, isTrialing, trialDaysLeft, canScreen, loading: tenantLoading } = useTenant();
   const { canAccess } = usePlanFeatures();
   useContractNotifications();
 
@@ -105,6 +106,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const current = findNavItem(section, location.search);
   const isActive = (item: NavItem) => current?.to === item.to;
   const isLocked = (item: NavItem) => !!item.feature && !canAccess(item.feature);
+  // Permissões da equipe (Etapa P): tela não liberada para esta pessoa → volta ao Início
+  const blocked = !!current?.screen && !canScreen(current.screen);
+  const canMoney = canScreen('financeiro');
+  useEffect(() => { setMoneyLocked(!canMoney); return () => setMoneyLocked(false); }, [canMoney]);
+  useEffect(() => {
+    if (tenantLoading || !blocked || !tenantSlug) return;
+    toast(`Você não tem acesso a ${current?.label}`, { description: 'Peça ao dono do espaço para liberar em Configurações → Equipe.' });
+    navigate(tenantPath('/dashboard'), { replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocked, tenantLoading]);
   const lockedToast = (item: NavItem) =>
     toast(`${item.label} faz parte de um plano superior`, {
       description: item.hint,
@@ -128,13 +139,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </div>
 
               <nav className="fc-rail-nav flex-1 overflow-y-auto overflow-x-hidden px-2.5 pb-3 space-y-5 min-h-0" aria-label="Menu principal">
-                {NAV_GROUPS.map((group) => (
+                {NAV_GROUPS.filter((group) => group.items.some((item) => canScreen(item.screen))).map((group) => (
                   <div key={group.title}>
                     <p className="fc-rail-title px-3 mb-1.5 h-4 text-[10.5px] font-bold uppercase tracking-[0.12em] whitespace-nowrap" style={{ color: "var(--fc-text-300)" }}>
                       <span className="fc-rail-label">{group.title}</span>
                     </p>
                     <div className="space-y-0.5">
-                      {group.items.map((item) => (
+                      {group.items.filter((item) => canScreen(item.screen)).map((item) => (
                         <SidebarLink key={item.to} item={item} href={tenantPath(item.to)} active={isActive(item)}
                                      locked={isLocked(item)} onLockedClick={() => lockedToast(item)} />
                       ))}
@@ -232,7 +243,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 : "px-6 lg:px-8 py-6"
             }`}
           >
-            {children}
+            {blocked ? null : children}
           </div>
         </main>
 

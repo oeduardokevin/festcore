@@ -32,7 +32,8 @@ type Attention = { id: string; title: string; body: string; tone: "danger" | "wa
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { isTrialing, trialDaysLeft, tenant, isPlatformAdmin } = useTenant();
+  const { isTrialing, trialDaysLeft, tenant, isPlatformAdmin, canScreen, memberRole } = useTenant();
+  const isManager = isPlatformAdmin || memberRole === 'owner' || memberRole === 'admin';
   const { user } = useAuth();
   const hidden = useValuesHidden();
   const go = useCallback((path: string) => {
@@ -219,18 +220,19 @@ export default function Dashboard() {
         </div>
         <div className="relative mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-6">
         <nav className="grid grid-cols-4 gap-2 sm:gap-3" aria-label="Atalhos">
-          <Shortcut i={1} label="Contrato" icon={FileText} tone="var(--fc-contract)" onClick={() => go("/contracts?new=1")} />
-          <Shortcut i={2} label="Visita" icon={CalendarClock} tone="var(--fc-receivable)" onClick={() => go("/visits?new=1")} />
-          <Shortcut i={3} label="Entrada" icon={DollarSign} tone="var(--fc-income)" onClick={() => go("/financial?action=new")} />
-          <Shortcut i={4} label="Agenda" icon={CalendarDays} tone="var(--fc-pending)" onClick={() => go("/agenda")} />
+          {canScreen("contratos") && <Shortcut i={1} label="Contrato" icon={FileText} tone="var(--fc-contract)" onClick={() => go("/contracts?new=1")} />}
+          {canScreen("visitas") && <Shortcut i={2} label="Visita" icon={CalendarClock} tone="var(--fc-receivable)" onClick={() => go("/visits?new=1")} />}
+          {canScreen("financeiro") && <Shortcut i={3} label="Entrada" icon={DollarSign} tone="var(--fc-income)" onClick={() => go("/financial?action=new")} />}
+          {canScreen("agenda") && <Shortcut i={4} label="Agenda" icon={CalendarDays} tone="var(--fc-pending)" onClick={() => go("/agenda")} />}
+          {!canScreen("financeiro") && canScreen("clientes") && <Shortcut i={3} label="Clientes" icon={Users} tone="var(--fc-income)" onClick={() => go("/clients")} />}
         </nav>
-        <div className="fc-rise relative" style={{ ["--i" as string]: 5 }}><AskBar className="lg:!min-h-[3.75rem] lg:text-[1rem]" /></div>
+        {canScreen("financeiro") && <div className="fc-rise relative" style={{ ["--i" as string]: 5 }}><AskBar className="lg:!min-h-[3.75rem] lg:text-[1rem]" /></div>}
         </div>
       </section>
 
-      <GettingStarted />
+      {isManager && <GettingStarted />}
 
-      {isTrialing && (
+      {isTrialing && isManager && (
         <button type="button" onClick={() => go("/settings?tab=plan")}
                 className="fc-rise flex items-center gap-3 rounded-[1.75rem] px-5 py-4 text-left text-white" style={{ background: "linear-gradient(135deg, #5B50F0, #7A5AF8)" }}>
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15"><Zap size={18} fill="currentColor" /></span>
@@ -252,11 +254,12 @@ export default function Dashboard() {
               {delta >= 0 ? "↑" : "↓"} {Math.abs(delta).toFixed(0)}% em relação ao mesmo dia do mês passado
             </span>
           )}
-          <div className="pointer-events-none -mx-1 mt-auto pt-3"><CumulativeChart current={m.curveNow} previous={m.curvePrev} height={150} /></div>
-          <div className="mt-1 flex gap-4 text-[11.5px] font-semibold" style={{ color: "var(--fc-text-500)" }}>
+          {canScreen("financeiro") ? <div className="pointer-events-none -mx-1 mt-auto pt-3"><CumulativeChart current={m.curveNow} previous={m.curvePrev} height={150} /></div>
+            : <p className="mt-auto pt-3 text-[13px]" style={{ color: "var(--fc-text-500)" }}>Os valores ficam com o dono do espaço.</p>}
+          {canScreen("financeiro") && <div className="mt-1 flex gap-4 text-[11.5px] font-semibold" style={{ color: "var(--fc-text-500)" }}>
             <span className="flex items-center gap-1.5"><i className="h-2 w-4 rounded-full" style={{ background: "var(--fc-primary)" }} />Este mês</span>
             <span className="flex items-center gap-1.5"><i className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: "var(--fc-text-300)" }} />Mês passado</span>
-          </div>
+          </div>}
         </Tile>
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -285,11 +288,11 @@ export default function Dashboard() {
       </div>
 
       {/* ─── Entradas por mês + previsão ─── */}
-      <Tile i={5} title={<span className="text-[16px] font-extrabold" style={{ color: "var(--fc-text-900)" }}>Entradas por mês</span>}
+      {canScreen("financeiro") && <Tile i={5} title={<span className="text-[16px] font-extrabold" style={{ color: "var(--fc-text-900)" }}>Entradas por mês</span>}
             action={<span className="text-[12px] font-semibold" style={{ color: "var(--fc-text-500)" }}>tracejado = previsto</span>}>
         <p className="mb-4 text-[12.5px]" style={{ color: "var(--fc-text-500)" }}>Últimos 6 meses e o que ainda falta receber das festas dos próximos 3.</p>
         <MonthBars data={m.bars} />
-      </Tile>
+      </Tile>}
 
       {/* ─── Próximos eventos e atenção ─── */}
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
@@ -390,6 +393,7 @@ export default function Dashboard() {
           </div>
         </Tile>
 
+        {canScreen("financeiro") && (
         <Tile i={10} title="Equipe no mês" onClick={() => go("/settings?tab=team")}>
           {emp.count ? (
             <>
@@ -405,6 +409,7 @@ export default function Dashboard() {
             </div>
           )}
         </Tile>
+        )}
       </div>
 
       {m.awaitingSignature > 0 && (

@@ -173,9 +173,11 @@ function StatusPill({ s }: { s: { label: string; ok: boolean } | null }) {
 // ── Componente principal ───────────────────────────────────
 export default function Settings() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { tenant, plan, isTrialing, trialDaysLeft, refreshTenant } = useTenant();
+  const { tenant, plan, isTrialing, trialDaysLeft, refreshTenant, canScreen } = useTenant();
   const { canAccess } = usePlanFeatures();
   const { toast, show: showToast } = useSimpleToast();
+  // Sem a permissão "Configurações do espaço": só os assuntos pessoais (avisos), a equipe e o plano (só leitura)
+  const VISIBLE = canScreen('configuracoes') ? SECTIONS : SECTIONS.filter((x) => ['notifications', 'team', 'plan'].includes(x.id));
   const status = useSectionStatus();
   const [query, setQuery] = useState('');
 
@@ -192,7 +194,8 @@ export default function Settings() {
     // O site de reservas agora tem tela própria
     if (/^(booking|agendamento|visitas|site)$/.test(searchParams.get('tab') || '')) navigate(`/${tenant?.slug || localStorage.getItem('tenant_slug') || ''}/site`, { replace: true });
   }, [searchParams, navigate, tenant?.slug]);
-  const activeTab: SettingsTab | null = tabMap[searchParams.get('tab') || ''] ?? null;
+  const wanted: SettingsTab | null = tabMap[searchParams.get('tab') || ''] ?? null;
+  const activeTab: SettingsTab | null = wanted && VISIBLE.some((x) => x.id === wanted) ? wanted : null;
   const open = (id: SettingsTab | null) => {
     setSearchParams(id ? { tab: id } : {});
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -200,7 +203,7 @@ export default function Settings() {
   const current = SECTIONS.find((x) => x.id === activeTab) || null;
 
   const q = norm(query.trim());
-  const filtered = q ? SECTIONS.filter((x) => norm(`${x.title} ${x.text} ${x.keywords}`).includes(q)) : SECTIONS;
+  const filtered = q ? VISIBLE.filter((x) => norm(`${x.title} ${x.text} ${x.keywords}`).includes(q)) : VISIBLE;
 
   const nav = (
     <nav aria-label="Assuntos das configurações" className="space-y-4">

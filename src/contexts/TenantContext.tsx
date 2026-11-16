@@ -57,6 +57,12 @@ interface TenantContextType {
   isTrialExpiringSoon: boolean;
   isAccessBlocked: boolean;
   refreshTenant: () => Promise<void>;
+  /** Função da pessoa logada nesta empresa (owner, admin, member). */
+  memberRole: string | null;
+  /** Telas liberadas para a pessoa (null = todas). */
+  memberScreens: string[] | null;
+  /** A pessoa pode ver esta tela? (agenda, visitas, clientes, orcamentos, contratos, financeiro, relatorios, site, configuracoes) */
+  canScreen: (screen?: string) => boolean;
 }
 
 const TenantContext = createContext<TenantContextType | null>(null);
@@ -125,6 +131,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const [isTrialing, setIsTrialing] = useState(false);
   const [trialDaysLeft, setTrialDaysLeft] = useState(0);
   const [tenantError, setTenantError] = useState<string | null>(null);
+  const [memberRole, setMemberRole] = useState<string | null>(null);
+  const [memberScreens, setMemberScreens] = useState<string[] | null>(null);
 
   const tenantRef = useRef<Tenant | null>(null);
   const userRef = useRef<User | null>(null);
@@ -189,7 +197,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
       const { data: memberData, error: memberErr } = await (supabase as any)
         .from("tenant_members")
-        .select("id")
+        .select("id, role, permissions")
         .eq("tenant_id", tenantData.id)
         .eq("user_id", currentUser.id)
         .eq("is_active", true)
@@ -210,6 +218,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      setMemberRole((memberData as any)?.role ?? (adminData ? "owner" : null));
+      setMemberScreens(Array.isArray((memberData as any)?.permissions) ? (memberData as any).permissions : null);
       const loadedTenant = tenantData as Tenant;
       setTenant(loadedTenant);
       tenantRef.current = loadedTenant;
@@ -380,6 +390,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     return (plan.features as string[]).includes(feature);
   }, [isPlatformAdmin, isAccessBlocked, tenant, isTrialing, trialDaysLeft, plan]);
 
+  const canScreen = useCallback((screen?: string): boolean => {
+    if (!screen || isPlatformAdmin) return true;
+    if (memberRole === "owner" || memberRole === "admin") return true;
+    return memberScreens === null || memberScreens.includes(screen);
+  }, [isPlatformAdmin, memberRole, memberScreens]);
+
   const contextValue = useMemo<TenantContextType>(() => ({
     tenant,
     plan,
@@ -392,7 +408,13 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     isTrialExpiringSoon,
     isAccessBlocked,
     refreshTenant,
+    memberRole,
+    memberScreens,
+    canScreen,
   }), [
+    memberRole,
+    memberScreens,
+    canScreen,
     tenant,
     plan,
     loading,

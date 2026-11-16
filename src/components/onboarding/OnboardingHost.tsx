@@ -9,7 +9,7 @@ import { AppTour } from './AppTour';
 
 /** Junta assistente do primeiro acesso, tour das telas e comemoração de plano. */
 export function OnboardingHost() {
-  const { tenant } = useTenant();
+  const { tenant, memberRole } = useTenant();
   const ctl = useOnboarding();
   const busy = ctl.wizardOpen || ctl.tourOpen || !!ctl.celebrate;
 
@@ -17,12 +17,13 @@ export function OnboardingHost() {
   useEffect(() => { setPromptVisible('onboarding', busy); return () => setPromptVisible('onboarding', false); }, [busy]);
 
   if (!tenant?.id) return null;
-  const showWizard = ctl.wizardOpen && !!ctl.row;
+  // O assistente de configuração é do dono/administrador; quem é da equipe só vê o tour
+  const showWizard = ctl.wizardOpen && !!ctl.row && memberRole !== 'member';
 
   return (
     <>
       <AnimatePresence>{showWizard && <OnboardingWizard key="wizard" ctl={ctl} />}</AnimatePresence>
-      {ctl.tourOpen && !ctl.wizardOpen && <AppTour onClose={ctl.finishTour} />}
+      {ctl.tourOpen && !showWizard && <AppTour onClose={ctl.finishTour} />}
       <AnimatePresence>
         {ctl.celebrate && !ctl.wizardOpen && !ctl.tourOpen && (
           <PlanCelebration key="celebrate" from={ctl.celebrate.from} to={ctl.celebrate.to} slug={(tenant as any).slug} onClose={ctl.finishCelebration} />
