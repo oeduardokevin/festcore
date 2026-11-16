@@ -10,7 +10,7 @@ import {
   Globe, MessageCircle, Facebook, Youtube,
   Image, Sparkles, MapPin, Phone, Mail,
   Clock, Copy, Plus, Trash2, FileText, Package,
-  RefreshCw, Bell, Search, ChevronRight, ArrowLeft,
+  RefreshCw, Bell, Search, ChevronRight, ArrowLeft, DatabaseBackup,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
@@ -25,8 +25,9 @@ import CatalogSettingsTab from '@/components/CatalogSettingsTab';
 import NotificationSettings from '@/components/settings/NotificationSettings';
 import BillingPanel from '@/components/billing/BillingPanel';
 import PaymentsTab from '@/components/settings/PaymentsTab';
+import BackupTab from '@/components/settings/BackupTab';
 
-type SettingsTab = 'company' | 'branding' | 'booking' | 'contract' | 'catalog' | 'integrations' | 'team' | 'notifications' | 'plan' | 'payments';
+type SettingsTab = 'company' | 'branding' | 'booking' | 'contract' | 'catalog' | 'integrations' | 'team' | 'notifications' | 'plan' | 'payments' | 'backup';
 type BookingSettings = {
   allowed_days: number[];
   available_hours: string[];
@@ -126,6 +127,7 @@ const SECTIONS: Section[] = [
   { id: 'team', group: 'Equipe e avisos', title: 'Equipe', text: 'Quem usa o sistema e o que cada um acessa', icon: Users, tone: '#12B76A', keywords: 'equipe funcionarios funcionários usuarios usuários convite acesso permissao permissão' },
   { id: 'notifications', group: 'Equipe e avisos', title: 'Notificações', text: 'Avisos no celular e horário de silêncio', icon: Bell, tone: '#EF6820', keywords: 'notificacao notificação avisos push celular silencio silêncio alerta' },
   { id: 'plan', group: 'Conta', title: 'Plano e cobrança', text: 'Seu plano, faturas, troca de plano e reembolso', icon: CreditCard, tone: '#0F1117', keywords: 'plano assinatura cobranca cobrança pagamento cartao cartão fatura reembolso cancelar anual mensal stripe' },
+  { id: 'backup', group: 'Conta', title: 'Backup dos dados', text: 'Cópia automática todo dia e download em planilha', icon: DatabaseBackup, tone: '#12B76A', keywords: 'backup copia cópia seguranca segurança dados baixar exportar planilha excel restaurar' },
   { id: 'integrations', group: 'Conta', title: 'Integrações', text: 'Google Agenda e outros', icon: Link2, tone: '#0BA5EC', keywords: 'integracao integração mercado pago google agenda calendario calendário pixel meta whatsapp conectar' },
 ];
 const GROUPS = ['Seu espaço', 'Contratos', 'Equipe e avisos', 'Conta'];
@@ -154,6 +156,7 @@ function useSectionStatus() {
     notifications: push === 'granted' ? ok('Avisos ligados neste aparelho') : todo('Avisos desligados neste aparelho'),
     plan: isTrialing ? todo(`Teste grátis · ${trialDaysLeft} ${trialDaysLeft === 1 ? 'dia' : 'dias'}`) : (plan as any)?.display_name ? ok(`Plano ${(plan as any).display_name}`) : null,
     integrations: null,
+    backup: ok('Cópia automática todo dia'),
   } as Record<SettingsTab, { label: string; ok: boolean } | null>;
 }
 
@@ -181,6 +184,7 @@ export default function Settings() {
     contrato: 'contract', contratos: 'contract', contract: 'contract',
     catalogo: 'catalog', 'catálogo': 'catalog', catalog: 'catalog', integracoes: 'integrations', integrations: 'integrations',
     recebimentos: 'payments', payments: 'payments', pagamentos: 'payments', pix: 'payments', 'mercado-pago': 'payments',
+    backup: 'backup', dados: 'backup', exportar: 'backup',
     equipe: 'team', team: 'team', notificacoes: 'notifications', notifications: 'notifications',
   };
   const navigate = useNavigate();
@@ -276,6 +280,7 @@ export default function Settings() {
       {activeTab === 'integrations' && <IntegrationsTab tenant={tenant} canAccess={canAccess} onSave={() => { refreshTenant(); showToast('Integração atualizada!'); }} showToast={showToast} />}
       {activeTab === 'team'         && <TeamTab tenant={tenant} showToast={showToast} />}
       {activeTab === 'notifications' && <NotificationSettings showToast={showToast} />}
+      {activeTab === 'backup'       && <BackupTab />}
       {activeTab === 'plan'         && <PlanTab plan={plan} isTrialing={isTrialing} trialDaysLeft={trialDaysLeft} />}
     </>
   );

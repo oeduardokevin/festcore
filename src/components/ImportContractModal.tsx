@@ -142,8 +142,13 @@ export default function ImportContractModal({ open, onOpenChange, onImported }: 
       const existingClients = await getClients();
       let clientId: string | null = null;
 
-      if (form.cpf) {
-        const match = existingClients.find((c) => c.cpf === form.cpf);
+      const dg = (v?: string) => (v || "").replace(/\D/g, "");
+      if (dg(form.cpf).length === 11) {
+        const match = existingClients.find((c) => dg(c.cpf) === dg(form.cpf));
+        if (match) clientId = match.id;
+      }
+      if (!clientId && dg(form.telefone).length >= 10) {
+        const match = existingClients.find((c) => dg(c.phone).slice(-11) === dg(form.telefone).slice(-11));
         if (match) clientId = match.id;
       }
       if (!clientId) {

@@ -25,6 +25,21 @@ export const getClients = async () => {
   return (data || []).map(mapClient);
 };
 
+// Cliente repetido (mesmo CPF ou WhatsApp no espaço): o banco não deixa duplicar, a tela mostra quem já existe
+export class DuplicateClientError extends Error {
+  constructor(public existingId: string, public existingName: string, public match: 'cpf' | 'telefone') {
+    super(`Já existe um cliente com esse ${match === 'cpf' ? 'CPF' : 'WhatsApp'}: ${existingName}.`);
+    this.name = 'DuplicateClientError';
+  }
+}
+export const findClientMatch = async (tenantId: string, cpf?: string, phone?: string, exceptId?: string) => {
+  const { data } = await (supabase as any).rpc('find_client_match', { p_tenant: tenantId, p_cpf: cpf || '', p_phone: phone || '', p_except: exceptId || null });
+  const row = Array.isArray(data) ? data[0] : null;
+  return row ? { id: row.id as string, name: row.name as string, match: row.match as 'cpf' | 'telefone' } : null;
+};
+const friendlyClientError = (error: { code?: string; message: string }) =>
+  error.code === '23505' ? new Error(/cpf/i.test(error.message) ? 'Já existe um cliente com esse CPF.' : 'Já existe um cliente com esse WhatsApp.') : new Error(error.message);
+
 export const addClient = async (c: { name: string; cpf: string; phone: string; email?: string; notes: string; address?: string; address_street?: string; address_number?: string; address_complement?: string; address_neighborhood?: string; address_city?: string; address_state?: string; address_zip?: string; utm_source?: string }) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("Usuário não autenticado. Faça login novamente.");
@@ -32,17 +47,19 @@ export const addClient = async (c: { name: string; cpf: string; phone: string; e
   const userId = ctx.userId;
   const tenantId = ctx.tenantId!;
   const utm = getUtmForDb();
+  const dup = await findClientMatch(tenantId, c.cpf, c.phone);
+  if (dup) throw new DuplicateClientError(dup.id, dup.name, dup.match);
   const { data, error } = await supabase.from("clients").insert({ ...utm, ...c, user_id: userId, tenant_id: tenantId } as any).select().single();
   if (error) {
     console.error('[store] addClient error:', error);
-    throw new Error(error.message);
+    throw friendlyClientError(error);
   }
   return mapClient(data);
 };
 
 export const updateClient = async (id: string, data: Record<string, any>) => {
   const { error } = await supabase.from("clients").update(data as any).eq("id", id);
-  if (error) throw error;
+  if (error) throw friendlyClientError(error);
 };
 
 export const deleteClient = async (id: string) => {

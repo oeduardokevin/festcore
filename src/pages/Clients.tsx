@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Pencil, Trash2, Loader2, Phone, Users, UserPlus, Megaphone, Filter, X } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2, Phone, Users, UserPlus, Megaphone, Filter, X, Copy, GitMerge } from "lucide-react";
+import MergeClientsSheet from "@/components/clients/MergeClientsSheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,8 @@ export default function Clients() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Client | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [dupCount, setDupCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -165,6 +168,17 @@ export default function Clients() {
     return matchesSearch && matchesOrigin && matchesPeriod;
   });
 
+  const dg = (v?: string) => (v || "").replace(/\D/g, "");
+  const liveDup = useMemo(() => {
+    const cpf = dg(form.cpf), ph = dg(form.phone).slice(-11);
+    if (cpf.length !== 11 && ph.length < 10) return null;
+    const hit = clients.find((c) => c.id !== editing?.id && ((cpf.length === 11 && dg(c.cpf) === cpf) || (ph.length >= 10 && dg(c.phone).slice(-11) === ph)));
+    return hit ? { client: hit, by: cpf.length === 11 && dg(hit.cpf) === cpf ? "CPF" : "WhatsApp" } : null;
+  }, [form.cpf, form.phone, clients, editing?.id]);
+  useEffect(() => {
+    if (!tenant?.id || !clients.length) { setDupCount(0); return; }
+    (supabase as any).rpc("client_duplicates", { p_tenant: tenant.id }).then(({ data }: any) => setDupCount(Array.isArray(data) ? data.length : 0));
+  }, [tenant?.id, clients.length]);
   const openNew = () => { setEditing(null); setForm(emptyForm); setTouched({}); setOpen(true); };
   const openEdit = (c: Client) => {
     setEditing(c);
@@ -206,6 +220,10 @@ export default function Clients() {
     const phoneDigits = form.phone.replace(/\D/g, "");
     if (phoneDigits.length > 0 && phoneDigits.length < 10) { toast.error("Telefone deve ter pelo menos 10 dígitos"); return; }
 
+    if (liveDup) {
+      toast.error(`Já existe um cliente com esse ${liveDup.by}: ${liveDup.client.name}.`, { action: { label: "Abrir", onClick: () => openEdit(liveDup.client) } });
+      return;
+    }
     setLoading(true);
     try {
       const payload = {
@@ -291,6 +309,19 @@ export default function Clients() {
         </button>
       </div>
 
+      {dupCount > 0 && (
+        <button type="button" onClick={() => setMergeOpen(true)} className="flex w-full items-center gap-3 rounded-[20px] border p-3 text-left transition hover:-translate-y-0.5"
+                style={{ borderColor: "color-mix(in oklab, var(--fc-receivable) 35%, transparent)", background: "color-mix(in oklab, var(--fc-receivable) 8%, transparent)" }}>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl" style={{ background: "var(--fc-surface)", color: "var(--fc-receivable)" }}><GitMerge size={18} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-bold" style={{ color: "var(--fc-text-900)" }}>{dupCount === 1 ? "1 cliente parece estar repetido" : `${dupCount} clientes parecem estar repetidos`}</span>
+            <span className="block text-[12.5px]" style={{ color: "var(--fc-text-500)" }}>Mesmo nome em mais de um cadastro. Toque para conferir e juntar.</span>
+          </span>
+          <span className="shrink-0 text-[13px] font-bold" style={{ color: "var(--fc-primary)" }}>Conferir</span>
+        </button>
+      )}
+
+      <MergeClientsSheet open={mergeOpen} onClose={() => setMergeOpen(false)} onMerged={load} />
       {/* Resumo (toca para filtrar) */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {periodTiles.map((t, i) => {
@@ -434,6 +465,13 @@ export default function Clients() {
                   <Input value={form.phone} onChange={(e) => set("phone", phoneMask(e.target.value))} placeholder="(00) 00000-0000" maxLength={15} className="rounded-lg tabular-nums" />
                 </div>
               </div>
+              {liveDup && (
+                <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border p-3 text-[13px]" style={{ borderColor: "color-mix(in oklab, var(--fc-receivable) 35%, transparent)", background: "color-mix(in oklab, var(--fc-receivable) 8%, transparent)", color: "var(--fc-text-900)" }}>
+                  <Copy size={15} style={{ color: "var(--fc-receivable)" }} />
+                  <span className="min-w-0 flex-1">Já existe um cliente com esse {liveDup.by}: <b>{liveDup.client.name}</b>.</span>
+                  <button type="button" onClick={() => openEdit(liveDup.client)} className="rounded-full px-3 py-1.5 text-[12.5px] font-bold" style={{ background: "var(--fc-surface)", color: "var(--fc-primary)" }}>Abrir cadastro</button>
+                </div>
+              )}
               <div className="grid gap-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">Origem do lead</Label>
                 <Select value={form.utmSource} onValueChange={(v) => set("utmSource", v)}>
