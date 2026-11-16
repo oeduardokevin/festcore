@@ -9,6 +9,7 @@ import { getAttribution } from "@/lib/attribution";
 import { trackTrialStart } from "@/lib/metaPixel";
 import AuthShowcase from "@/components/auth/AuthShowcase";
 import { AuthField, PasswordField, PrimaryButton } from "@/components/auth/AuthFields";
+import { OtpInput } from "@/components/auth/OtpInput";
 
 // Cadastro de alta conversão: só o essencial, em 2 passos.
 // Passo 1: nome, e-mail e senha. Passo 2: nome do espaço, WhatsApp e cidade/UF.
@@ -67,6 +68,9 @@ export default function RegisterCompany() {
   const [loadingText, setLoadingText] = useState("");
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [codeLoading, setCodeLoading] = useState(false);
   const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle");
   const lastSubmit = useRef(0);
 
@@ -185,6 +189,26 @@ export default function RegisterCompany() {
     }
   };
 
+  // Alternativa ao botão do e-mail: código de 6 dígitos
+  const confirmWithCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sentTo || code.length < 6) { setCodeError("Digite o código de 6 dígitos que chegou no e-mail."); return; }
+    setCodeLoading(true);
+    setCodeError("");
+    try {
+      const { error: otpError } = await supabase.auth.verifyOtp({ email: sentTo, token: code, type: "signup" });
+      if (otpError) { setCodeError("Código inválido ou vencido. Confira os números ou peça um novo e-mail."); return; }
+      const { data: slug, error: rpcError } = await (supabase as any).rpc("complete_signup", { p_company: null });
+      if (rpcError || !slug) { setCodeError("E-mail confirmado, mas não foi possível preparar o espaço. Entre pelo login."); return; }
+      localStorage.setItem("tenant_slug", slug);
+      window.location.href = `/${slug}/dashboard`;
+    } catch {
+      setCodeError("Não foi possível confirmar agora. Tente de novo.");
+    } finally {
+      setCodeLoading(false);
+    }
+  };
+
   const resend = async () => {
     if (!sentTo) return;
     setResendState("sending");
@@ -223,9 +247,14 @@ export default function RegisterCompany() {
                 <span className="flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: "#F4F3FF", color: "#5B50F0" }}><MailCheck size={26} /></span>
                 <h1 className="mt-5 text-[28px] font-extrabold tracking-tight" style={{ color: "#101828" }}>Falta só confirmar o e-mail</h1>
                 <p className="mt-2 text-[15px] leading-relaxed" style={{ color: "#667085" }}>
-                  Enviamos um link para <b style={{ color: "#101828" }}>{sentTo}</b>. Abra o e-mail e toque em <b>Confirmar</b>: o seu espaço fica pronto na hora e o teste grátis de 7 dias começa.
+                  Enviamos um e-mail para <b style={{ color: "#101828" }}>{sentTo}</b>. Toque em <b>Confirmar meu e-mail</b> ou digite o código abaixo: o seu espaço fica pronto na hora e o teste grátis de 7 dias começa.
                 </p>
-                <div className="mt-6 space-y-3">
+                <form onSubmit={confirmWithCode} className="mt-6 space-y-3" noValidate>
+                  <OtpInput value={code} onChange={(v) => { setCode(v); setCodeError(""); }} label="Ou digite o código do e-mail" />
+                  {codeError && <p role="alert" className="rounded-2xl px-4 py-3 text-[13.5px] font-medium" style={{ background: "#FEF3F2", color: "#B42318" }}>{codeError}</p>}
+                  <PrimaryButton type="submit" loading={codeLoading} disabled={code.length < 6}>{codeLoading ? "Confirmando..." : "Confirmar com o código"}</PrimaryButton>
+                </form>
+                <div className="mt-3 space-y-3">
                   {mailApp && (
                     <a href={mailApp.href} target="_blank" rel="noopener noreferrer"
                        className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold text-white"

@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Mail, Lock, ArrowLeft, ArrowRight, MailCheck, Sparkles, CalendarDays, FileSignature, QrCode } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getSafeErrorMessage } from "@/lib/errorSanitizer";
 import AuthShowcase from "@/components/auth/AuthShowcase";
-import { AuthField, PasswordField, PrimaryButton } from "@/components/auth/AuthFields";
+import { AuthField, PasswordField, PrimaryButton, passwordStrength } from "@/components/auth/AuthFields";
+import { OtpInput } from "@/components/auth/OtpInput";
 import { showSplash } from "@/lib/pwa";
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
@@ -29,8 +30,37 @@ export default function Auth() {
   const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>({});
   const [resetEmail, setResetEmail] = useState("");
   const [resetSent, setResetSent] = useState(false);
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const codeChecked = useRef(false);
 
   const emailError = touched.email && email && !isEmail(email) ? "Digite um e-mail válido, como nome@email.com" : "";
+
+  const goAfterAuth = async (user: { id: string } | null | undefined) => {
+    if (!user) { navigate("/cadastro"); return; }
+    const { data: adminData } = await (supabase as any)
+      .from("platform_admins").select("id").eq("user_id", user.id).maybeSingle();
+    if (adminData) { showSplash(); navigate("/admin"); return; }
+
+    const { data: membership } = await (supabase as any)
+      .from("tenant_members")
+      .select("tenant_id, tenants(slug)")
+      .eq("user_id", user.id)
+      .eq("is_active", true)
+      .limit(1)
+      .maybeSingle();
+
+    let tenantSlug = (membership as any)?.tenants?.slug;
+    if (!tenantSlug) {
+      // Convite aceito por e-mail ou cadastro com confirmação: conclui agora
+      const { data: createdSlug } = await (supabase as any).rpc("complete_signup", { p_company: null });
+      tenantSlug = createdSlug || null;
+    }
+    if (!tenantSlug) { navigate("/cadastro"); return; }
+    localStorage.setItem("tenant_slug", tenantSlug);
+    showSplash();
+    navigate(`/${tenantSlug}/dashboard`);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,31 +78,7 @@ export default function Auth() {
       const { data: authData, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
       window.clearTimeout(safetyTimer);
-      const user = authData?.user;
-      if (!user) { navigate("/cadastro"); return; }
-
-      const { data: adminData } = await (supabase as any)
-        .from("platform_admins").select("id").eq("user_id", user.id).maybeSingle();
-      if (adminData) { showSplash(); navigate("/admin"); return; }
-
-      const { data: membership } = await (supabase as any)
-        .from("tenant_members")
-        .select("tenant_id, tenants(slug)")
-        .eq("user_id", user.id)
-        .eq("is_active", true)
-        .limit(1)
-        .maybeSingle();
-
-      let tenantSlug = (membership as any)?.tenants?.slug;
-      if (!tenantSlug) {
-        // Convite aceito por e-mail ou cadastro com confirmação: conclui agora
-        const { data: createdSlug } = await (supabase as any).rpc("complete_signup", { p_company: null });
-        tenantSlug = createdSlug || null;
-      }
-      if (!tenantSlug) { navigate("/cadastro"); return; }
-      localStorage.setItem("tenant_slug", tenantSlug);
-      showSplash();
-      navigate(`/${tenantSlug}/dashboard`);
+      await goAfterAuth(authData?.user);
     } catch (err: any) {
       window.clearTimeout(safetyTimer);
       setError(loginErrorMessage(err));
@@ -91,9 +97,34 @@ export default function Auth() {
         redirectTo: `${window.location.origin}/redefinir-senha`,
       });
       if (error) throw error;
-      setResetSent(true);
+      codeChecked.current = false; setResetCode(""); setNewPassword(""); setResetSent(true);
     } catch (err: any) {
       setError(loginErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Alternativa ao link: código de 6 dígitos do e-mail + senha nova na mesma tela
+  const handleResetWithCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (resetCode.length < 6) { setError("Digite o código de 6 dígitos que chegou no e-mail."); return; }
+    if (newPassword.length < 8) { setError("A senha precisa ter pelo menos 8 caracteres."); return; }
+    setLoading(true);
+    setError("");
+    try {
+      if (!codeChecked.current) {
+        const { error: otpError } = await supabase.auth.verifyOtp({ email: resetEmail.trim(), token: resetCode, type: "recovery" });
+        if (otpError) throw new Error("code");
+        codeChecked.current = true;
+      }
+      const { data, error: upError } = await supabase.auth.updateUser({ password: newPassword, data: { must_change_password: false } });
+      if (upError) throw upError;
+      await goAfterAuth(data?.user);
+    } catch (err: any) {
+      setError(err?.message === "code"
+        ? "Código inválido ou vencido. Confira os números ou peça um novo e-mail."
+        : loginErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -194,9 +225,19 @@ export default function Auth() {
                       </span>
                       <h1 className="mt-5 text-[26px] font-extrabold tracking-tight" style={{ color: "#101828" }}>Confira seu e-mail</h1>
                       <p className="mt-2 text-[15px] leading-relaxed" style={{ color: "#667085" }}>
-                        Enviamos um link para <b style={{ color: "#101828" }}>{resetEmail}</b>. Abra o e-mail e toque em "Redefinir senha" para criar uma senha nova.
+                        Enviamos um e-mail para <b style={{ color: "#101828" }}>{resetEmail}</b>. Toque em "Redefinir senha" no e-mail, ou use o código de 6 dígitos abaixo.
                       </p>
-                      <p className="mt-3 text-[13px]" style={{ color: "#98A2B3" }}>Não chegou? Olhe a caixa de spam ou promoções.</p>
+                      <form onSubmit={handleResetWithCode} className="mt-7 space-y-4" noValidate>
+                        <p className="text-[13.5px] font-semibold" style={{ color: "#344054" }}>Prefere usar o código? Digite aqui:</p>
+                        <OtpInput value={resetCode} onChange={(v) => { setResetCode(v); setError(""); }} />
+                        <PasswordField label="Senha nova" icon={Lock} autoComplete="new-password" placeholder="Pelo menos 8 caracteres" showStrength
+                                       value={newPassword} onChange={(e) => { setNewPassword(e.target.value); setError(""); }} />
+                        {error && <p role="alert" className="rounded-2xl px-4 py-3 text-[13.5px] font-medium" style={{ background: "#FEF3F2", color: "#B42318" }}>{error}</p>}
+                        <PrimaryButton type="submit" loading={loading} disabled={resetCode.length < 6 || passwordStrength(newPassword).score < 1}>
+                          {loading ? "Salvando..." : "Salvar senha nova"}
+                        </PrimaryButton>
+                      </form>
+                      <p className="mt-4 text-[13px]" style={{ color: "#98A2B3" }}>Não chegou? Olhe a caixa de spam ou promoções.</p>
                       <button type="button" onClick={() => setResetSent(false)} className="mt-6 text-[14px] font-semibold" style={{ color: "#5B50F0" }}>
                         Enviar de novo
                       </button>
@@ -204,12 +245,12 @@ export default function Auth() {
                   ) : (
                     <>
                       <h1 className="text-[26px] font-extrabold tracking-tight" style={{ color: "#101828" }}>Esqueceu a senha?</h1>
-                      <p className="mt-1.5 text-[15px]" style={{ color: "#667085" }}>Sem problema. Digite o e-mail da sua conta e enviaremos um link para criar uma senha nova.</p>
+                      <p className="mt-1.5 text-[15px]" style={{ color: "#667085" }}>Sem problema. Digite o e-mail da sua conta e enviaremos um e-mail com um botão e um código para criar uma senha nova.</p>
                       <form onSubmit={handleResetPassword} className="mt-8 space-y-5" noValidate>
                         <AuthField label="E-mail" icon={Mail} type="email" inputMode="email" autoComplete="email" autoFocus
                                    placeholder="seu@email.com" value={resetEmail} onChange={(e) => { setResetEmail(e.target.value); setError(""); }} />
                         {error && <p role="alert" className="rounded-2xl px-4 py-3 text-[13.5px] font-medium" style={{ background: "#FEF3F2", color: "#B42318" }}>{error}</p>}
-                        <PrimaryButton type="submit" loading={loading}>{loading ? "Enviando..." : "Enviar link"}</PrimaryButton>
+                        <PrimaryButton type="submit" loading={loading}>{loading ? "Enviando..." : "Enviar e-mail"}</PrimaryButton>
                       </form>
                     </>
                   )}
