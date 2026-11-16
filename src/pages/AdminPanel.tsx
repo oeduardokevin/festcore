@@ -6,6 +6,10 @@ import StripeSetupCard from '@/components/admin/StripeSetupCard';
 import AdminPayments, { Avatar } from './admin/AdminPayments';
 import AdminHome from './admin/AdminHome';
 import AdminSiteMetrics from './admin/AdminSiteMetrics';
+import CommandCenter from './admin/hq/CommandCenter';
+import Finance from './admin/hq/Finance';
+import Goals from './admin/hq/Goals';
+import Agents from './admin/hq/Agents';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTenant } from '@/contexts/TenantContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -15,6 +19,7 @@ import {
   DollarSign, Plus, Trash2, ChevronDown,
   CheckCircle2, AlertTriangle, XCircle,
   Edit2, Eye, X, Save, ArrowLeft, BarChart3, MoreHorizontal, ChevronRight, Search, MapPin, Phone, Mail, Navigation, RefreshCw,
+  Gauge, Wallet, Target, Bot,
 } from 'lucide-react';
 import { FestCoreLogo } from '@/components/ui/fc-components';
 import { Sheet } from '@/components/kit/Sheet';
@@ -69,13 +74,19 @@ interface SystemFeature {
   sort_order: number;
 }
 
-type AdminTab = 'overview' | 'metrics' | 'map' | 'companies' | 'plans' | 'payments' | 'support' | 'settings';
-const TAB_IDS: AdminTab[] = ['overview', 'metrics', 'map', 'companies', 'plans', 'payments', 'support', 'settings'];
+type AdminTab = 'command' | 'finance' | 'goals' | 'agents' | 'overview' | 'metrics' | 'map' | 'companies' | 'plans' | 'payments' | 'support' | 'settings';
+const TAB_IDS: AdminTab[] = ['command', 'finance', 'goals', 'agents', 'overview', 'metrics', 'map', 'companies', 'plans', 'payments', 'support', 'settings'];
 
 type AdminNavItem = { id: AdminTab; label: string; short?: string; hint: string; icon: any };
 const NAV: { group: string; items: AdminNavItem[] }[] = [
-  { group: 'Painel', items: [
-    { id: 'overview', label: 'Visão geral', short: 'Início', hint: 'Receita, cadastros e o que precisa de atenção', icon: LayoutDashboard },
+  { group: 'Central do CEO', items: [
+    { id: 'command', label: 'Central de comando', short: 'Comando', hint: 'Saúde da empresa, alertas e o que fazer hoje', icon: Gauge },
+    { id: 'finance', label: 'Financeiro', hint: 'Receitas, despesas, caixa, indicadores e projeções', icon: Wallet },
+    { id: 'goals', label: 'Metas', hint: 'Metas, marcos de clientes e plano de execução', icon: Target },
+    { id: 'agents', label: 'Agentes de IA', short: 'Agentes', hint: 'CEO Copilot, especialistas, tarefas e aprovações', icon: Bot },
+  ] },
+  { group: 'Plataforma', items: [
+    { id: 'overview', label: 'Visão da plataforma', short: 'Plataforma', hint: 'Cadastros, testes e pagamentos das empresas', icon: LayoutDashboard },
     { id: 'metrics', label: 'Métricas do site', short: 'Métricas', hint: 'Visitas e cadastros vindos de festcore.com.br', icon: BarChart3 },
   ] },
   { group: 'Clientes', items: [
@@ -92,7 +103,7 @@ const NAV: { group: string; items: AdminNavItem[] }[] = [
   ] },
 ];
 const ALL_ITEMS = NAV.flatMap((g) => g.items);
-const MOBILE_MAIN: AdminTab[] = ['overview', 'companies', 'metrics', 'support'];
+const MOBILE_MAIN: AdminTab[] = ['command', 'finance', 'agents', 'support'];
 
 // ── Componente principal ───────────────────────────────────
 export default function AdminPanel() {
@@ -101,7 +112,9 @@ export default function AdminPanel() {
   const reduce = useReducedMotion();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') as AdminTab;
-  const [activeTab, setActiveTabState] = useState<AdminTab>(TAB_IDS.includes(initialTab) ? initialTab : 'overview');
+  const [activeTab, setActiveTabState] = useState<AdminTab>(TAB_IDS.includes(initialTab) ? initialTab : 'command');
+  // Pergunta enviada da central de comando/metas para o chat dos agentes
+  const [agentSeed, setAgentSeed] = useState<{ q?: string; agent?: string; n: number } | undefined>();
   const [moreOpen, setMoreOpen] = useState(false);
   const setActiveTab = (t: AdminTab) => {
     setActiveTabState(t); setMoreOpen(false);
@@ -302,6 +315,10 @@ export default function AdminPanel() {
           ) : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={activeTab} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0 }} transition={{ duration: 0.18 }}>
+                {activeTab === 'command'   && <CommandCenter me={me?.name} onGo={(t) => setActiveTab(t as AdminTab)} onAsk={(q, agent) => { setAgentSeed({ q: q || undefined, agent, n: Date.now() }); setActiveTab('agents'); }} />}
+                {activeTab === 'finance'   && <Finance />}
+                {activeTab === 'goals'     && <Goals onAsk={(q, agent) => { setAgentSeed({ q, agent, n: Date.now() }); setActiveTab('agents'); }} />}
+                {activeTab === 'agents'    && <Agents initial={agentSeed} />}
                 {activeTab === 'overview'  && <AdminHome tenants={tenants as any} plans={plans as any} onGo={(t) => setActiveTab(t as AdminTab)} me={me?.name} unread={support.unread} />}
                 {activeTab === 'metrics'   && <AdminSiteMetrics />}
                 {activeTab === 'map'       && <AdminMap tenants={tenants} onRefresh={refreshData} />}

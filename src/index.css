@@ -826,3 +826,25 @@ input[type="datetime-local"] {
   background-color: color-mix(in oklab, var(--fc-text-500) 7%, transparent) !important;
   background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--fc-text-500) 16%, transparent) 0 2px, transparent 2px 9px) !important;
 }
+
+/* Central do CEO: campos de formulário */
+.hq-input {
+  border-radius: 12px;
+  border: 1px solid var(--fc-border);
+  background: var(--fc-surface);
+  color: var(--fc-text-900);
+  padding: 0 .85rem;
+  font-size: 15px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.hq-input:focus { outline: none; border-color: var(--fc-primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--fc-primary) 18%, transparent); }
+.hq-input::placeholder { color: var(--fc-text-300); }
+.hq-command-hero {
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--fc-primary) 38%, transparent) 0%, transparent 55%),
+    radial-gradient(90% 120% at 100% 100%, color-mix(in oklab, #7A5AF8 30%, transparent) 0%, transparent 60%),
+    #12122a;
+  color: #fff;
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
