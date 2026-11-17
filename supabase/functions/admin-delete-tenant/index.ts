@@ -18,10 +18,34 @@ function json(body: Record<string, unknown>, status = 200) {
   });
 }
 
-function isIgnorableDeleteError(error: { code?: string; message?: string } | null) {
+/** Tabela que não existe (ou coluna que não existe) não é problema: segue a limpeza. */
+function isMissingTable(error: { code?: string; message?: string } | null) {
   if (!error) return true;
   return ["PGRST106", "PGRST204", "PGRST205", "42P01", "42703"].includes(error.code ?? "");
 }
+
+// Todas as tabelas com tenant_id. Tabela nova do sistema precisa entrar aqui
+// para que a exclusão da empresa continue limpando tudo.
+const TENANT_TABLES = [
+  "ai_usage", "billing_events", "billing_refunds", "booking_schedule_settings",
+  "budget_items", "budget_logs", "budget_items_catalog", "budgets",
+  "cash_balance_adjustments", "clients", "company_settings", "contract_signatures",
+  "contracts", "daily_whatsapp_contacts", "date_blocks", "documents",
+  "employee_payments", "employees", "event_checkouts", "expenses",
+  "google_settings", "google_sync_logs", "hq_prospects", "hq_revenue_entries",
+  "hq_subscription_events", "key_delivery_terms", "lead_status_history", "leads",
+  "legal_acceptances", "manual_entries", "mercado_pago_settings", "meta_event_logs",
+  "meta_pixel_settings", "mp_oauth_states", "mp_payment_logs", "notification_preferences",
+  "payment_proofs", "payments", "pipeline_stages", "pix_settings", "push_subscriptions",
+  "signature_audit_logs", "site_events", "site_sessions", "stage_automation_rules",
+  "support_messages", "support_tickets", "tenant_backups", "tenant_invites",
+  "tenant_onboarding", "visits", "whatsapp_connection", "whatsapp_logs",
+  "whatsapp_messages", "whatsapp_templates",
+  // por último: outras tabelas apontam para estes registros
+  "tenant_members",
+];
+
+const STORAGE_BUCKETS = ["tenant-assets", "documents", "site-media", "payment-proofs", "support"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -42,6 +66,9 @@ Deno.serve(async (req) => {
   if (!tenantId) {
     return json({ error: "tenantId é obrigatório" }, 400);
   }
+  // Por padrão a conta de login de quem só usava esta empresa também sai,
+  // para o e-mail voltar a ficar livre para um novo cadastro.
+  const keepLogins = body.keepLogins === true;
 
   const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: authHeader } },
@@ -59,10 +86,7 @@ Deno.serve(async (req) => {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (adminError) {
-    return json({ error: adminError.message }, 500);
-  }
-
+  if (adminError) return json({ error: adminError.message }, 500);
   if (!platformAdmin) {
     return json({ error: "Apenas administradores da plataforma podem excluir empresas" }, 403);
   }
@@ -73,84 +97,81 @@ Deno.serve(async (req) => {
     .eq("id", tenantId)
     .maybeSingle();
 
-  if (tenantError) {
-    return json({ error: tenantError.message }, 500);
-  }
-
-  if (!tenant) {
-    return json({ success: true, alreadyDeleted: true });
-  }
-
-  const deleteBy = async (table: string, column: string, value: string | string[]) => {
-    const query = adminClient.from(table).delete();
-    const { error } = Array.isArray(value)
-      ? await query.in(column, value)
-      : await query.eq(column, value);
-
-    if (error && !isIgnorableDeleteError(error)) {
-      throw new Error(`${table}: ${error.message}`);
-    }
-  };
+  if (tenantError) return json({ error: tenantError.message }, 500);
+  if (!tenant) return json({ success: true, alreadyDeleted: true });
 
   try {
-    const { data: budgets } = await adminClient
-      .from("budgets")
-      .select("id")
+    // Quem usava a empresa, antes de apagar os vínculos.
+    const { data: members } = await adminClient
+      .from("tenant_members")
+      .select("user_id")
       .eq("tenant_id", tenantId);
-    const budgetIds = (budgets ?? []).map((budget: { id: string }) => budget.id);
+    const memberIds = [...new Set((members ?? []).map((m: { user_id: string }) => m.user_id).filter(Boolean))];
 
-    if (budgetIds.length > 0) {
-      await deleteBy("budget_items", "budget_id", budgetIds);
-      await deleteBy("budget_logs", "budget_id", budgetIds);
+    // Limpa tabela por tabela. Quem falhar por depender de outra volta na rodada seguinte.
+    let pending = [...TENANT_TABLES];
+    let lastError = "";
+    for (let round = 0; round < 4 && pending.length > 0; round++) {
+      const failed: string[] = [];
+      for (const table of pending) {
+        const { error } = await adminClient.from(table).delete().eq("tenant_id", tenantId);
+        if (error && !isMissingTable(error)) {
+          failed.push(table);
+          lastError = `${table}: ${error.message}`;
+        }
+      }
+      pending = failed;
+    }
+    if (pending.length > 0) {
+      throw new Error(`Não deu para limpar ${pending.join(", ")}. ${lastError}`);
     }
 
-    const { data: contracts } = await adminClient
-      .from("contracts")
-      .select("id")
-      .eq("tenant_id", tenantId);
-    const contractIds = (contracts ?? []).map((contract: { id: string }) => contract.id);
-
-    if (contractIds.length > 0) {
-      await deleteBy("contract_signatures", "contract_id", contractIds);
-      await deleteBy("signature_audit_logs", "contract_id", contractIds);
-      await deleteBy("event_checkouts", "contract_id", contractIds);
+    // Arquivos da empresa (logo, fotos do site, documentos, comprovantes).
+    let filesRemoved = 0;
+    for (const bucket of STORAGE_BUCKETS) {
+      const { data: files } = await adminClient.storage.from(bucket).list(tenantId, { limit: 1000 });
+      const paths = (files ?? []).map((f: { name: string }) => `${tenantId}/${f.name}`);
+      if (paths.length > 0) {
+        const { error } = await adminClient.storage.from(bucket).remove(paths);
+        if (!error) filesRemoved += paths.length;
+      }
     }
 
-    const tenantScopedTables = [
-      "payment_proofs",
-      "booking_schedule_settings",
-      "budget_items_catalog",
-      "budgets",
-      "daily_whatsapp_contacts",
-      "documents",
-      "employee_payments",
-      "employees",
-      "expenses",
-      "manual_entries",
-      "payments",
-      "pix_settings",
-      "visits",
-      "contracts",
-      "clients",
-      "company_settings",
-      "tenant_onboarding",
-      "tenant_members",
-    ];
+    const { error: deleteTenantError } = await adminClient.from("tenants").delete().eq("id", tenantId);
+    if (deleteTenantError) throw new Error(`tenants: ${deleteTenantError.message}`);
 
-    for (const table of tenantScopedTables) {
-      await deleteBy(table, "tenant_id", tenantId);
+    // Contas de login: só saem se não usavam nenhuma outra empresa e não são admin da plataforma.
+    const deletedLogins: string[] = [];
+    const keptLogins: string[] = [];
+    if (!keepLogins) {
+      for (const userId of memberIds) {
+        const { count: otherTenants } = await adminClient
+          .from("tenant_members")
+          .select("tenant_id", { count: "exact", head: true })
+          .eq("user_id", userId);
+        const { data: isAdmin } = await adminClient
+          .from("platform_admins")
+          .select("id")
+          .eq("user_id", userId)
+          .maybeSingle();
+
+        if ((otherTenants ?? 0) > 0 || isAdmin || userId === user.id) {
+          keptLogins.push(userId);
+          continue;
+        }
+        const { error } = await adminClient.auth.admin.deleteUser(userId);
+        if (error) keptLogins.push(userId);
+        else deletedLogins.push(userId);
+      }
     }
 
-    const { error: deleteTenantError } = await adminClient
-      .from("tenants")
-      .delete()
-      .eq("id", tenantId);
-
-    if (deleteTenantError) {
-      throw new Error(`tenants: ${deleteTenantError.message}`);
-    }
-
-    return json({ success: true, deletedTenant: tenant });
+    return json({
+      success: true,
+      deletedTenant: tenant,
+      deletedLogins: deletedLogins.length,
+      keptLogins: keptLogins.length,
+      filesRemoved,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro desconhecido ao excluir empresa";
     return json({ error: message }, 500);

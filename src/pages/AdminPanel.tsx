@@ -619,6 +619,109 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
   );
 }
 
+// ── Contas de login sem empresa ────────────────────────────
+type OrphanAccount = { id: string; email: string; name: string; createdAt: string; lastSignInAt: string | null; confirmed: boolean };
+
+function OrphanAccounts({ refreshKey }: { refreshKey: number }) {
+  const [list, setList] = useState<OrphanAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [confirm, setConfirm] = useState<OrphanAccount | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    const { data, error: err } = await supabase.functions.invoke('admin-users', { body: { action: 'list' } });
+    if (err) setError('Não deu para ler as contas de login.');
+    else { setError(''); setList(((data as any)?.orphans || []) as OrphanAccount[]); }
+    setLoading(false);
+  };
+
+  useEffect(() => { void load(); }, [refreshKey]);
+
+  const remove = async (account: OrphanAccount) => {
+    setBusyId(account.id);
+    const { data, error: err } = await supabase.functions.invoke('admin-users', { body: { action: 'delete', userId: account.id } });
+    setConfirm(null);
+    setBusyId(null);
+    if (err || (data as any)?.error) {
+      setError((data as any)?.error || 'Não deu para excluir esta conta.');
+      return;
+    }
+    setList((prev) => prev.filter((a) => a.id !== account.id));
+  };
+
+  if (loading && list.length === 0 && !error) return null;
+
+  return (
+    <section className="fc-tile fc-rise">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Contas de login sem empresa</p>
+          <p className="mt-0.5 text-[13px]" style={{ color: 'var(--fc-text-500)' }}>
+            Cadastro que parou no meio ou empresa já excluída. Enquanto a conta existir, o e-mail não pode ser usado em um cadastro novo.
+          </p>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={loading}
+                className="inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold disabled:opacity-50"
+                style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)' }}>
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Atualizar
+        </button>
+      </div>
+
+      {error && <p className="mt-3 rounded-xl px-3 py-2 text-[13px]" style={{ background: '#FEF3F2', color: '#B42318' }}>{error}</p>}
+
+      {list.length === 0 ? (
+        <p className="mt-4 text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Nenhuma conta sobrando. Tudo certo.</p>
+      ) : (
+        <ul className="mt-3 divide-y" style={{ borderColor: 'var(--fc-line)' }}>
+          {list.map((account) => (
+            <li key={account.id} className="flex flex-wrap items-center gap-3 py-3">
+              <Avatar name={account.name || account.email || '?'} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{account.name || 'Sem nome'}</span>
+                <span className="block truncate text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
+                  {account.email} · criada em {new Date(account.createdAt).toLocaleDateString('pt-BR')}
+                  {account.confirmed ? '' : ' · e-mail não confirmado'}
+                </span>
+              </span>
+              <button type="button" onClick={() => setConfirm(account)} disabled={busyId === account.id}
+                      className="inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-[13px] font-bold disabled:opacity-50"
+                      style={{ background: '#FEF3F2', color: '#B42318' }}>
+                <Trash2 size={14} /> {busyId === account.id ? 'Excluindo…' : 'Excluir conta'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {confirm && (
+        <div className="fixed inset-0 z-[95] flex items-center justify-center p-4"
+             style={{ background: 'rgba(15,17,23,0.6)', backdropFilter: 'blur(6px)' }}>
+          <div className="w-full max-w-sm rounded-3xl bg-white p-7" style={{ boxShadow: '0 25px 60px rgba(0,0,0,0.2)' }}>
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: '#FFF1F3' }}>
+              <Trash2 size={26} color="#E11D48" />
+            </div>
+            <h3 className="mb-1 text-center text-lg font-extrabold" style={{ color: '#0F1117' }}>Excluir esta conta?</h3>
+            <p className="mb-6 text-center text-sm" style={{ color: '#667085' }}>
+              A conta <strong>{confirm.email}</strong> será apagada e o e-mail ficará livre para um cadastro novo. Não dá para desfazer.
+            </p>
+            <div className="flex gap-3">
+              <button onClick={() => setConfirm(null)} className="flex-1 rounded-xl border py-3 text-sm font-semibold"
+                      style={{ borderColor: '#EAECF0', color: '#667085' }}>Cancelar</button>
+              <button onClick={() => void remove(confirm)} disabled={!!busyId}
+                      className="flex-1 rounded-xl py-3 text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-50"
+                      style={{ background: 'linear-gradient(135deg, #E11D48, #BE123C)' }}>
+                {busyId ? 'Excluindo…' : 'Sim, excluir'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ── ABA: Empresas ──────────────────────────────────────────
 function AdminCompanies({
   tenants, plans, onRefresh,
@@ -826,6 +929,8 @@ function AdminCompanies({
         )}
       </section>
 
+      <OrphanAccounts refreshKey={tenants.length} />
+
       {confirmDelete && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4"
              style={{ background: 'rgba(15,17,23,0.6)', backdropFilter: 'blur(6px)' }}>
@@ -840,7 +945,8 @@ function AdminCompanies({
             </h3>
             <p className="text-sm text-center mb-6" style={{ color: '#667085' }}>
               Tem certeza que deseja excluir <strong>{confirmDelete.name}</strong>?
-              Esta ação remove a empresa do Supabase e não pode ser desfeita.
+              Saem os dados, os arquivos e também a conta de login de quem só usava
+              esta empresa — assim o e-mail fica livre de novo. Não dá para desfazer.
             </p>
             <div className="flex gap-3">
               <button
