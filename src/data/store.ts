@@ -22,7 +22,8 @@ export const getAuthContext = async (): Promise<{ userId: string; tenantId: stri
   if (tenantIds.length === 1) return { userId: user.id, tenantId: tenantIds[0] };
 
   // Resolve the active company from the CRM route when the user belongs to multiple companies.
-  const routeSlug = window.location.pathname.split('/').filter(Boolean)[0];
+  const pathSegments = window.location.pathname.split('/').filter(Boolean);
+  const storedSlug = localStorage.getItem('tenant_slug');
   const { data: tenants, error: tenantsError } = await (supabase as any)
     .from('tenants')
     .select('id, slug')
@@ -31,7 +32,8 @@ export const getAuthContext = async (): Promise<{ userId: string; tenantId: stri
     console.error('[store] getAuthContext tenant lookup error:', tenantsError);
     return { userId: user.id, tenantId: null };
   }
-  const selected = (tenants || []).find((tenant: { id: string; slug: string }) => tenant.slug === routeSlug);
+  const selected = (tenants || []).find((tenant: { id: string; slug: string }) => pathSegments.includes(tenant.slug))
+    || (tenants || []).find((tenant: { id: string; slug: string }) => tenant.slug === storedSlug);
   return { userId: user.id, tenantId: selected?.id ?? null };
 };
 
