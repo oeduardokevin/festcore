@@ -7,13 +7,32 @@ export const getAuthContext = async (): Promise<{ userId: string; tenantId: stri
   const { data: { session } } = await getSafeSession();
   const user = session?.user;
   if (!user) return null;
-  const { data } = await (supabase as any)
+  const { data: memberships, error } = await (supabase as any)
     .from('tenant_members')
     .select('tenant_id')
     .eq('user_id', user.id)
-    .eq('is_active', true)
-    .maybeSingle();
-  return { userId: user.id, tenantId: data?.tenant_id ?? null };
+    .eq('is_active', true);
+  if (error) {
+    console.error('[store] getAuthContext membership error:', error);
+    return { userId: user.id, tenantId: null };
+  }
+
+  const tenantIds = [...new Set((memberships || []).map((row: { tenant_id: string }) => row.tenant_id).filter(Boolean))];
+  if (tenantIds.length === 0) return { userId: user.id, tenantId: null };
+  if (tenantIds.length === 1) return { userId: user.id, tenantId: tenantIds[0] };
+
+  // Resolve the active company from the CRM route when the user belongs to multiple companies.
+  const routeSlug = window.location.pathname.split('/').filter(Boolean)[0];
+  const { data: tenants, error: tenantsError } = await (supabase as any)
+    .from('tenants')
+    .select('id, slug')
+    .in('id', tenantIds);
+  if (tenantsError) {
+    console.error('[store] getAuthContext tenant lookup error:', tenantsError);
+    return { userId: user.id, tenantId: null };
+  }
+  const selected = (tenants || []).find((tenant: { id: string; slug: string }) => tenant.slug === routeSlug);
+  return { userId: user.id, tenantId: selected?.id ?? null };
 };
 
 // CLIENTS
