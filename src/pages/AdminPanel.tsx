@@ -20,7 +20,7 @@ import {
   DollarSign, Plus, Trash2, ChevronDown,
   CheckCircle2, AlertTriangle, XCircle,
   Edit2, Eye, X, Save, ArrowLeft, BarChart3, MoreHorizontal, ChevronRight, Search, MapPin, Phone, Mail, Navigation, RefreshCw,
-  Gauge, Wallet, Target, Bot, Briefcase,
+  Gauge, Wallet, Target, Bot, Briefcase, MessageCircle,
 } from 'lucide-react';
 import { FestCoreLogo } from '@/components/ui/fc-components';
 import { Sheet } from '@/components/kit/Sheet';
@@ -620,7 +620,14 @@ function AdminMap({ tenants, onRefresh }: { tenants: Tenant[]; onRefresh: () => 
 }
 
 // ── Contas de login sem empresa ────────────────────────────
-type OrphanAccount = { id: string; email: string; name: string; createdAt: string; lastSignInAt: string | null; confirmed: boolean };
+type OrphanAccount = { id: string; email: string; name: string; phone?: string; company?: string; city?: string; state?: string; createdAt: string; lastSignInAt: string | null; confirmed: boolean };
+
+/** Link do WhatsApp a partir do telefone cadastrado (assume DDI 55). */
+const waLink = (phone?: string) => {
+  const d = String(phone || '').replace(/\D/g, '');
+  if (d.length < 10) return null;
+  return `https://wa.me/${d.startsWith('55') ? d : `55${d}`}`;
+};
 
 function OrphanAccounts({ refreshKey }: { refreshKey: number }) {
   const [list, setList] = useState<OrphanAccount[]>([]);
@@ -659,7 +666,7 @@ function OrphanAccounts({ refreshKey }: { refreshKey: number }) {
         <div>
           <p className="text-[16px] font-extrabold" style={{ color: 'var(--fc-text-900)' }}>Contas de login sem empresa</p>
           <p className="mt-0.5 text-[13px]" style={{ color: 'var(--fc-text-500)' }}>
-            Cadastro que parou no meio ou empresa já excluída. Enquanto a conta existir, o e-mail não pode ser usado em um cadastro novo.
+            Cadastro que parou no meio ou empresa já excluída. Dá para falar com a pessoa pelo WhatsApp; enquanto a conta existir, o e-mail não pode ser usado em um cadastro novo.
           </p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading}
@@ -679,17 +686,35 @@ function OrphanAccounts({ refreshKey }: { refreshKey: number }) {
             <li key={account.id} className="flex flex-wrap items-center gap-3 py-3">
               <Avatar name={account.name || account.email || '?'} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{account.name || 'Sem nome'}</span>
+                <span className="block truncate text-[14px] font-bold" style={{ color: 'var(--fc-text-900)' }}>
+                  {account.name || 'Sem nome'}
+                  {account.company ? <span className="font-semibold" style={{ color: 'var(--fc-text-500)' }}> · {account.company}</span> : null}
+                </span>
                 <span className="block truncate text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>
-                  {account.email} · criada em {new Date(account.createdAt).toLocaleDateString('pt-BR')}
+                  {account.email}
+                  {account.phone ? ` · ${account.phone}` : ' · sem telefone'}
+                  {account.city ? ` · ${account.city}${account.state ? `/${account.state}` : ''}` : ''}
+                </span>
+                <span className="block truncate text-[12px]" style={{ color: 'var(--fc-text-300, #98A2B3)' }}>
+                  Criada em {new Date(account.createdAt).toLocaleDateString('pt-BR')}
+                  {account.lastSignInAt ? ` · último acesso em ${new Date(account.lastSignInAt).toLocaleDateString('pt-BR')}` : ' · nunca entrou'}
                   {account.confirmed ? '' : ' · e-mail não confirmado'}
                 </span>
               </span>
-              <button type="button" onClick={() => setConfirm(account)} disabled={busyId === account.id}
-                      className="inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-[13px] font-bold disabled:opacity-50"
-                      style={{ background: '#FEF3F2', color: '#B42318' }}>
-                <Trash2 size={14} /> {busyId === account.id ? 'Excluindo…' : 'Excluir conta'}
-              </button>
+              <span className="flex items-center gap-2">
+                {waLink(account.phone) && (
+                  <a href={waLink(account.phone)!} target="_blank" rel="noopener noreferrer"
+                     className="inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-[13px] font-bold"
+                     style={{ background: 'color-mix(in oklab, var(--fc-income) 14%, transparent)', color: 'var(--fc-income)' }}>
+                    <MessageCircle size={14} /> Chamar
+                  </a>
+                )}
+                <button type="button" onClick={() => setConfirm(account)} disabled={busyId === account.id}
+                        className="inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-[13px] font-bold disabled:opacity-50"
+                        style={{ background: '#FEF3F2', color: '#B42318' }}>
+                  <Trash2 size={14} /> {busyId === account.id ? 'Excluindo…' : 'Excluir conta'}
+                </button>
+              </span>
             </li>
           ))}
         </ul>

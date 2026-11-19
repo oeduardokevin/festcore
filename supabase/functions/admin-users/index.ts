@@ -53,16 +53,27 @@ Deno.serve(async (req) => {
     const { data, error } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (error) return json({ error: error.message }, 500);
 
+    // O cadastro guarda empresa, telefone e cidade em pending_company ate a empresa existir.
+    type Meta = { full_name?: string; phone?: string; pending_company?: { name?: string; phone?: string; city?: string; state?: string } };
+
     const orphans = (data?.users ?? [])
       .filter((u) => !byUser.get(u.id) && !admins.has(u.id))
-      .map((u) => ({
-        id: u.id,
-        email: u.email ?? "",
-        name: (u.user_metadata as { full_name?: string } | null)?.full_name ?? "",
-        createdAt: u.created_at,
-        lastSignInAt: u.last_sign_in_at ?? null,
-        confirmed: Boolean(u.email_confirmed_at),
-      }))
+      .map((u) => {
+        const meta = (u.user_metadata ?? {}) as Meta;
+        const pending = meta.pending_company ?? {};
+        return {
+          id: u.id,
+          email: u.email ?? "",
+          name: meta.full_name ?? "",
+          phone: pending.phone ?? meta.phone ?? u.phone ?? "",
+          company: pending.name ?? "",
+          city: pending.city ?? "",
+          state: pending.state ?? "",
+          createdAt: u.created_at,
+          lastSignInAt: u.last_sign_in_at ?? null,
+          confirmed: Boolean(u.email_confirmed_at),
+        };
+      })
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
     return json({ orphans, total: data?.users?.length ?? 0 });
