@@ -11,6 +11,7 @@ import Finance from './admin/hq/Finance';
 import Goals from './admin/hq/Goals';
 import Agents from './admin/hq/Agents';
 import Sales from './admin/hq/Sales';
+import Marketing from './admin/hq/Marketing';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTenant } from '@/contexts/TenantContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -20,7 +21,7 @@ import {
   DollarSign, Plus, Trash2, ChevronDown,
   CheckCircle2, AlertTriangle, XCircle,
   Edit2, Eye, X, Save, ArrowLeft, BarChart3, MoreHorizontal, ChevronRight, Search, MapPin, Phone, Mail, Navigation, RefreshCw,
-  Gauge, Wallet, Target, Bot, Briefcase, MessageCircle,
+  Gauge, Wallet, Target, Bot, Briefcase, Megaphone, MessageCircle,
 } from 'lucide-react';
 import { FestCoreLogo } from '@/components/ui/fc-components';
 import { Sheet } from '@/components/kit/Sheet';
@@ -77,8 +78,8 @@ interface SystemFeature {
   sort_order: number;
 }
 
-type AdminTab = 'command' | 'finance' | 'goals' | 'sales' | 'agents' | 'overview' | 'metrics' | 'map' | 'companies' | 'plans' | 'payments' | 'support' | 'settings';
-const TAB_IDS: AdminTab[] = ['command', 'finance', 'goals', 'sales', 'agents', 'overview', 'metrics', 'map', 'companies', 'plans', 'payments', 'support', 'settings'];
+type AdminTab = 'command' | 'finance' | 'goals' | 'sales' | 'marketing' | 'agents' | 'overview' | 'metrics' | 'map' | 'companies' | 'plans' | 'payments' | 'support' | 'settings';
+const TAB_IDS: AdminTab[] = ['command', 'finance', 'goals', 'sales', 'marketing', 'agents', 'overview', 'metrics', 'map', 'companies', 'plans', 'payments', 'support', 'settings'];
 
 type AdminNavItem = { id: AdminTab; label: string; short?: string; hint: string; icon: any };
 const NAV: { group: string; items: AdminNavItem[] }[] = [
@@ -87,6 +88,7 @@ const NAV: { group: string; items: AdminNavItem[] }[] = [
     { id: 'finance', label: 'Financeiro', hint: 'Receitas, despesas, caixa, indicadores e projeções', icon: Wallet },
     { id: 'goals', label: 'Metas', hint: 'Metas, marcos de clientes e plano de execução', icon: Target },
     { id: 'sales', label: 'Comercial', hint: 'Prospecção, funil de vendas e pesquisas de mercado', icon: Briefcase },
+    { id: 'marketing', label: 'Marketing', hint: 'Contas de anúncios, campanhas e anúncios do Meta Ads', icon: Megaphone },
     { id: 'agents', label: 'Agentes de IA', short: 'Agentes', hint: 'CEO Copilot, especialistas, tarefas e aprovações', icon: Bot },
   ] },
   { group: 'Plataforma', items: [
@@ -323,6 +325,7 @@ export default function AdminPanel() {
                 {activeTab === 'finance'   && <Finance />}
                 {activeTab === 'goals'     && <Goals onAsk={(q, agent) => { setAgentSeed({ q, agent, n: Date.now() }); setActiveTab('agents'); }} />}
                 {activeTab === 'sales'     && <Sales onAsk={(q, agent) => { setAgentSeed({ q, agent, n: Date.now() }); setActiveTab('agents'); }} />}
+                {activeTab === 'marketing' && <Marketing />}
                 {activeTab === 'agents'    && <Agents initial={agentSeed} />}
                 {activeTab === 'overview'  && <AdminHome tenants={tenants as any} plans={plans as any} onGo={(t) => setActiveTab(t as AdminTab)} me={me?.name} unread={support.unread} />}
                 {activeTab === 'metrics'   && <AdminSiteMetrics />}

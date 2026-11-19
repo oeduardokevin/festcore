@@ -38,3 +38,6 @@ verify_jwt = false
 
 [functions.hq-copilot]
 verify_jwt = false
+
+[functions.hq-meta]
+verify_jwt = false
