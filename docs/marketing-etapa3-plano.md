@@ -1,6 +1,6 @@
 # Etapa 3 — Departamento de marketing, Meta Ads e Diretor de crescimento
 
-Análise de viabilidade e plano (16/11/2026). Nada desta etapa foi construído ainda.
+Análise de viabilidade e plano (16/11/2026). Situação atualizada em 19/11 no fim do documento.
 
 ## 1. Faz sentido para o FestCore?
 
@@ -67,3 +67,10 @@ Análise de viabilidade e plano (16/11/2026). Nada desta etapa foi construído a
 - **Etapa 4 — Multiagentes completos:** CMO (estratégia), Customer Success (sinais de uso e churn), Consultor de produto, Diretor de conteúdo completo, Analista de mercado com relatórios periódicos.
 - **Etapa 5 — Automação e escala:** agente executor no computador (híbrido com o app Claude, pasta autorizada), relatórios automáticos, reunião executiva semanal, alertas inteligentes, projeções.
 - **Missão comercial adiada:** pesquisa dos 100 espaços em Minas Gerais (adiada pelo CEO em 16/11 por consumo de tokens).
+
+## 7. Situação (19/11/2026)
+
+- **3A — feita em parte (outro chat, 16/11):** Pixel `2086619251973167` só na apresentação, com aviso de cookies; API de Conversões (`fc-capi`) com o mesmo `event_id`; StartTrial no cadastro; domínio verificado; campanha "Teste grátis 7 dias" em rascunho (conta act_1183871157633383). **Falta da 3A** (fazer no começo da 3C): guardar `utm_content`/`utm_term`/`fbclid`/ids de anúncio na medição própria, histórico de toques, ligação visitante → empresa no servidor, primeiro toque e último não direto, eventos de assinatura padronizados. Pendente do Eduardo: segredo `META_CAPI_TOKEN`.
+- **3B — construída (branch `central-marketing`), aguardando autorização para aplicar no banco e publicar:** tabelas `hq_ad_*` (token só no servidor), função `hq-meta` (login oficial da Meta ou token de usuário do sistema; escolha de portfólio/conta; sincronização incremental de conta, campanhas, conjuntos, anúncios e métricas diárias com retentativas e estados), sincronização automática a cada 2 h, gasto diário por campanha → despesa "Marketing — Tráfego Pago (Meta Ads)" sem duplicar (valor informado pela Meta), tela Marketing (Contas de anúncios, Campanhas, Conjuntos e anúncios, comparação, última sincronização). Testes: banco numa cópia local (sem duplicar, só atualiza quando muda), build e tela com dados de exemplo. **Não testado com a conta real** (precisa da autorização e das credenciais).
+- **Credenciais da Meta (escolher um):** `META_APP_ID` + `META_APP_SECRET` (login oficial; URL de retorno `https://rpaqfkwyzhekumpqmtfd.supabase.co/functions/v1/hq-meta`) **ou** `META_SYSTEM_TOKEN` (usuário do sistema com `ads_read` na conta "FestCore - Anúncios"; não expira). Opcional: `META_GRAPH_VERSION` (padrão v25.0).
+- Próximas: 3C (com o restante da 3A) → 3D → 3E → 3F; depois Etapas 4 e 5 e a pesquisa dos 100 espaços.
