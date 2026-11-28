@@ -1,0 +1,43 @@
+project_id = "rpaqfkwyzhekumpqmtfd"
+
+[functions.parse-contract-pdf]
+verify_jwt = false
+
+[functions.sign-contract]
+verify_jwt = false
+
+[functions.contract-public-access]
+verify_jwt = false
+
+[functions.parse-statement-pdf]
+verify_jwt = false
+
+[functions.google-oauth-callback]
+verify_jwt = false
+
+[functions.google-calendar-sync]
+verify_jwt = false
+
+[functions.public-booking]
+verify_jwt = false
+
+[functions.manage-push]
+verify_jwt = false
+
+[functions.meta-conversion]
+verify_jwt = false
+
+[functions.create-mp-checkout]
+verify_jwt = false
+
+[functions.mp-webhook]
+verify_jwt = false
+
+[functions.mp-test-connection]
+verify_jwt = false
+
+[functions.hq-copilot]
+verify_jwt = false
+
+[functions.hq-meta]
+verify_jwt = false

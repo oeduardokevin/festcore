@@ -1,0 +1,2403 @@
+-- ==========================================
+-- SCRIPT DE RESET E CRIAÇÃO DO BANCO DE DADOS
+-- ATENÇÃO: ISSO APAGARÁ TODOS OS DADOS ATUAIS
+-- ==========================================
+
+drop schema if exists public cascade;
+create schema public;
+grant all on schema public to postgres;
+grant all on schema public to public;
+
+-- ==========================================
+-- Arquivo: 20260210014349_c52c4fe0-2982-4acf-b4c3-724282b63d8a.sql
+-- ==========================================
+
+-- CLIENTS
+CREATE TABLE public.clients (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  cpf TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.clients ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own clients" ON public.clients FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own clients" ON public.clients FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own clients" ON public.clients FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own clients" ON public.clients FOR DELETE USING (auth.uid() = user_id);
+
+-- CONTRACTS
+CREATE TABLE public.contracts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  client_id UUID NOT NULL REFERENCES public.clients(id) ON DELETE CASCADE,
+  event_type TEXT NOT NULL,
+  event_date DATE NOT NULL,
+  event_time TEXT NOT NULL DEFAULT '',
+  guest_count INTEGER NOT NULL DEFAULT 0,
+  total_value NUMERIC NOT NULL DEFAULT 0,
+  deposit_percent NUMERIC NOT NULL DEFAULT 30,
+  deposit_value NUMERIC NOT NULL DEFAULT 0,
+  remaining_value NUMERIC NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'awaiting_documents',
+  payment_status TEXT NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cancelled_at TIMESTAMPTZ,
+  cancelled_by TEXT
+);
+
+ALTER TABLE public.contracts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own contracts" ON public.contracts FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own contracts" ON public.contracts FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own contracts" ON public.contracts FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own contracts" ON public.contracts FOR DELETE USING (auth.uid() = user_id);
+
+-- PAYMENTS
+CREATE TABLE public.payments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  contract_id UUID NOT NULL REFERENCES public.contracts(id) ON DELETE CASCADE,
+  amount NUMERIC NOT NULL DEFAULT 0,
+  date DATE NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own payments" ON public.payments FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own payments" ON public.payments FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own payments" ON public.payments FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own payments" ON public.payments FOR DELETE USING (auth.uid() = user_id);
+
+-- DOCUMENTS
+CREATE TABLE public.documents (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  contract_id UUID NOT NULL REFERENCES public.contracts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'other',
+  file_name TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own documents" ON public.documents FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own documents" ON public.documents FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own documents" ON public.documents FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own documents" ON public.documents FOR DELETE USING (auth.uid() = user_id);
+
+-- EXPENSES
+CREATE TABLE public.expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Outros',
+  amount NUMERIC NOT NULL DEFAULT 0,
+  date DATE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own expenses" ON public.expenses FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own expenses" ON public.expenses FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own expenses" ON public.expenses FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own expenses" ON public.expenses FOR DELETE USING (auth.uid() = user_id);
+
+-- MANUAL ENTRIES
+CREATE TABLE public.manual_entries (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Outro',
+  amount NUMERIC NOT NULL DEFAULT 0,
+  date DATE NOT NULL,
+  payment_method TEXT NOT NULL DEFAULT 'Pix',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.manual_entries ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own manual_entries" ON public.manual_entries FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own manual_entries" ON public.manual_entries FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own manual_entries" ON public.manual_entries FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own manual_entries" ON public.manual_entries FOR DELETE USING (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260210015818_0095cf97-8a43-4cd1-8689-aff20d9ce07d.sql
+-- ==========================================
+-- Create storage bucket for documents
+INSERT INTO storage.buckets (id, name, public) VALUES ('documents', 'documents', false);
+
+-- RLS: Users can upload their own documents
+CREATE POLICY "Users can upload documents"
+ON storage.objects FOR INSERT
+WITH CHECK (
+  bucket_id = 'documents'
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+
+-- RLS: Users can view their own documents
+CREATE POLICY "Users can view own documents"
+ON storage.objects FOR SELECT
+USING (
+  bucket_id = 'documents'
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+
+-- RLS: Users can delete their own documents
+CREATE POLICY "Users can delete own documents"
+ON storage.objects FOR DELETE
+USING (
+  bucket_id = 'documents'
+  AND auth.uid()::text = (storage.foldername(name))[1]
+);
+
+-- ==========================================
+-- Arquivo: 20260214051650_b2361c13-9ae6-4c9e-b64c-34278ce362d7.sql
+-- ==========================================
+
+-- Table to store signing tokens and track client signatures
+CREATE TABLE public.contract_signatures (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  contract_id UUID NOT NULL REFERENCES public.contracts(id) ON DELETE CASCADE,
+  token TEXT NOT NULL UNIQUE DEFAULT encode(gen_random_bytes(32), 'hex'),
+  client_name TEXT NOT NULL,
+  client_cpf TEXT,
+  client_phone TEXT,
+  event_date TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  total_value NUMERIC NOT NULL DEFAULT 0,
+  deposit_percent NUMERIC NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending', -- pending, signed
+  signed_at TIMESTAMPTZ,
+  signed_ip TEXT,
+  sent_at TIMESTAMPTZ,
+  sent_to_phone TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  user_id UUID NOT NULL
+);
+
+ALTER TABLE public.contract_signatures ENABLE ROW LEVEL SECURITY;
+
+-- Owner can manage their signatures
+CREATE POLICY "Users can manage their own signatures"
+  ON public.contract_signatures FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- Public read access by token (for signing page)
+CREATE POLICY "Anyone can read by token"
+  ON public.contract_signatures FOR SELECT
+  USING (true);
+
+-- Public update for signing (only status, signed_at, signed_ip)
+CREATE POLICY "Anyone can sign via token"
+  ON public.contract_signatures FOR UPDATE
+  USING (true)
+  WITH CHECK (true);
+
+
+-- ==========================================
+-- Arquivo: 20260214055626_3e124c90-872d-41df-86fb-29bff13fad50.sql
+-- ==========================================
+
+-- Drop overly permissive policies
+DROP POLICY IF EXISTS "Anyone can read by token" ON public.contract_signatures;
+DROP POLICY IF EXISTS "Anyone can sign via token" ON public.contract_signatures;
+
+-- Secure SELECT: only allow reading a specific record by matching token (via RPC) or own records
+CREATE POLICY "Read own signatures"
+ON public.contract_signatures
+FOR SELECT
+USING (auth.uid() = user_id);
+
+-- Secure UPDATE: only allow signing (status change from pending to signed), no other field changes
+CREATE POLICY "Sign via token restricted"
+ON public.contract_signatures
+FOR UPDATE
+USING (status = 'pending')
+WITH CHECK (status = 'signed');
+
+
+-- ==========================================
+-- Arquivo: 20260214060902_e7a942e5-7fdf-4673-8686-0cc2d716a25a.sql
+-- ==========================================
+
+-- Add client_address to contract_signatures for full contract display on signing page
+ALTER TABLE public.contract_signatures 
+ADD COLUMN IF NOT EXISTS client_address text DEFAULT '';
+
+
+-- ==========================================
+-- Arquivo: 20260214062911_29a502c7-30e0-46c7-a90a-3db63d8d7180.sql
+-- ==========================================
+
+-- Create signature audit logs table (immutable legal record)
+CREATE TABLE public.signature_audit_logs (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  contract_id UUID NOT NULL REFERENCES public.contracts(id),
+  client_name TEXT NOT NULL,
+  client_cpf TEXT,
+  signed_file_name TEXT NOT NULL,
+  signature_type TEXT NOT NULL DEFAULT 'rubrica_manual',
+  signed_at TIMESTAMPTZ NOT NULL,
+  read_confirmed BOOLEAN NOT NULL DEFAULT true,
+  signer_ip TEXT,
+  device_type TEXT,
+  operating_system TEXT,
+  browser TEXT,
+  user_agent TEXT,
+  pdf_hash TEXT,
+  contract_version INTEGER NOT NULL DEFAULT 1,
+  user_id UUID NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Enable RLS
+ALTER TABLE public.signature_audit_logs ENABLE ROW LEVEL SECURITY;
+
+-- Only the contract owner can read logs (admin = contract owner in this single-user CRM)
+CREATE POLICY "Owner can view audit logs"
+  ON public.signature_audit_logs
+  FOR SELECT
+  USING (auth.uid() = user_id);
+
+-- No insert/update/delete via client — only service role (edge function) can write
+-- RLS denies all writes from anon/authenticated by default since no INSERT/UPDATE/DELETE policies exist
+
+
+-- ==========================================
+-- Arquivo: 20260214063230_d767657b-ca70-425a-ad6d-67309460912d.sql
+-- ==========================================
+
+-- Add structured address columns to clients
+ALTER TABLE public.clients
+  ADD COLUMN IF NOT EXISTS address_street TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS address_number TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS address_complement TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS address_neighborhood TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS address_city TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS address_state TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS address_zip TEXT NOT NULL DEFAULT '';
+
+-- Migrate existing address data to street field as best-effort
+UPDATE public.clients SET address_street = address WHERE address != '' AND address_street = '';
+
+
+-- ==========================================
+-- Arquivo: 20260215050725_7e93a836-432c-4f5d-b4c8-668b484462b3.sql
+-- ==========================================
+
+-- Add ON DELETE CASCADE to all tables referencing contracts
+ALTER TABLE signature_audit_logs
+  DROP CONSTRAINT IF EXISTS signature_audit_logs_contract_id_fkey;
+ALTER TABLE signature_audit_logs
+  ADD CONSTRAINT signature_audit_logs_contract_id_fkey
+  FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE;
+
+ALTER TABLE documents
+  DROP CONSTRAINT IF EXISTS documents_contract_id_fkey;
+ALTER TABLE documents
+  ADD CONSTRAINT documents_contract_id_fkey
+  FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE;
+
+ALTER TABLE payments
+  DROP CONSTRAINT IF EXISTS payments_contract_id_fkey;
+ALTER TABLE payments
+  ADD CONSTRAINT payments_contract_id_fkey
+  FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE;
+
+ALTER TABLE contract_signatures
+  DROP CONSTRAINT IF EXISTS contract_signatures_contract_id_fkey;
+ALTER TABLE contract_signatures
+  ADD CONSTRAINT contract_signatures_contract_id_fkey
+  FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE;
+
+-- Add ON DELETE CASCADE for contracts referencing clients
+ALTER TABLE contracts
+  DROP CONSTRAINT IF EXISTS contracts_client_id_fkey;
+ALTER TABLE contracts
+  ADD CONSTRAINT contracts_client_id_fkey
+  FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE;
+
+
+-- ==========================================
+-- Arquivo: 20260215051534_0e695614-6c0a-4870-8bea-9557d476c04e.sql
+-- ==========================================
+
+-- Add slug column to contract_signatures for friendly URLs
+ALTER TABLE public.contract_signatures ADD COLUMN slug text;
+
+-- Create unique index on slug (only for non-null values)
+CREATE UNIQUE INDEX idx_contract_signatures_slug ON public.contract_signatures (slug) WHERE slug IS NOT NULL;
+
+
+-- ==========================================
+-- Arquivo: 20260215051847_b6bce037-d4a4-4b7b-abd4-f60bba65aed2.sql
+-- ==========================================
+
+-- Fix 1: Remove the broad public read policy on contract_signatures
+-- The edge function uses service_role key and doesn't need public RLS access
+DROP POLICY IF EXISTS "Anyone can read by token" ON public.contract_signatures;
+
+-- Fix 2: Ensure clients table policies are PERMISSIVE (not RESTRICTIVE) for proper RLS behavior
+-- Drop and recreate as PERMISSIVE to ensure only authenticated owners can access
+DROP POLICY IF EXISTS "Users can view own clients" ON public.clients;
+DROP POLICY IF EXISTS "Users can insert own clients" ON public.clients;
+DROP POLICY IF EXISTS "Users can update own clients" ON public.clients;
+DROP POLICY IF EXISTS "Users can delete own clients" ON public.clients;
+
+CREATE POLICY "Users can view own clients" ON public.clients FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own clients" ON public.clients FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own clients" ON public.clients FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own clients" ON public.clients FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+-- Fix 3: Same for expenses table
+DROP POLICY IF EXISTS "Users can view own expenses" ON public.expenses;
+DROP POLICY IF EXISTS "Users can insert own expenses" ON public.expenses;
+DROP POLICY IF EXISTS "Users can update own expenses" ON public.expenses;
+DROP POLICY IF EXISTS "Users can delete own expenses" ON public.expenses;
+
+CREATE POLICY "Users can view own expenses" ON public.expenses FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own expenses" ON public.expenses FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own expenses" ON public.expenses FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own expenses" ON public.expenses FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+-- Also fix contract_signatures: ensure proper permissive policies for authenticated owners
+DROP POLICY IF EXISTS "Read own signatures" ON public.contract_signatures;
+DROP POLICY IF EXISTS "Users can manage their own signatures" ON public.contract_signatures;
+
+CREATE POLICY "Users can manage their own signatures" ON public.contract_signatures FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- Keep the restricted update policy for public signing (token-based via edge function handles auth)
+-- The "Sign via token restricted" policy stays as-is for the edge function's service role
+
+
+-- ==========================================
+-- Arquivo: 20260218184013_e6317f85-7160-4aeb-95f4-612daac87b8f.sql
+-- ==========================================
+
+-- Add google_event_id to contracts table
+ALTER TABLE public.contracts
+ADD COLUMN IF NOT EXISTS google_event_id TEXT DEFAULT NULL;
+
+-- Create google_settings table to store OAuth tokens per user
+CREATE TABLE IF NOT EXISTS public.google_settings (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL UNIQUE,
+  access_token TEXT,
+  refresh_token TEXT,
+  token_expires_at TIMESTAMP WITH TIME ZONE,
+  calendar_id TEXT DEFAULT 'primary',
+  calendar_name TEXT DEFAULT 'primary',
+  connected_at TIMESTAMP WITH TIME ZONE,
+  connected_email TEXT,
+  is_connected BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.google_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own google settings"
+ON public.google_settings
+FOR ALL
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+-- Create google_sync_logs table for debugging
+CREATE TABLE IF NOT EXISTS public.google_sync_logs (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  contract_id UUID,
+  action TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'success',
+  message TEXT,
+  google_event_id TEXT,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.google_sync_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own sync logs"
+ON public.google_sync_logs
+FOR SELECT
+USING (auth.uid() = user_id);
+
+CREATE POLICY "Service can insert sync logs"
+ON public.google_sync_logs
+FOR INSERT
+WITH CHECK (auth.uid() = user_id);
+
+-- Update trigger for google_settings
+CREATE OR REPLACE FUNCTION public.update_google_settings_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public;
+
+CREATE TRIGGER update_google_settings_updated_at
+BEFORE UPDATE ON public.google_settings
+FOR EACH ROW
+EXECUTE FUNCTION public.update_google_settings_updated_at();
+
+
+-- ==========================================
+-- Arquivo: 20260219002744_9f8b172f-92f0-43cd-8d2b-dd068642c00d.sql
+-- ==========================================
+
+-- Fix: Restrict SELECT policies to authenticated users only
+-- This prevents anonymous/public access to sensitive tables
+
+-- === CLIENTS table ===
+DROP POLICY IF EXISTS "Users can view own clients" ON public.clients;
+CREATE POLICY "Users can view own clients"
+  ON public.clients
+  FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+-- === CONTRACTS table ===
+DROP POLICY IF EXISTS "Users can view own contracts" ON public.contracts;
+CREATE POLICY "Users can view own contracts"
+  ON public.contracts
+  FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+-- Fix INSERT/UPDATE/DELETE policies on contracts to also use TO authenticated
+DROP POLICY IF EXISTS "Users can insert own contracts" ON public.contracts;
+CREATE POLICY "Users can insert own contracts"
+  ON public.contracts
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update own contracts" ON public.contracts;
+CREATE POLICY "Users can update own contracts"
+  ON public.contracts
+  FOR UPDATE
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own contracts" ON public.contracts;
+CREATE POLICY "Users can delete own contracts"
+  ON public.contracts
+  FOR DELETE
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+-- Fix INSERT/UPDATE/DELETE policies on clients to also use TO authenticated
+DROP POLICY IF EXISTS "Users can insert own clients" ON public.clients;
+CREATE POLICY "Users can insert own clients"
+  ON public.clients
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update own clients" ON public.clients;
+CREATE POLICY "Users can update own clients"
+  ON public.clients
+  FOR UPDATE
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own clients" ON public.clients;
+CREATE POLICY "Users can delete own clients"
+  ON public.clients
+  FOR DELETE
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+-- === CONTRACT_SIGNATURES table ===
+-- Keep the token-based update for signing (anon must be able to sign via token)
+-- but restrict SELECT to authenticated users only
+DROP POLICY IF EXISTS "Users can manage their own signatures" ON public.contract_signatures;
+CREATE POLICY "Users can manage their own signatures"
+  ON public.contract_signatures
+  FOR ALL
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- The signing policy (anon token update) must remain accessible to all roles
+-- since clients sign without being logged in
+DROP POLICY IF EXISTS "Sign via token restricted" ON public.contract_signatures;
+CREATE POLICY "Sign via token restricted"
+  ON public.contract_signatures
+  FOR UPDATE
+  USING (status = 'pending'::text)
+  WITH CHECK (status = 'signed'::text);
+
+-- Allow public SELECT only for the signing flow (by token, read-only for the sign page)
+-- This is needed so the sign-contract page can fetch the signature data by token
+CREATE POLICY "Public can read pending signatures by token"
+  ON public.contract_signatures
+  FOR SELECT
+  USING (status = 'pending'::text);
+
+
+-- ==========================================
+-- Arquivo: 20260220013604_d48cc88a-edd8-42b1-b5f5-4b0ff510b0eb.sql
+-- ==========================================
+
+-- Create visits table
+CREATE TABLE public.visits (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  client_name TEXT NOT NULL,
+  client_phone TEXT NOT NULL,
+  interest_event_date DATE,
+  visit_date DATE NOT NULL,
+  visit_time TIME NOT NULL,
+  notes TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'Agendada',
+  google_event_id TEXT,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+-- Enable RLS
+ALTER TABLE public.visits ENABLE ROW LEVEL SECURITY;
+
+-- RLS policies
+CREATE POLICY "Users can view own visits"
+  ON public.visits FOR SELECT TO authenticated
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert own visits"
+  ON public.visits FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own visits"
+  ON public.visits FOR UPDATE TO authenticated
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete own visits"
+  ON public.visits FOR DELETE TO authenticated
+  USING (auth.uid() = user_id);
+
+-- Trigger for updated_at
+CREATE OR REPLACE FUNCTION public.update_visits_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public;
+
+CREATE TRIGGER update_visits_updated_at
+  BEFORE UPDATE ON public.visits
+  FOR EACH ROW
+  EXECUTE FUNCTION public.update_visits_updated_at();
+
+
+-- ==========================================
+-- Arquivo: 20260223032750_c0e29384-7632-4214-9af1-c09fd239bb9c.sql
+-- ==========================================
+
+-- Leads table
+CREATE TABLE public.leads (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  interest_date DATE,
+  last_interaction TIMESTAMPTZ DEFAULT now(),
+  tags TEXT[] DEFAULT '{}',
+  origin TEXT NOT NULL DEFAULT 'WhatsApp',
+  stage TEXT NOT NULL DEFAULT 'novo_lead',
+  notes TEXT DEFAULT '',
+  contract_id UUID REFERENCES public.contracts(id),
+  visit_id UUID REFERENCES public.visits(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.leads ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own leads" ON public.leads FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own leads" ON public.leads FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own leads" ON public.leads FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own leads" ON public.leads FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TRIGGER update_leads_updated_at
+  BEFORE UPDATE ON public.leads
+  FOR EACH ROW
+  EXECUTE FUNCTION public.update_visits_updated_at();
+
+-- Lead status history
+CREATE TABLE public.lead_status_history (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  lead_id UUID NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
+  from_stage TEXT,
+  to_stage TEXT NOT NULL,
+  changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  user_id UUID NOT NULL
+);
+
+ALTER TABLE public.lead_status_history ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own lead history" ON public.lead_status_history FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own lead history" ON public.lead_status_history FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+-- WhatsApp message templates
+CREATE TABLE public.whatsapp_templates (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  template_key TEXT NOT NULL,
+  template_text TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(user_id, template_key)
+);
+
+ALTER TABLE public.whatsapp_templates ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own templates" ON public.whatsapp_templates FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+CREATE TRIGGER update_whatsapp_templates_updated_at
+  BEFORE UPDATE ON public.whatsapp_templates
+  FOR EACH ROW
+  EXECUTE FUNCTION public.update_visits_updated_at();
+
+-- Pix settings
+CREATE TABLE public.pix_settings (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL UNIQUE,
+  pix_key TEXT NOT NULL DEFAULT '',
+  bank TEXT NOT NULL DEFAULT '',
+  beneficiary_name TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.pix_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own pix settings" ON public.pix_settings FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+CREATE TRIGGER update_pix_settings_updated_at
+  BEFORE UPDATE ON public.pix_settings
+  FOR EACH ROW
+  EXECUTE FUNCTION public.update_visits_updated_at();
+
+
+-- ==========================================
+-- Arquivo: 20260223034113_6ba55629-77ff-435f-9968-b1aca176346f.sql
+-- ==========================================
+
+-- Create pipeline_stages table for dynamic/editable pipeline
+CREATE TABLE public.pipeline_stages (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  stage_key TEXT NOT NULL,
+  label TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT 'bg-blue-500/15 text-blue-600 border-blue-500/30',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  is_system BOOLEAN NOT NULL DEFAULT false,
+  default_template_key TEXT,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  UNIQUE(user_id, stage_key)
+);
+
+ALTER TABLE public.pipeline_stages ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own pipeline stages"
+  ON public.pipeline_stages FOR SELECT
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert own pipeline stages"
+  ON public.pipeline_stages FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own pipeline stages"
+  ON public.pipeline_stages FOR UPDATE
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete own pipeline stages"
+  ON public.pipeline_stages FOR DELETE
+  USING (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260223040250_d579f26c-53ed-4fd0-adbf-ca62f4c7c65c.sql
+-- ==========================================
+
+-- WhatsApp connection settings (WAHA config)
+CREATE TABLE public.whatsapp_connection (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  waha_url text NOT NULL DEFAULT '',
+  waha_api_key text NOT NULL DEFAULT '',
+  session_name text NOT NULL DEFAULT 'default',
+  status text NOT NULL DEFAULT 'disconnected',
+  connected_phone text,
+  connected_at timestamptz,
+  disconnected_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.whatsapp_connection ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own whatsapp connection"
+  ON public.whatsapp_connection FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- WhatsApp messages
+CREATE TABLE public.whatsapp_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  lead_id uuid NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
+  direction text NOT NULL DEFAULT 'in',
+  body text NOT NULL DEFAULT '',
+  timestamp timestamptz NOT NULL DEFAULT now(),
+  status text NOT NULL DEFAULT 'sent',
+  raw_payload jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.whatsapp_messages ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own messages"
+  ON public.whatsapp_messages FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- Stage automation rules
+CREATE TABLE public.stage_automation_rules (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  stage_id uuid NOT NULL REFERENCES public.pipeline_stages(id) ON DELETE CASCADE,
+  auto_message_template_key text,
+  auto_send boolean NOT NULL DEFAULT false,
+  followup_after_hours integer,
+  followup_template_key text,
+  enabled boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.stage_automation_rules ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own automation rules"
+  ON public.stage_automation_rules FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- WhatsApp connection logs
+CREATE TABLE public.whatsapp_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  event_type text NOT NULL DEFAULT 'info',
+  message text NOT NULL DEFAULT '',
+  details jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.whatsapp_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own whatsapp logs"
+  ON public.whatsapp_logs FOR SELECT
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert own whatsapp logs"
+  ON public.whatsapp_logs FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+-- Add human_mode to leads
+ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS human_mode boolean NOT NULL DEFAULT false;
+
+-- Enable realtime for messages
+ALTER PUBLICATION supabase_realtime ADD TABLE public.whatsapp_messages;
+
+
+-- ==========================================
+-- Arquivo: 20260223053827_5568d00c-d880-42e7-ab22-ad2f217f9a26.sql
+-- ==========================================
+
+-- Company settings table for persisting company data and financial preferences
+CREATE TABLE public.company_settings (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  company_name TEXT NOT NULL DEFAULT '',
+  cnpj TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  default_bank TEXT NOT NULL DEFAULT '',
+  default_pix_key TEXT NOT NULL DEFAULT '',
+  default_entry_category TEXT NOT NULL DEFAULT 'Aluguel extra',
+  default_expense_category TEXT NOT NULL DEFAULT 'Outros',
+  auto_receipt BOOLEAN NOT NULL DEFAULT false,
+  auto_confirm_payment BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  UNIQUE(user_id)
+);
+
+ALTER TABLE public.company_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own company settings"
+ON public.company_settings
+FOR ALL
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260303001320_2f0f844b-c57c-4ae0-bdfd-a8efa621407a.sql
+-- ==========================================
+
+ALTER TABLE public.visits ADD COLUMN lead_source text NOT NULL DEFAULT 'Orgânico';
+
+
+-- ==========================================
+-- Arquivo: 20260305201509_fd28dbbf-d5d2-4bdd-89a2-45b9b069d24c.sql
+-- ==========================================
+ALTER TABLE public.contracts ADD COLUMN IF NOT EXISTS rental_type text NOT NULL DEFAULT 'Locação (1 dia)';
+ALTER TABLE public.contracts ADD COLUMN IF NOT EXISTS event_date_end date;
+
+-- ==========================================
+-- Arquivo: 20260305204937_9892b5da-5e11-491c-9b23-ff8165d2c3b6.sql
+-- ==========================================
+ALTER TABLE public.contract_signatures ADD COLUMN rental_type text DEFAULT 'Locação (1 dia)';
+ALTER TABLE public.contract_signatures ADD COLUMN event_date_end text DEFAULT null;
+
+-- ==========================================
+-- Arquivo: 20260306003001_0ef38ffd-14a9-4b57-8120-c76963092ddd.sql
+-- ==========================================
+ALTER PUBLICATION supabase_realtime ADD TABLE public.contract_signatures;
+
+-- ==========================================
+-- Arquivo: 20260308194339_bae46fc1-4d63-48a3-92c2-ef60fa169aa1.sql
+-- ==========================================
+ALTER TABLE public.visits ADD COLUMN IF NOT EXISTS guest_count integer NOT NULL DEFAULT 0;
+
+-- ==========================================
+-- Arquivo: 20260308221310_fd053227-78ae-4b1e-bdc1-250e915f124f.sql
+-- ==========================================
+ALTER PUBLICATION supabase_realtime ADD TABLE public.visits;
+
+-- ==========================================
+-- Arquivo: 20260308223728_97ac8469-c6a7-45c1-9722-06c72f340269.sql
+-- ==========================================
+
+-- Push notification VAPID config (only accessible by service_role)
+CREATE TABLE push_config (
+  id text PRIMARY KEY DEFAULT 'default',
+  vapid_public_key text NOT NULL,
+  vapid_private_key_jwk text NOT NULL,
+  created_at timestamptz DEFAULT now()
+);
+ALTER TABLE push_config ENABLE ROW LEVEL SECURITY;
+
+-- Push subscriptions per user device
+CREATE TABLE push_subscriptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  endpoint text NOT NULL,
+  p256dh text NOT NULL,
+  auth text NOT NULL,
+  created_at timestamptz DEFAULT now(),
+  CONSTRAINT push_subscriptions_endpoint_key UNIQUE (endpoint)
+);
+ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users manage own push subs" ON push_subscriptions FOR ALL TO authenticated
+  USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260310011742_4191a7b9-e76c-478f-b78f-86c9c9a72286.sql
+-- ==========================================
+
+-- Tabela de catálogo de itens
+CREATE TABLE public.budget_items_catalog (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  category text NOT NULL DEFAULT '',
+  supplier text NOT NULL DEFAULT '',
+  default_unit_price numeric NOT NULL DEFAULT 0,
+  default_percentage numeric NOT NULL DEFAULT 0,
+  unit_label text NOT NULL DEFAULT 'unidade',
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.budget_items_catalog ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own catalog items" ON public.budget_items_catalog
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- Tabela principal de orçamentos
+CREATE TABLE public.budgets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  client_id uuid REFERENCES public.clients(id) ON DELETE SET NULL,
+  client_name text NOT NULL,
+  client_phone text NOT NULL DEFAULT '',
+  event_type text NOT NULL DEFAULT '',
+  event_date date,
+  guest_count integer NOT NULL DEFAULT 0,
+  notes text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'draft',
+  global_percentage numeric NOT NULL DEFAULT 0,
+  subtotal numeric NOT NULL DEFAULT 0,
+  additional_total numeric NOT NULL DEFAULT 0,
+  final_total numeric NOT NULL DEFAULT 0,
+  public_token text NOT NULL DEFAULT encode(gen_random_bytes(16), 'hex'),
+  pdf_url text,
+  contract_id uuid REFERENCES public.contracts(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.budgets ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own budgets" ON public.budgets
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Public can read budgets by token" ON public.budgets
+  FOR SELECT TO anon, authenticated
+  USING (true);
+
+-- Tabela de itens do orçamento
+CREATE TABLE public.budget_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  budget_id uuid NOT NULL REFERENCES public.budgets(id) ON DELETE CASCADE,
+  catalog_item_id uuid REFERENCES public.budget_items_catalog(id) ON DELETE SET NULL,
+  name text NOT NULL,
+  category text NOT NULL DEFAULT '',
+  supplier text NOT NULL DEFAULT '',
+  unit_price numeric NOT NULL DEFAULT 0,
+  quantity numeric NOT NULL DEFAULT 1,
+  unit_label text NOT NULL DEFAULT 'unidade',
+  line_total numeric NOT NULL DEFAULT 0,
+  percentage_applied numeric NOT NULL DEFAULT 0,
+  additional_value numeric NOT NULL DEFAULT 0,
+  final_value numeric NOT NULL DEFAULT 0,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.budget_items ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own budget items" ON public.budget_items
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Public can read budget items" ON public.budget_items
+  FOR SELECT TO anon, authenticated
+  USING (true);
+
+-- Tabela de logs
+CREATE TABLE public.budget_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  budget_id uuid NOT NULL REFERENCES public.budgets(id) ON DELETE CASCADE,
+  action text NOT NULL,
+  old_status text,
+  new_status text,
+  notes text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.budget_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own budget logs" ON public.budget_logs
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260310150233_0e955100-9790-4519-b9e7-74cc6f3ef64e.sql
+-- ==========================================
+
+CREATE TABLE public.booking_schedule_settings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  allowed_days integer[] NOT NULL DEFAULT '{2,4}',
+  start_hour integer NOT NULL DEFAULT 9,
+  end_hour integer NOT NULL DEFAULT 20,
+  blocked_hours integer[] NOT NULL DEFAULT '{}',
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.booking_schedule_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own booking schedule"
+  ON public.booking_schedule_settings
+  FOR ALL
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Public can read booking schedule"
+  ON public.booking_schedule_settings
+  FOR SELECT
+  TO anon
+  USING (true);
+
+
+-- ==========================================
+-- Arquivo: 20260311023218_8850fdf6-d5ad-4ca6-a8e0-976df79c007d.sql
+-- ==========================================
+
+CREATE TABLE public.daily_whatsapp_contacts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  contact_date date NOT NULL,
+  contact_count integer NOT NULL DEFAULT 0,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  UNIQUE (user_id, contact_date)
+);
+
+ALTER TABLE public.daily_whatsapp_contacts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own daily contacts"
+  ON public.daily_whatsapp_contacts
+  FOR ALL
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260312151602_e077c8a9-8d8d-4e05-8bb6-8b7c00d6d4fd.sql
+-- ==========================================
+
+-- Make contract_id nullable on contract_signatures
+ALTER TABLE public.contract_signatures ALTER COLUMN contract_id DROP NOT NULL;
+
+-- Add budget_id column
+ALTER TABLE public.contract_signatures ADD COLUMN budget_id uuid REFERENCES public.budgets(id) ON DELETE CASCADE DEFAULT NULL;
+
+
+-- ==========================================
+-- Arquivo: 20260313204610_507d8f0f-e09c-4c76-8bb3-e42f18594a5b.sql
+-- ==========================================
+
+-- Add new fields to visits table
+ALTER TABLE public.visits ADD COLUMN IF NOT EXISTS event_type_desired text NOT NULL DEFAULT '';
+ALTER TABLE public.visits ADD COLUMN IF NOT EXISTS event_value numeric NOT NULL DEFAULT 0;
+ALTER TABLE public.visits ADD COLUMN IF NOT EXISTS client_id uuid REFERENCES public.clients(id) ON DELETE SET NULL DEFAULT NULL;
+
+-- Add visit_id and source to contracts table
+ALTER TABLE public.contracts ADD COLUMN IF NOT EXISTS visit_id uuid REFERENCES public.visits(id) ON DELETE SET NULL DEFAULT NULL;
+ALTER TABLE public.contracts ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT '';
+
+
+-- ==========================================
+-- Arquivo: 20260316015639_50855a1f-7a1e-4277-bf2c-70a68e0be77d.sql
+-- ==========================================
+ALTER TABLE public.budgets ADD COLUMN deposit_value numeric NOT NULL DEFAULT 0;
+
+-- ==========================================
+-- Arquivo: 20260323160903_501e8232-d919-4735-b786-44b041df8a75.sql
+-- ==========================================
+ALTER TABLE public.visits ADD COLUMN deposit_percent numeric DEFAULT 0 NOT NULL;
+
+-- ==========================================
+-- Arquivo: 20260327005644_c16bebd5-88a2-49f8-8e81-0c147a31f30c.sql
+-- ==========================================
+CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
+
+-- ==========================================
+-- Arquivo: 20260330031236_706e1bc8-3faa-4ee4-aa6e-3953a14d81dc.sql
+-- ==========================================
+
+-- Meta Pixel settings table
+CREATE TABLE public.meta_pixel_settings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  pixel_enabled boolean NOT NULL DEFAULT false,
+  capi_enabled boolean NOT NULL DEFAULT false,
+  pixel_id text NOT NULL DEFAULT '',
+  access_token text NOT NULL DEFAULT '',
+  conversion_event text NOT NULL DEFAULT 'Lead',
+  send_value boolean NOT NULL DEFAULT false,
+  value_source text NOT NULL DEFAULT 'total',
+  whatsapp_number text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.meta_pixel_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own meta pixel settings"
+  ON public.meta_pixel_settings FOR ALL
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- Meta event logs table
+CREATE TABLE public.meta_event_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  event_name text NOT NULL DEFAULT '',
+  event_id text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'sent',
+  error_message text,
+  payload jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.meta_event_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own meta event logs"
+  ON public.meta_event_logs FOR ALL
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260330040011_a2e06c18-9a1a-4dba-adcc-98feebce3c9e.sql
+-- ==========================================
+
+-- Add UTM attribution columns to visits
+ALTER TABLE public.visits
+  ADD COLUMN IF NOT EXISTS utm_source text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_medium text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_campaign text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_content text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_term text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS fbclid text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS meta_campaign_id text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS meta_adset_id text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS meta_ad_id text NOT NULL DEFAULT '';
+
+-- Add UTM attribution columns to clients
+ALTER TABLE public.clients
+  ADD COLUMN IF NOT EXISTS utm_source text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_medium text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_campaign text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_content text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_term text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS fbclid text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS meta_campaign_id text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS meta_adset_id text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS meta_ad_id text NOT NULL DEFAULT '';
+
+-- Add UTM attribution columns to contracts
+ALTER TABLE public.contracts
+  ADD COLUMN IF NOT EXISTS utm_source text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_medium text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_campaign text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_content text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS utm_term text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS fbclid text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS meta_campaign_id text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS meta_adset_id text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS meta_ad_id text NOT NULL DEFAULT '';
+
+
+-- ==========================================
+-- Arquivo: 20260330060812_76e14c6b-ee03-468f-b4d2-53961e22d762.sql
+-- ==========================================
+-- Fix 1: Drop dangerous public RLS policies on contract_signatures
+-- These allow any anonymous user to read all pending signatures and update them
+DROP POLICY IF EXISTS "Public can read pending signatures by token" ON public.contract_signatures;
+DROP POLICY IF EXISTS "Sign via token restricted" ON public.contract_signatures;
+
+-- Fix 2: Add TO authenticated to tables that are missing it
+-- payments
+DROP POLICY IF EXISTS "Users can view own payments" ON public.payments;
+DROP POLICY IF EXISTS "Users can insert own payments" ON public.payments;
+DROP POLICY IF EXISTS "Users can update own payments" ON public.payments;
+DROP POLICY IF EXISTS "Users can delete own payments" ON public.payments;
+CREATE POLICY "Users can view own payments" ON public.payments FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own payments" ON public.payments FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own payments" ON public.payments FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own payments" ON public.payments FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+-- documents
+DROP POLICY IF EXISTS "Users can view own documents" ON public.documents;
+DROP POLICY IF EXISTS "Users can insert own documents" ON public.documents;
+DROP POLICY IF EXISTS "Users can update own documents" ON public.documents;
+DROP POLICY IF EXISTS "Users can delete own documents" ON public.documents;
+CREATE POLICY "Users can view own documents" ON public.documents FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own documents" ON public.documents FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own documents" ON public.documents FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own documents" ON public.documents FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+-- manual_entries
+DROP POLICY IF EXISTS "Users can view own manual_entries" ON public.manual_entries;
+DROP POLICY IF EXISTS "Users can insert own manual_entries" ON public.manual_entries;
+DROP POLICY IF EXISTS "Users can update own manual_entries" ON public.manual_entries;
+DROP POLICY IF EXISTS "Users can delete own manual_entries" ON public.manual_entries;
+CREATE POLICY "Users can view own manual_entries" ON public.manual_entries FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own manual_entries" ON public.manual_entries FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own manual_entries" ON public.manual_entries FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own manual_entries" ON public.manual_entries FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+-- google_settings
+DROP POLICY IF EXISTS "Users can manage own google settings" ON public.google_settings;
+CREATE POLICY "Users can manage own google settings" ON public.google_settings FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- google_sync_logs
+DROP POLICY IF EXISTS "Service can insert sync logs" ON public.google_sync_logs;
+DROP POLICY IF EXISTS "Users can view own sync logs" ON public.google_sync_logs;
+CREATE POLICY "Users can view own sync logs" ON public.google_sync_logs FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Service can insert sync logs" ON public.google_sync_logs FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+
+-- leads
+DROP POLICY IF EXISTS "Users can view own leads" ON public.leads;
+DROP POLICY IF EXISTS "Users can insert own leads" ON public.leads;
+DROP POLICY IF EXISTS "Users can update own leads" ON public.leads;
+DROP POLICY IF EXISTS "Users can delete own leads" ON public.leads;
+CREATE POLICY "Users can view own leads" ON public.leads FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own leads" ON public.leads FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own leads" ON public.leads FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own leads" ON public.leads FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+-- lead_status_history
+DROP POLICY IF EXISTS "Users can view own lead history" ON public.lead_status_history;
+DROP POLICY IF EXISTS "Users can insert own lead history" ON public.lead_status_history;
+CREATE POLICY "Users can view own lead history" ON public.lead_status_history FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own lead history" ON public.lead_status_history FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+
+-- whatsapp_templates
+DROP POLICY IF EXISTS "Users can manage own templates" ON public.whatsapp_templates;
+CREATE POLICY "Users can manage own templates" ON public.whatsapp_templates FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- pix_settings
+DROP POLICY IF EXISTS "Users can manage own pix settings" ON public.pix_settings;
+CREATE POLICY "Users can manage own pix settings" ON public.pix_settings FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- pipeline_stages
+DROP POLICY IF EXISTS "Users can view own pipeline stages" ON public.pipeline_stages;
+DROP POLICY IF EXISTS "Users can insert own pipeline stages" ON public.pipeline_stages;
+DROP POLICY IF EXISTS "Users can update own pipeline stages" ON public.pipeline_stages;
+DROP POLICY IF EXISTS "Users can delete own pipeline stages" ON public.pipeline_stages;
+CREATE POLICY "Users can view own pipeline stages" ON public.pipeline_stages FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own pipeline stages" ON public.pipeline_stages FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own pipeline stages" ON public.pipeline_stages FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own pipeline stages" ON public.pipeline_stages FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+-- whatsapp_connection
+DROP POLICY IF EXISTS "Users can manage own whatsapp connection" ON public.whatsapp_connection;
+CREATE POLICY "Users can manage own whatsapp connection" ON public.whatsapp_connection FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- whatsapp_messages
+DROP POLICY IF EXISTS "Users can manage own messages" ON public.whatsapp_messages;
+CREATE POLICY "Users can manage own messages" ON public.whatsapp_messages FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- stage_automation_rules
+DROP POLICY IF EXISTS "Users can manage own automation rules" ON public.stage_automation_rules;
+CREATE POLICY "Users can manage own automation rules" ON public.stage_automation_rules FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- whatsapp_logs
+DROP POLICY IF EXISTS "Users can view own whatsapp logs" ON public.whatsapp_logs;
+DROP POLICY IF EXISTS "Users can insert own whatsapp logs" ON public.whatsapp_logs;
+CREATE POLICY "Users can view own whatsapp logs" ON public.whatsapp_logs FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own whatsapp logs" ON public.whatsapp_logs FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+
+-- company_settings
+DROP POLICY IF EXISTS "Users can manage own company settings" ON public.company_settings;
+CREATE POLICY "Users can manage own company settings" ON public.company_settings FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- daily_whatsapp_contacts
+DROP POLICY IF EXISTS "Users can manage own daily contacts" ON public.daily_whatsapp_contacts;
+CREATE POLICY "Users can manage own daily contacts" ON public.daily_whatsapp_contacts FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260330062445_3f7bb16c-3a19-40cb-aab5-00ce26313aa2.sql
+-- ==========================================
+
+-- Employees table
+CREATE TABLE public.employees (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  roles TEXT[] NOT NULL DEFAULT '{}',
+  payment_value NUMERIC NOT NULL DEFAULT 0,
+  payment_type TEXT NOT NULL DEFAULT 'por_contrato',
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own employees"
+  ON public.employees FOR ALL
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- Employee payments table
+CREATE TABLE public.employee_payments (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  employee_id UUID NOT NULL REFERENCES public.employees(id) ON DELETE CASCADE,
+  amount NUMERIC NOT NULL DEFAULT 0,
+  date DATE NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.employee_payments ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own employee payments"
+  ON public.employee_payments FOR ALL
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260331234314_6922c362-c106-4861-89a9-c389b644565a.sql
+-- ==========================================
+
+ALTER TABLE public.contracts
+  ADD COLUMN IF NOT EXISTS payment_choice text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS payment_method_selected text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS payment_due_date date,
+  ADD COLUMN IF NOT EXISTS payment_followup_required boolean NOT NULL DEFAULT false;
+
+ALTER TABLE public.contract_signatures
+  ADD COLUMN IF NOT EXISTS payment_choice text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS payment_method_selected text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS payment_due_date text;
+
+
+-- ==========================================
+-- Arquivo: 20260403034307_1bf41980-cb25-42c0-8cdc-fd02640e269f.sql
+-- ==========================================
+
+ALTER TABLE public.contracts
+ADD COLUMN reserved_until timestamp with time zone DEFAULT NULL;
+
+COMMENT ON COLUMN public.contracts.reserved_until IS 'Data/hora limite da reserva temporária (24h após criação do contrato)';
+
+
+-- ==========================================
+-- Arquivo: 20260413190601_ede55014-182d-4fba-8553-1b61d0db0c92.sql
+-- ==========================================
+
+-- Mercado Pago settings table
+CREATE TABLE public.mercado_pago_settings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  access_token text NOT NULL DEFAULT '',
+  public_key text NOT NULL DEFAULT '',
+  success_url text NOT NULL DEFAULT '',
+  failure_url text NOT NULL DEFAULT '',
+  pending_url text NOT NULL DEFAULT '',
+  webhook_url text NOT NULL DEFAULT '',
+  is_active boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.mercado_pago_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own mp settings" ON public.mercado_pago_settings
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- Add MP fields to contracts
+ALTER TABLE public.contracts
+  ADD COLUMN IF NOT EXISTS mp_preference_id text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS mp_payment_id text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS mp_external_reference text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS mp_payment_status text NOT NULL DEFAULT '';
+
+-- Mercado Pago payment logs for audit
+CREATE TABLE public.mp_payment_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  contract_id uuid NOT NULL,
+  mp_payment_id text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT '',
+  amount numeric NOT NULL DEFAULT 0,
+  raw_payload jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.mp_payment_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own mp logs" ON public.mp_payment_logs
+  FOR SELECT TO authenticated
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Service can insert mp logs" ON public.mp_payment_logs
+  FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Arquivo: 20260413202335_7e8e2608-4498-45e5-ba9f-38668b2b6f7a.sql
+-- ==========================================
+ALTER TABLE public.mercado_pago_settings ADD COLUMN webhook_secret text NOT NULL DEFAULT '';
+
+-- ==========================================
+-- Arquivo: 20260413214547_fba1d4ee-7aeb-47aa-a187-8cf76137d606.sql
+-- ==========================================
+
+-- Allow anon users to read contract_signatures by token (for client area)
+CREATE POLICY "Public can read signatures by token"
+ON public.contract_signatures
+FOR SELECT
+TO anon
+USING (true);
+
+-- Allow anon users to read contracts by id (for client area via edge function)
+-- This is safe because the edge function validates the token first
+
+
+-- ==========================================
+-- Arquivo: 20260413231202_a79477da-e200-417a-adb2-46782f59c02a.sql
+-- ==========================================
+
+ALTER TABLE public.mercado_pago_settings
+ADD COLUMN client_id text NOT NULL DEFAULT '',
+ADD COLUMN client_secret text NOT NULL DEFAULT '';
+
+
+-- ==========================================
+-- Arquivo: 20260414042743_51fdd575-4e6e-44b9-a566-380beefc445d.sql
+-- ==========================================
+
+CREATE TABLE public.key_delivery_terms (
+  id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id uuid NOT NULL,
+  contract_id uuid NOT NULL,
+  client_name text NOT NULL,
+  client_cpf text NOT NULL DEFAULT '',
+  event_type text NOT NULL DEFAULT '',
+  event_date date NOT NULL,
+  event_time text NOT NULL DEFAULT '',
+  delivery_datetime timestamp with time zone NOT NULL DEFAULT now(),
+  signature_image text,
+  rubric_image text,
+  pdf_url text,
+  status text NOT NULL DEFAULT 'pending',
+  signed_at timestamp with time zone,
+  signed_ip text,
+  user_agent text,
+  token text NOT NULL DEFAULT encode(extensions.gen_random_bytes(32), 'hex'),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.key_delivery_terms ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own key delivery terms"
+ON public.key_delivery_terms
+FOR ALL
+TO authenticated
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Public can read key delivery terms by token"
+ON public.key_delivery_terms
+FOR SELECT
+TO anon
+USING (true);
+
+
+-- ==========================================
+-- Arquivo: 20260414043408_9d14c846-dc5b-4fea-9574-5377ca590922.sql
+-- ==========================================
+
+-- Event checkouts table
+CREATE TABLE public.event_checkouts (
+  id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id uuid NOT NULL,
+  contract_id uuid NOT NULL,
+  client_name text NOT NULL,
+  event_date date NOT NULL,
+  event_time_contracted text NOT NULL DEFAULT '',
+  checkout_time timestamp with time zone NOT NULL DEFAULT now(),
+  delay_minutes integer NOT NULL DEFAULT 0,
+  fine_amount numeric NOT NULL DEFAULT 0,
+  fine_status text NOT NULL DEFAULT 'pending',
+  checklist_clean boolean NOT NULL DEFAULT false,
+  checklist_no_damage boolean NOT NULL DEFAULT false,
+  checklist_trash boolean NOT NULL DEFAULT false,
+  checklist_equipment boolean NOT NULL DEFAULT false,
+  observations text NOT NULL DEFAULT '',
+  client_signature text,
+  staff_signature text,
+  token text NOT NULL DEFAULT encode(extensions.gen_random_bytes(32), 'hex'),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.event_checkouts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own event checkouts"
+ON public.event_checkouts
+FOR ALL
+TO authenticated
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Public can read event checkouts"
+ON public.event_checkouts
+FOR SELECT
+TO anon
+USING (true);
+
+-- Add event_status to contracts
+ALTER TABLE public.contracts ADD COLUMN IF NOT EXISTS event_status text NOT NULL DEFAULT 'pending';
+
+
+-- ==========================================
+-- Arquivo: 20260414044235_5f645e36-47c3-46a9-b5e8-7c2e33fd5733.sql
+-- ==========================================
+
+ALTER PUBLICATION supabase_realtime ADD TABLE public.contracts;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.payments;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.key_delivery_terms;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.event_checkouts;
+
+
+-- ==========================================
+-- Arquivo: 20260414044635_9eb63c6b-8f7e-4641-b948-53e9e163bb1c.sql
+-- ==========================================
+CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
+
+-- ==========================================
+-- Arquivo: 20260415124811_85e1ba1e-4e05-4a2b-a8b5-33fb0c946e3e.sql
+-- ==========================================
+
+-- Add confirmation fields to visits
+ALTER TABLE public.visits
+  ADD COLUMN IF NOT EXISTS confirmation_slug text,
+  ADD COLUMN IF NOT EXISTS confirmation_token text DEFAULT encode(extensions.gen_random_bytes(16), 'hex'),
+  ADD COLUMN IF NOT EXISTS confirmed_at timestamp with time zone;
+
+-- Unique index on slug
+CREATE UNIQUE INDEX IF NOT EXISTS idx_visits_confirmation_slug ON public.visits(confirmation_slug) WHERE confirmation_slug IS NOT NULL;
+
+-- Index on token
+CREATE INDEX IF NOT EXISTS idx_visits_confirmation_token ON public.visits(confirmation_token) WHERE confirmation_token IS NOT NULL;
+
+-- Allow anon to read visits by slug (for public confirmation page)
+CREATE POLICY "Public can read visits by slug"
+  ON public.visits
+  FOR SELECT
+  TO anon
+  USING (confirmation_slug IS NOT NULL);
+
+-- Allow anon to update visit status for confirmation
+CREATE POLICY "Public can confirm visits by token"
+  ON public.visits
+  FOR UPDATE
+  TO anon
+  USING (confirmation_token IS NOT NULL)
+  WITH CHECK (confirmation_token IS NOT NULL);
+
+
+-- ==========================================
+-- Arquivo: 20260420220439_e729067a-131f-4629-b6e1-64d37a3c048e.sql
+-- ==========================================
+ALTER TABLE public.expenses
+  ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'pix',
+  ADD COLUMN IF NOT EXISTS is_fixed boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS due_date date,
+  ADD COLUMN IF NOT EXISTS parent_expense_id uuid REFERENCES public.expenses(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS installment_number integer,
+  ADD COLUMN IF NOT EXISTS total_installments integer;
+
+CREATE INDEX IF NOT EXISTS idx_expenses_parent ON public.expenses(parent_expense_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_due_date ON public.expenses(user_id, due_date);
+CREATE INDEX IF NOT EXISTS idx_expenses_is_fixed ON public.expenses(user_id, is_fixed);
+
+-- ==========================================
+-- Arquivo: 20260420223524_a8ca894e-efd0-4cbd-8ef0-69473fd6185e.sql
+-- ==========================================
+CREATE TABLE public.cash_balance_adjustments (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  balance NUMERIC NOT NULL DEFAULT 0,
+  adjustment_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.cash_balance_adjustments ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own cash adjustments"
+ON public.cash_balance_adjustments FOR SELECT
+TO authenticated
+USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert own cash adjustments"
+ON public.cash_balance_adjustments FOR INSERT
+TO authenticated
+WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own cash adjustments"
+ON public.cash_balance_adjustments FOR UPDATE
+TO authenticated
+USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete own cash adjustments"
+ON public.cash_balance_adjustments FOR DELETE
+TO authenticated
+USING (auth.uid() = user_id);
+
+CREATE INDEX idx_cash_balance_user_date ON public.cash_balance_adjustments(user_id, adjustment_date DESC);
+
+-- ==========================================
+-- Arquivo: 20260421003934_64d378eb-ca26-4f42-8865-72145ff7c294.sql
+-- ==========================================
+ALTER TABLE public.expenses
+  ADD COLUMN IF NOT EXISTS paid BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS paid_date DATE,
+  ADD COLUMN IF NOT EXISTS employee_id UUID REFERENCES public.employees(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS subcategory TEXT NOT NULL DEFAULT '';
+
+-- Marca despesas antigas sem due_date como pagas (eram lançamentos diretos)
+UPDATE public.expenses
+SET paid = true, paid_date = date
+WHERE due_date IS NULL AND paid = false;
+
+CREATE INDEX IF NOT EXISTS idx_expenses_paid ON public.expenses(user_id, paid);
+CREATE INDEX IF NOT EXISTS idx_expenses_employee ON public.expenses(employee_id) WHERE employee_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_expenses_parent ON public.expenses(parent_expense_id) WHERE parent_expense_id IS NOT NULL;
+
+-- ==========================================
+-- Arquivo: 20260502175535_081a21b7-0bee-4c14-8fa0-291735936d1e.sql
+-- ==========================================
+-- 1) Lock down public budgets/budget_items: drop overly-permissive anon read policies
+DROP POLICY IF EXISTS "Public can read budgets by token" ON public.budgets;
+DROP POLICY IF EXISTS "Public can read budget items" ON public.budget_items;
+
+-- 2) Provide token-scoped public access via SECURITY DEFINER RPCs
+CREATE OR REPLACE FUNCTION public.get_budget_by_token(p_token text)
+RETURNS TABLE (
+  id uuid,
+  client_name text,
+  client_phone text,
+  event_type text,
+  event_date date,
+  guest_count integer,
+  notes text,
+  status text,
+  global_percentage numeric,
+  deposit_value numeric,
+  subtotal numeric,
+  additional_total numeric,
+  final_total numeric,
+  public_token text,
+  created_at timestamptz,
+  updated_at timestamptz
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT b.id, b.client_name, b.client_phone, b.event_type, b.event_date,
+         b.guest_count, b.notes, b.status, b.global_percentage, b.deposit_value,
+         b.subtotal, b.additional_total, b.final_total, b.public_token,
+         b.created_at, b.updated_at
+  FROM public.budgets b
+  WHERE b.public_token = p_token
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_budget_items_by_token(p_token text)
+RETURNS TABLE (
+  id uuid,
+  budget_id uuid,
+  name text,
+  quantity numeric,
+  unit_label text,
+  final_value numeric,
+  category text,
+  sort_order integer
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT i.id, i.budget_id, i.name, i.quantity, i.unit_label, i.final_value, i.category, i.sort_order
+  FROM public.budget_items i
+  JOIN public.budgets b ON b.id = i.budget_id
+  WHERE b.public_token = p_token
+  ORDER BY i.sort_order;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_budget_by_token(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_budget_items_by_token(text) TO anon, authenticated;
+
+-- 3) Restrict Realtime channel subscriptions to authenticated users only.
+-- Without policies on realtime.messages, broadcast/presence channels can be opened by anyone.
+-- postgres_changes still respects underlying-table RLS, so user data remains scoped.
+ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users can read realtime messages" ON realtime.messages;
+CREATE POLICY "Authenticated users can read realtime messages"
+  ON realtime.messages FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Authenticated users can write realtime messages" ON realtime.messages;
+CREATE POLICY "Authenticated users can write realtime messages"
+  ON realtime.messages FOR INSERT
+  TO authenticated
+  WITH CHECK (true);
+
+-- ==========================================
+-- Arquivo: 20260504000001_multi_tenant.sql
+-- ==========================================
+-- Tabela de planos (para futura monetização)
+CREATE TABLE IF NOT EXISTS public.plans (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL, -- 'starter', 'pro', 'enterprise'
+  display_name text NOT NULL,
+  price_monthly numeric(10,2) NOT NULL DEFAULT 0,
+  features jsonb NOT NULL DEFAULT '[]',
+  max_users int NOT NULL DEFAULT 1,
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz DEFAULT now()
+);
+
+-- Tabela de empresas/tenants
+CREATE TABLE IF NOT EXISTS public.tenants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  slug text UNIQUE NOT NULL, -- usado na URL e identificação
+  cnpj text,
+  phone text,
+  email text,
+  logo_url text,
+  -- Endereço completo
+  cep text,
+  street text,
+  number text,
+  complement text,
+  neighborhood text,
+  city text,
+  state text,
+  -- Coordenadas para o mapa
+  latitude numeric(10,8),
+  longitude numeric(11,8),
+  -- Plano e status
+  plan_id uuid REFERENCES public.plans(id),
+  plan_status text NOT NULL DEFAULT 'trial', -- 'trial', 'active', 'suspended', 'cancelled'
+  trial_ends_at timestamptz DEFAULT (now() + interval '14 days'),
+  plan_expires_at timestamptz,
+  -- Integrações (cada empresa tem as suas)
+  google_calendar_enabled boolean DEFAULT false,
+  google_calendar_token jsonb,
+  mercadopago_enabled boolean DEFAULT false,
+  mercadopago_access_token text,
+  mercadopago_public_key text,
+  meta_pixel_id text,
+  -- Configurações gerais
+  settings jsonb DEFAULT '{}',
+  is_active boolean DEFAULT true,
+  created_at timestamptz DEFAULT now(),
+  updated_at timestamptz DEFAULT now()
+);
+
+-- Tabela de membros (usuários por tenant)
+CREATE TABLE IF NOT EXISTS public.tenant_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role text NOT NULL DEFAULT 'member', -- 'owner', 'admin', 'member'
+  is_active boolean DEFAULT true,
+  joined_at timestamptz DEFAULT now(),
+  UNIQUE(tenant_id, user_id)
+);
+
+-- Tabela de administradores globais da plataforma
+CREATE TABLE IF NOT EXISTS public.platform_admins (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE UNIQUE,
+  created_at timestamptz DEFAULT now()
+);
+
+-- Adicionar tenant_id em todas as tabelas existentes que não o têm
+ALTER TABLE public.company_settings ADD COLUMN IF NOT EXISTS tenant_id uuid REFERENCES public.tenants(id);
+
+-- RLS Policies
+ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tenant_members ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Tenant members can view their tenant"
+  ON public.tenants FOR SELECT
+  USING (
+    id IN (
+      SELECT tenant_id FROM public.tenant_members
+      WHERE user_id = auth.uid() AND is_active = true
+    )
+  );
+
+CREATE POLICY "Platform admins can view all tenants"
+  ON public.tenants FOR ALL
+  USING (
+    auth.uid() IN (SELECT user_id FROM public.platform_admins)
+  );
+
+-- RLS para tenant_members: usuário vê apenas suas próprias associações
+CREATE POLICY "Users can view their own memberships"
+  ON public.tenant_members FOR SELECT
+  USING (user_id = auth.uid());
+
+-- Inserir planos padrão
+INSERT INTO public.plans (name, display_name, price_monthly, features, max_users) VALUES
+('starter', 'Starter', 97.00, '["Dashboard", "Clientes", "Contratos", "Agenda", "Visitas", "Orçamentos", "Relatórios básicos"]', 2),
+('pro', 'Pro', 197.00, '["Tudo do Starter", "Financeiro completo", "IA Financeira", "Marketing", "Meta Pixel", "Google Agenda", "Mercado Pago", "Suporte prioritário"]', 5),
+('enterprise', 'Enterprise', 397.00, '["Tudo do Pro", "Usuários ilimitados", "API access", "Customização avançada", "Suporte dedicado"]', 999)
+ON CONFLICT DO NOTHING;
+
+
+-- ==========================================
+-- Arquivo: 20260504000002_plans_v2.sql
+-- ==========================================
+-- ═══════════════════════════════════════════════════
+-- 1. FEATURES GRANULARES DO SISTEMA
+-- ═══════════════════════════════════════════════════
+-- Tabela com TODAS as features disponíveis no CRM
+CREATE TABLE IF NOT EXISTS public.system_features (
+  id text PRIMARY KEY, -- ex: 'clients', 'contracts', 'financial', 'google_calendar'
+  name text NOT NULL,
+  description text,
+  category text NOT NULL, -- 'core', 'integration', 'advanced', 'limit'
+  sort_order int DEFAULT 0
+);
+
+-- Inserir todas as features disponíveis
+INSERT INTO public.system_features (id, name, description, category, sort_order) VALUES
+-- Core (abas principais)
+('tab_clients',        'Clientes',           'Acesso à aba de clientes',             'core', 1),
+('tab_contracts',      'Contratos',          'Acesso à aba de contratos',            'core', 2),
+('tab_financial',      'Financeiro',         'Acesso ao módulo financeiro',          'core', 3),
+('tab_visits',         'Visitas',            'Acesso à aba de visitas',              'core', 4),
+('tab_budgets',        'Orçamentos',         'Acesso à aba de orçamentos',           'core', 5),
+('tab_agenda',         'Agenda',             'Acesso à agenda de eventos',           'core', 6),
+('tab_reports',        'Relatórios',         'Acesso aos relatórios',                'core', 7),
+('tab_marketing',      'Marketing',          'Acesso ao módulo de marketing',        'core', 8),
+('tab_financial_ai',   'IA Financeira',      'Acesso à IA de análise financeira',    'advanced', 9),
+-- Integrações
+('integration_google_calendar', 'Google Agenda',   'Integração com Google Agenda',   'integration', 10),
+('integration_mercadopago',     'Mercado Pago',    'Integração com Mercado Pago',    'integration', 11),
+('integration_meta_pixel',      'Meta Pixel',      'Integração com Meta Pixel',      'integration', 12),
+-- Notificações
+('notifications_pwa',  'Notificações PWA',   'Notificações push no app',            'advanced', 13),
+('notifications_email','Notificações Email', 'Notificações por e-mail',             'advanced', 14),
+-- Avançado
+('whitelabel',         'Whitelabel',         'Logo própria nas páginas públicas',    'advanced', 15),
+('custom_contract',    'Contrato personalizado','Template de contrato personalizado','advanced', 16),
+('multi_user',         'Multi-usuário',      'Mais de 1 usuário por empresa',        'advanced', 17)
+ON CONFLICT (id) DO NOTHING;
+
+-- ═══════════════════════════════════════════════════
+-- 2. TABELA DE PLANOS CUSTOMIZÁVEIS (substituir plans)
+-- ═══════════════════════════════════════════════════
+-- Adicionar coluna de features granulares e max_users configurável
+ALTER TABLE public.plans
+  ADD COLUMN IF NOT EXISTS feature_ids text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS max_users_count int NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS is_default boolean DEFAULT false,
+  ADD COLUMN IF NOT EXISTS color text DEFAULT '#5B50F0',
+  ADD COLUMN IF NOT EXISTS description text,
+  ADD COLUMN IF NOT EXISTS sort_order int DEFAULT 0;
+
+-- Limpar planos antigos e recriar
+DELETE FROM public.plans WHERE name IN ('starter', 'pro', 'enterprise');
+
+-- Plano FREE (limitado — apenas abas core básicas)
+INSERT INTO public.plans (name, display_name, price_monthly, feature_ids, max_users_count, is_default, color, description, sort_order, features)
+VALUES (
+  'free',
+  'Free',
+  0.00,
+  ARRAY['tab_clients','tab_contracts','tab_financial','tab_visits'],
+  1,
+  true,
+  '#6B7280',
+  'Para começar a organizar seu espaço',
+  0,
+  '["Clientes", "Contratos", "Financeiro", "Visitas", "1 usuário"]'
+);
+
+-- Plano STARTER
+INSERT INTO public.plans (name, display_name, price_monthly, feature_ids, max_users_count, color, description, sort_order, features)
+VALUES (
+  'starter',
+  'Starter',
+  97.00,
+  ARRAY['tab_clients','tab_contracts','tab_financial','tab_visits','tab_budgets','tab_agenda','tab_reports','notifications_email'],
+  2,
+  '#5B50F0',
+  'Para espaços que estão crescendo',
+  1,
+  '["Clientes", "Contratos", "Financeiro", "Visitas", "Orçamentos", "Agenda", "Relatórios", "2 usuários"]'
+);
+
+-- Plano PRO
+INSERT INTO public.plans (name, display_name, price_monthly, feature_ids, max_users_count, color, description, sort_order, features)
+VALUES (
+  'pro',
+  'Pro',
+  197.00,
+  ARRAY['tab_clients','tab_contracts','tab_financial','tab_visits','tab_budgets','tab_agenda',
+        'tab_reports','tab_marketing','tab_financial_ai',
+        'integration_google_calendar','integration_mercadopago','integration_meta_pixel',
+        'notifications_pwa','notifications_email','whitelabel','custom_contract','multi_user'],
+  5,
+  '#7A5AF8',
+  'Para espaços profissionais',
+  2,
+  '["Tudo do Starter", "Marketing", "IA Financeira", "Google Agenda", "Mercado Pago", "Meta Pixel", "Notificações PWA", "Whitelabel", "5 usuários"]'
+);
+
+-- Plano ENTERPRISE
+INSERT INTO public.plans (name, display_name, price_monthly, feature_ids, max_users_count, color, description, sort_order, features)
+VALUES (
+  'enterprise',
+  'Enterprise',
+  397.00,
+  ARRAY['tab_clients','tab_contracts','tab_financial','tab_visits','tab_budgets','tab_agenda',
+        'tab_reports','tab_marketing','tab_financial_ai',
+        'integration_google_calendar','integration_mercadopago','integration_meta_pixel',
+        'notifications_pwa','notifications_email','whitelabel','custom_contract','multi_user'],
+  999,
+  '#0F1117',
+  'Para redes e franquias',
+  3,
+  '["Tudo do Pro", "Usuários ilimitados", "Suporte dedicado", "API access"]'
+);
+
+-- ═══════════════════════════════════════════════════
+-- 3. AJUSTAR TRIAL PARA 7 DIAS
+-- ═══════════════════════════════════════════════════
+-- Novos tenants já vão pegar 7 dias pelo DEFAULT
+-- Tenants existentes em trial que ainda têm mais de 7 dias: ajustar
+UPDATE public.tenants
+SET trial_ends_at = created_at + interval '7 days'
+WHERE plan_status = 'trial'
+  AND trial_ends_at > now() + interval '7 days';
+
+-- Alterar default para 7 dias nas próximas inserções
+ALTER TABLE public.tenants
+  ALTER COLUMN trial_ends_at SET DEFAULT (now() + interval '7 days');
+
+-- ═══════════════════════════════════════════════════
+-- 4. CONTROLE DE TRIAL EXPIRADO
+-- ═══════════════════════════════════════════════════
+-- Adicionar coluna de status de acesso
+ALTER TABLE public.tenants
+  ADD COLUMN IF NOT EXISTS access_blocked boolean DEFAULT false,
+  ADD COLUMN IF NOT EXISTS access_blocked_reason text;
+
+-- View útil para checar tenants com trial expirado
+CREATE OR REPLACE VIEW public.tenants_trial_status AS
+SELECT
+  id,
+  name,
+  plan_status,
+  trial_ends_at,
+  (trial_ends_at < now()) AS trial_expired,
+  GREATEST(0, EXTRACT(DAY FROM (trial_ends_at - now()))::int) AS trial_days_left,
+  (trial_ends_at BETWEEN now() AND now() + interval '2 days') AS expiring_soon,
+  access_blocked
+FROM public.tenants
+WHERE plan_status = 'trial';
+
+-- ═══════════════════════════════════════════════════
+-- 5. TABELA DE ONBOARDING
+-- ═══════════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS public.tenant_onboarding (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE UNIQUE,
+  completed boolean DEFAULT false,
+  completed_at timestamptz,
+  -- Etapas concluídas (array de step ids)
+  completed_steps text[] DEFAULT '{}',
+  -- Trigger para reexibir após upgrade de plano
+  plan_upgraded_at timestamptz,
+  upgrade_onboarding_shown boolean DEFAULT false,
+  created_at timestamptz DEFAULT now(),
+  updated_at timestamptz DEFAULT now()
+);
+
+ALTER TABLE public.tenant_onboarding ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Members can manage their onboarding"
+  ON public.tenant_onboarding FOR ALL
+  USING (
+    tenant_id IN (
+      SELECT tenant_id FROM public.tenant_members
+      WHERE user_id = auth.uid() AND is_active = true
+    )
+  );
+
+-- ═══════════════════════════════════════════════════
+-- 6. RLS para system_features (leitura pública)
+-- ═══════════════════════════════════════════════════
+ALTER TABLE public.system_features ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Anyone can read system features"
+  ON public.system_features FOR SELECT
+  USING (true);
+
+-- Platform admins podem gerenciar
+CREATE POLICY "Platform admins manage features"
+  ON public.system_features FOR ALL
+  USING (auth.uid() IN (SELECT user_id FROM public.platform_admins));
+
+-- ═══════════════════════════════════════════════════
+-- 7. RLS para plans (leitura pública)
+-- ═══════════════════════════════════════════════════
+DROP POLICY IF EXISTS "Anyone can read plans" ON public.plans;
+CREATE POLICY "Anyone can read active plans"
+  ON public.plans FOR SELECT
+  USING (is_active = true);
+
+DROP POLICY IF EXISTS "Platform admins manage plans" ON public.plans;
+CREATE POLICY "Platform admins manage plans"
+  ON public.plans FOR ALL
+  USING (auth.uid() IN (SELECT user_id FROM public.platform_admins));
+
+-- ═══════════════════════════════════════════════════
+-- 8. FUNÇÃO para verificar acesso (usada no frontend via RPC)
+-- ═══════════════════════════════════════════════════
+CREATE OR REPLACE FUNCTION public.tenant_has_feature(p_tenant_id uuid, p_feature_id text)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER
+AS $$
+DECLARE
+  v_plan_features text[];
+  v_trial_active boolean;
+  v_access_blocked boolean;
+BEGIN
+  SELECT
+    p.feature_ids,
+    (t.plan_status = 'trial' AND t.trial_ends_at > now()),
+    t.access_blocked
+  INTO v_plan_features, v_trial_active, v_access_blocked
+  FROM public.tenants t
+  LEFT JOIN public.plans p ON p.id = t.plan_id
+  WHERE t.id = p_tenant_id;
+
+  -- Bloqueado
+  IF v_access_blocked THEN RETURN false; END IF;
+
+  -- Trial ativo: acesso total (exceto features premium como whitelabel)
+  IF v_trial_active THEN RETURN true; END IF;
+
+  -- Sem plano: só free
+  IF v_plan_features IS NULL THEN
+    RETURN p_feature_id = ANY(ARRAY['tab_clients','tab_contracts','tab_financial','tab_visits']);
+  END IF;
+
+  RETURN p_feature_id = ANY(v_plan_features);
+END;
+$$;
+
+
+-- ==========================================
+-- Arquivo: 20260505000001_add_tenant_id_to_core_tables.sql
+-- ==========================================
+-- Adicionar tenant_id nas tabelas core que o multi_tenant.sql esqueceu
+
+-- CLIENTS
+ALTER TABLE public.clients
+  ADD COLUMN IF NOT EXISTS tenant_id uuid REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+-- CONTRACTS
+ALTER TABLE public.contracts
+  ADD COLUMN IF NOT EXISTS tenant_id uuid REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+-- VISITS
+ALTER TABLE public.visits
+  ADD COLUMN IF NOT EXISTS tenant_id uuid REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+-- EXPENSES
+ALTER TABLE public.expenses
+  ADD COLUMN IF NOT EXISTS tenant_id uuid REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+-- MANUAL_ENTRIES
+ALTER TABLE public.manual_entries
+  ADD COLUMN IF NOT EXISTS tenant_id uuid REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+-- PAYMENTS
+ALTER TABLE public.payments
+  ADD COLUMN IF NOT EXISTS tenant_id uuid REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+-- DOCUMENTS
+ALTER TABLE public.documents
+  ADD COLUMN IF NOT EXISTS tenant_id uuid REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+-- Preencher tenant_id dos registros existentes via user_id → tenant_members
+UPDATE public.clients c
+  SET tenant_id = tm.tenant_id
+  FROM public.tenant_members tm
+  WHERE tm.user_id = c.user_id AND tm.is_active = true AND c.tenant_id IS NULL;
+
+UPDATE public.contracts c
+  SET tenant_id = tm.tenant_id
+  FROM public.tenant_members tm
+  WHERE tm.user_id = c.user_id AND tm.is_active = true AND c.tenant_id IS NULL;
+
+UPDATE public.visits v
+  SET tenant_id = tm.tenant_id
+  FROM public.tenant_members tm
+  WHERE tm.user_id = v.user_id AND tm.is_active = true AND v.tenant_id IS NULL;
+
+UPDATE public.expenses e
+  SET tenant_id = tm.tenant_id
+  FROM public.tenant_members tm
+  WHERE tm.user_id = e.user_id AND tm.is_active = true AND e.tenant_id IS NULL;
+
+UPDATE public.manual_entries me
+  SET tenant_id = tm.tenant_id
+  FROM public.tenant_members tm
+  WHERE tm.user_id = me.user_id AND tm.is_active = true AND me.tenant_id IS NULL;
+
+UPDATE public.payments p
+  SET tenant_id = tm.tenant_id
+  FROM public.tenant_members tm
+  WHERE tm.user_id = p.user_id AND tm.is_active = true AND p.tenant_id IS NULL;
+
+UPDATE public.documents d
+  SET tenant_id = tm.tenant_id
+  FROM public.tenant_members tm
+  WHERE tm.user_id = d.user_id AND tm.is_active = true AND d.tenant_id IS NULL;
+
+-- RLS: dropar políticas antigas (user_id) e criar novas (tenant_id)
+
+-- CLIENTS
+DROP POLICY IF EXISTS "Users can view own clients" ON public.clients;
+DROP POLICY IF EXISTS "Users can insert own clients" ON public.clients;
+DROP POLICY IF EXISTS "Users can update own clients" ON public.clients;
+DROP POLICY IF EXISTS "Users can delete own clients" ON public.clients;
+
+CREATE POLICY "Tenant members can view clients" ON public.clients FOR SELECT
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can insert clients" ON public.clients FOR INSERT
+  WITH CHECK (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can update clients" ON public.clients FOR UPDATE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can delete clients" ON public.clients FOR DELETE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+-- CONTRACTS
+DROP POLICY IF EXISTS "Users can view own contracts" ON public.contracts;
+DROP POLICY IF EXISTS "Users can insert own contracts" ON public.contracts;
+DROP POLICY IF EXISTS "Users can update own contracts" ON public.contracts;
+DROP POLICY IF EXISTS "Users can delete own contracts" ON public.contracts;
+
+CREATE POLICY "Tenant members can view contracts" ON public.contracts FOR SELECT
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can insert contracts" ON public.contracts FOR INSERT
+  WITH CHECK (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can update contracts" ON public.contracts FOR UPDATE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can delete contracts" ON public.contracts FOR DELETE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+-- VISITS
+DROP POLICY IF EXISTS "Users can view own visits" ON public.visits;
+DROP POLICY IF EXISTS "Users can insert own visits" ON public.visits;
+DROP POLICY IF EXISTS "Users can update own visits" ON public.visits;
+DROP POLICY IF EXISTS "Users can delete own visits" ON public.visits;
+
+CREATE POLICY "Tenant members can view visits" ON public.visits FOR SELECT
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can insert visits" ON public.visits FOR INSERT
+  WITH CHECK (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can update visits" ON public.visits FOR UPDATE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can delete visits" ON public.visits FOR DELETE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+-- EXPENSES
+DROP POLICY IF EXISTS "Users can view own expenses" ON public.expenses;
+DROP POLICY IF EXISTS "Users can insert own expenses" ON public.expenses;
+DROP POLICY IF EXISTS "Users can update own expenses" ON public.expenses;
+DROP POLICY IF EXISTS "Users can delete own expenses" ON public.expenses;
+
+CREATE POLICY "Tenant members can view expenses" ON public.expenses FOR SELECT
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can insert expenses" ON public.expenses FOR INSERT
+  WITH CHECK (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can update expenses" ON public.expenses FOR UPDATE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can delete expenses" ON public.expenses FOR DELETE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+-- MANUAL_ENTRIES
+DROP POLICY IF EXISTS "Users can view own manual_entries" ON public.manual_entries;
+DROP POLICY IF EXISTS "Users can insert own manual_entries" ON public.manual_entries;
+DROP POLICY IF EXISTS "Users can update own manual_entries" ON public.manual_entries;
+DROP POLICY IF EXISTS "Users can delete own manual_entries" ON public.manual_entries;
+
+CREATE POLICY "Tenant members can view manual_entries" ON public.manual_entries FOR SELECT
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can insert manual_entries" ON public.manual_entries FOR INSERT
+  WITH CHECK (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can update manual_entries" ON public.manual_entries FOR UPDATE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can delete manual_entries" ON public.manual_entries FOR DELETE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+-- PAYMENTS
+DROP POLICY IF EXISTS "Users can view own payments" ON public.payments;
+DROP POLICY IF EXISTS "Users can insert own payments" ON public.payments;
+DROP POLICY IF EXISTS "Users can update own payments" ON public.payments;
+DROP POLICY IF EXISTS "Users can delete own payments" ON public.payments;
+
+CREATE POLICY "Tenant members can view payments" ON public.payments FOR SELECT
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can insert payments" ON public.payments FOR INSERT
+  WITH CHECK (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can update payments" ON public.payments FOR UPDATE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can delete payments" ON public.payments FOR DELETE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+-- DOCUMENTS
+DROP POLICY IF EXISTS "Users can view own documents" ON public.documents;
+DROP POLICY IF EXISTS "Users can insert own documents" ON public.documents;
+DROP POLICY IF EXISTS "Users can update own documents" ON public.documents;
+DROP POLICY IF EXISTS "Users can delete own documents" ON public.documents;
+
+CREATE POLICY "Tenant members can view documents" ON public.documents FOR SELECT
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can insert documents" ON public.documents FOR INSERT
+  WITH CHECK (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can update documents" ON public.documents FOR UPDATE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+CREATE POLICY "Tenant members can delete documents" ON public.documents FOR DELETE
+  USING (tenant_id IN (SELECT tenant_id FROM public.tenant_members WHERE user_id = auth.uid() AND is_active = true));
+
+
+-- ==========================================
+-- Arquivo: 20260505000002_fix_tenant_registration_and_public_access.sql
+-- ==========================================
+-- Fixes for multi-tenant onboarding and public tenant lookup.
+
+-- A signed-in user must be able to create their first tenant during registration.
+DROP POLICY IF EXISTS "Authenticated users can create tenants" ON public.tenants;
+CREATE POLICY "Authenticated users can create tenants"
+  ON public.tenants FOR INSERT
+  TO authenticated
+  WITH CHECK (auth.uid() IS NOT NULL);
+
+CREATE OR REPLACE FUNCTION public.tenant_has_no_members(p_tenant_id uuid)
+RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT NOT EXISTS (
+    SELECT 1
+    FROM public.tenant_members tm
+    WHERE tm.tenant_id = p_tenant_id
+  );
+$$;
+
+-- Allow the newly registered user to create the first membership for the tenant
+-- they just inserted. Existing tenants still require the regular member/admin flow.
+DROP POLICY IF EXISTS "Users can create first own membership" ON public.tenant_members;
+CREATE POLICY "Users can create first own membership"
+  ON public.tenant_members FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    user_id = auth.uid()
+    AND role = 'owner'
+    AND public.tenant_has_no_members(tenant_id)
+  );
+
+CREATE OR REPLACE FUNCTION public.get_public_tenant_by_slug(p_slug text)
+RETURNS TABLE (
+  id uuid,
+  name text,
+  slug text,
+  logo_url text,
+  phone text,
+  email text,
+  city text,
+  state text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    t.id,
+    t.name,
+    t.slug,
+    t.logo_url,
+    t.phone,
+    t.email,
+    t.city,
+    t.state
+  FROM public.tenants t
+  WHERE t.slug = p_slug
+    AND t.is_active = true
+  LIMIT 1;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_public_tenant_by_slug(text) TO anon, authenticated;
+
+

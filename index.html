@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>FestCore — Site de reservas e CRM para espaços de festas</title>
+    <meta name="description" content="Site de reservas e CRM para espaços de festas: datas livres, contrato assinado pelo celular, Pix do sinal e financeiro. Teste grátis por 14 dias, sem cartão.">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#5B50F0" />
+    <meta name="facebook-domain-verification" content="gcco6zflthdsfd95ijwfwl3zka61ih" />
+    <meta name="facebook-domain-verification" content="urvkidq91lzmn9mxrgxr13dnbgglpk" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="FestCore" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FestCore CRM" />
+    <meta property="og:title" content="FestCore — Site de reservas e CRM para espaços de festas" />
+    <meta property="og:description" content="Site de reservas e CRM para espaços de festas: datas livres, contrato assinado pelo celular, Pix do sinal e financeiro. Teste grátis por 14 dias, sem cartão." />
+    <meta property="og:url" content="https://www.festcore.com.br/" />
+    <meta property="og:image" content="https://www.festcore.com.br/images/festcore-social.png" />
+    <meta property="og:image:secure_url" content="https://www.festcore.com.br/images/festcore-social.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1024" />
+    <meta property="og:image:height" content="1024" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FestCore — Site de reservas e CRM para espaços de festas" />
+    <meta name="twitter:description" content="Datas livres, contrato pelo celular e Pix do sinal. Teste grátis por 14 dias, sem cartão." />
+    <meta name="twitter:image" content="https://www.festcore.com.br/images/festcore-social.png" />
+
+
+    <link rel="preload" as="image" href="/brand/festcore-mark-160.png" />
+    <style>
+      /* Tela de abertura: aparece na hora, antes do app carregar.
+         Fundo liso, só a marca "respirando" no centro. Entra suave e sai suave. */
+      #fc-splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#F6F5FB;
+        transition:opacity .5s cubic-bezier(.4,0,.2,1),visibility .5s}
+      #fc-splash .fc-mark{position:relative;width:64px;height:64px;display:grid;place-items:center;
+        animation:fc-enter .7s cubic-bezier(.16,1,.3,1) both}
+      #fc-splash .fc-mark::before{content:"";position:absolute;inset:-26px;border-radius:50%;
+        background:radial-gradient(closest-side,rgba(91,80,240,.22),rgba(91,80,240,0));
+        animation:fc-glow 1.8s ease-in-out .7s infinite}
+      #fc-splash .fc-mark img{position:relative;width:64px;height:64px;object-fit:contain;
+        animation:fc-breathe 1.8s ease-in-out .7s infinite}
+      #fc-splash.fc-hide{opacity:0;visibility:hidden}
+      #fc-splash.fc-hide .fc-mark{animation:fc-exit .5s cubic-bezier(.4,0,.2,1) both}
+      #fc-splash.fc-neutral .fc-mark img{display:none}
+      #fc-splash.fc-neutral .fc-mark::before{inset:12px;background:radial-gradient(closest-side,rgba(102,112,133,.28),rgba(102,112,133,0))}
+      @keyframes fc-enter{from{opacity:0;transform:scale(.82);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+      @keyframes fc-breathe{50%{opacity:.55;transform:scale(.95)}}
+      @keyframes fc-glow{50%{opacity:.35;transform:scale(.88)}}
+      @keyframes fc-exit{to{opacity:0;transform:scale(1.12);filter:blur(4px)}}
+      @media (prefers-reduced-motion:reduce){#fc-splash .fc-mark,#fc-splash .fc-mark img,#fc-splash .fc-mark::before{animation:none!important}}
+    </style>
+</head>
+
+  <body>
+    <noscript><img height="1" width="1" style="display:none"
+      src="https://www.facebook.com/tr?id=870987769300767&ev=PageView&noscript=1"
+    ></noscript>
+    <div id="fc-splash" role="status" aria-label="Carregando">
+      <div class="fc-mark"><img src="/brand/festcore-mark-160.png" alt="" /></div>
+    </div>
+    <script>
+      // A abertura com a marca só aparece na entrada do app (usuário com login).
+      // Site (festcore.com.br), páginas de cada espaço e telas de login/cadastro abrem direto.
+      (function () {
+        var el = document.getElementById('fc-splash');
+        var h = location.hostname.toLowerCase();
+        var site = h === 'festcore.com.br' || h === 'www.festcore.com.br';
+        var publicPage = /^\/(p|sign|assinar|agendar-visita|datas-eventos|orcamento|pagamento|contrato|termo-chaves|visita|auth|cadastro|login|redefinir-senha|convite|termos|privacidade)(\/|$)/.test(location.pathname);
+        var logged = false;
+        try { for (var i = 0; i < localStorage.length; i++) { if (/^sb-.*-auth-token$/.test(localStorage.key(i) || '')) { logged = true; break; } } } catch (e) {}
+        if (site || publicPage || !logged) el.remove();
+      })();
+    </script>
+    <!-- Topo estático da apresentação (festcore.com.br/): aparece na hora, antes do JavaScript.
+         Igual ao topo da página em React (src/pages/landing/Landing.tsx); sai quando ela monta. -->
+    <style>
+      #fc-static{position:absolute;inset:0 0 auto 0;z-index:10;background:#FBFAFF;color:#101828;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;min-height:100vh}
+      #fc-static .h{position:fixed;left:0;right:0;top:0;padding:12px 12px 0}
+      #fc-static .hb{max-width:1152px;margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+      #fc-static .lg{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;letter-spacing:-.01em}
+      #fc-static .lg img{width:32px;height:32px}
+      #fc-static .bg{width:20px;height:14px;border-top:2px solid #101828;border-bottom:2px solid #101828;position:relative;margin-right:12px}
+      #fc-static .bg:after{content:"";position:absolute;left:0;right:0;top:4px;border-top:2px solid #101828}
+      #fc-static .tb{display:none}
+      #fc-static .s{padding:96px 20px 48px;max-width:1152px;margin:0 auto}
+      #fc-static .c{text-align:center;max-width:620px;margin:0 auto}
+      #fc-static .ch{display:inline-flex;gap:6px;align-items:center;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;background:#F4F3FF;color:#4F46E5}
+      #fc-static h1{margin:16px 0 0;font-size:34px;line-height:1.06;font-weight:800;letter-spacing:-.025em}
+      #fc-static h1 span{background:linear-gradient(120deg,#5B50F0,#A855F7 50%,#F97316);-webkit-background-clip:text;background-clip:text;color:transparent}
+      #fc-static p.sub{margin:16px auto 0;font-size:16.5px;line-height:1.625;color:#475467;max-width:576px}
+      #fc-static .cta{margin-top:24px;display:flex;height:56px;align-items:center;justify-content:center;gap:8px;border-radius:16px;padding:0 28px;font-size:16px;font-weight:800;color:#fff;text-decoration:none;background:linear-gradient(135deg,#5B50F0,#7A5AF8);box-shadow:0 16px 32px -14px rgba(91,80,240,.75)}
+      #fc-static .ok{margin-top:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;font-size:13px;font-weight:600;color:#475467}
+      #fc-static .ok b{color:#12B76A;font-weight:800}
+      #fc-static .pr{margin:20px auto 0;max-width:448px;display:flex;align-items:center;gap:12px;border-radius:16px;background:rgba(255,255,255,.8);border:1px solid #EAECF0;padding:12px;text-align:left;font-size:13px;line-height:1.35;color:#475467}
+      #fc-static .pr img{width:40px;height:40px;border-radius:999px;box-shadow:0 0 0 2px #fff;object-fit:contain;background:#fff}
+      #fc-static .pr img+img{margin-left:-8px;background:#000;object-fit:cover}
+      #fc-static .pr strong{color:#101828}
+      @media (min-width:640px){#fc-static h1{font-size:50px}#fc-static p.sub{font-size:18px}#fc-static .cta{display:inline-flex}#fc-static .s{padding-top:128px}}
+      @media (min-width:768px){#fc-static .bg{display:none}#fc-static .tb{display:inline-flex;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#5B50F0,#7A5AF8)}}
+      @media (min-width:1024px){#fc-static h1{font-size:56px}#fc-static .c{text-align:left;margin:0;max-width:600px}#fc-static p.sub{margin-left:0}#fc-static .ok{justify-content:flex-start}#fc-static .pr{margin-left:0}}
+    </style>
+    <div id="fc-static" aria-hidden="true">
+      <div class="h"><div class="hb"><span class="lg"><img src="/brand/festcore-mark-160.png" alt="" />FestCore</span><span class="bg"></span><span class="tb">Testar grátis</span></div></div>
+      <div class="s"><div class="c">
+        <span class="ch">✦ Para salões, sítios, chácaras e espaços de festas</span>
+        <h1>Chega de reservas <span>perdidas no WhatsApp.</span></h1>
+        <p class="sub">O FestCore cria o site de reservas do seu espaço: o cliente vê a data livre, assina o contrato pelo celular e paga o sinal no Pix direto na sua conta.</p>
+        <a class="cta" href="/cadastro">Criar minha conta grátis →</a>
+        <div class="ok"><span><b>✓</b> 14 dias grátis</span><span><b>✓</b> Sem cartão</span><span><b>✓</b> Cadastro em 2 minutos</span></div>
+        <div class="pr"><span style="display:flex;flex-shrink:0"><img src="/clientes/lamonie.webp" alt="" /><img src="/clientes/maljj.webp" alt="" /></span><span><strong>“Reservas, contratos e atendimentos em um só lugar.”</strong><br />Glauce, Espaço Lamoniê · também usado pelo Espaço Maljj</span></div>
+      </div></div>
+    </div>
+    <!-- Tela de cadastro estática (app.festcore.com.br/cadastro): aparece antes do JavaScript, sai quando a tela real monta. -->
+    <style>
+      #fc-static-cad{position:absolute;inset:0 0 auto 0;z-index:10;min-height:100vh;background:#F7F7FC;color:#101828;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;display:flex}
+      #fc-static-cad .l{display:none}
+      #fc-static-cad .r{flex:1;display:flex;flex-direction:column}
+      #fc-static-cad .t{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 0}
+      #fc-static-cad .lg{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px}
+      #fc-static-cad .lg img{width:32px;height:32px}
+      #fc-static-cad .t p{font-size:13.5px;color:#667085;margin:0}
+      #fc-static-cad .t b{color:#5B50F0}
+      #fc-static-cad .w{flex:1;display:flex;justify-content:center;align-items:center;padding:32px 20px 72px}
+      #fc-static-cad .f{width:100%;max-width:420px}
+      #fc-static-cad .pg{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:#667085}
+      #fc-static-cad .pg span+span{color:#5B50F0}
+      #fc-static-cad .bars{display:flex;gap:8px;margin:10px 0 28px}
+      #fc-static-cad .bars i{flex:1;height:6px;border-radius:9px;background:#EAECF0}
+      #fc-static-cad .bars i:first-child{background:linear-gradient(90deg,#5B50F0,#7A5AF8)}
+      #fc-static-cad h1{margin:0;font-size:27px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+      #fc-static-cad .sub{margin:6px 0 0;font-size:15px;color:#667085}
+      #fc-static-cad .lab{margin:20px 0 6px;font-size:13.5px;font-weight:600;color:#344054}
+      #fc-static-cad .in{height:52px;border-radius:16px;background:#fff;border:1px solid #E4E7EC}
+      #fc-static-cad .bt{margin-top:24px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;background:linear-gradient(135deg,#5B50F0,#7A5AF8)}
+      @media (min-width:1024px){#fc-static-cad .l{display:block;width:48%;padding:12px}#fc-static-cad .l div{height:calc(100vh - 24px);border-radius:28px;background:linear-gradient(160deg,#4F46E5,#7C3AED)}#fc-static-cad .t .lg{visibility:hidden}}
+    </style>
+    <div id="fc-static-cad" aria-hidden="true">
+      <div class="l"><div></div></div>
+      <div class="r">
+        <div class="t"><span class="lg"><img src="/brand/festcore-mark-160.png" alt="" />FestCore</span><p>Já tem conta? <b>Entrar</b></p></div>
+        <div class="w"><div class="f">
+          <div class="pg"><span>Passo 1 de 3 · Seu contato</span><span>✦ 14 dias grátis</span></div>
+          <div class="bars"><i></i><i></i><i></i></div>
+          <h1>Comece seu teste grátis</h1>
+          <p class="sub">14 dias com tudo liberado. Sem cartão de crédito.</p>
+          <p class="lab">Seu nome</p><div class="in"></div>
+          <p class="lab">Seu WhatsApp</p><div class="in"></div>
+          <div class="bt">Continuar →</div>
+        </div></div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var h = location.hostname.toLowerCase();
+        var site = h === 'festcore.com.br' || h === 'www.festcore.com.br' || h === 'localhost';
+        var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+        if (!site || location.pathname !== '/' || standalone) { var e = document.getElementById('fc-static'); if (e) e.remove(); }
+        var cad = /^\/cadastro\/?$/.test(location.pathname) && !site;
+        if (!cad) { var c = document.getElementById('fc-static-cad'); if (c) c.remove(); }
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
