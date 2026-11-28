@@ -1,74 +1,76 @@
-# FestCore — CRM SaaS Multiempresa para Espaços de Festas
+# FestCore — Multi-tenant SaaS CRM for Event Venues
 
-Plataforma SaaS multiempresa (multi-tenant) para gestão de espaços de festas e eventos: agenda de visitas e reservas, CRM de clientes, contratos, financeiro, cobrança recorrente e portal de autoatendimento para cada empresa cliente.
+Multi-tenant SaaS platform to run party and event venues: visit and booking schedule, client CRM, contracts, finance, recurring billing and a self-service portal for every customer company.
 
-## Funcionalidades
+🔗 Live at **[festcore.com.br](https://festcore.com.br)**
 
-- **Multiempresa (multi-tenant)** — cada cliente do SaaS opera com seus próprios dados isolados
-- **CRM de clientes** com funil de visitas e negociações
-- **Agenda** de visitas e eventos
-- **Financeiro** com cobrança recorrente (billing) e relatórios
-- **Portal público** por empresa (site + formulário de contato/reserva)
-- **Onboarding** guiado para novas empresas assinantes
-- **PWA** — instalável, funciona como aplicativo
-- **Central de suporte** integrada
-- Área administrativa própria (HQ) para gestão do SaaS como um todo
+## Features
 
-## Stack técnica
+- **Multi-tenant**: every SaaS customer works with its own isolated data
+- **Client CRM** with a visits and negotiation pipeline
+- **Scheduling** for visits and events
+- **Finance** with recurring billing and reports
+- **Public portal** per company (website + contact/booking form)
+- **Guided onboarding** for new subscriber companies
+- **PWA**: installable, works like a native app
+- **Built-in support center**
+- Internal admin area (HQ) to manage the whole SaaS
 
-| Camada | Tecnologia |
+## Tech stack
+
+| Layer | Technology |
 |---|---|
 | Frontend | React + TypeScript + Vite |
 | UI | Tailwind CSS + shadcn/ui |
-| Backend / Banco de dados | Supabase (Postgres, Auth, RLS) |
+| Backend / Database | Supabase (Postgres, Auth, RLS) |
 | Deploy | Vercel |
-| Testes | Vitest + Playwright (E2E) |
+| Tests | Vitest + Playwright (E2E) |
 
-## Estrutura do projeto
+## Project structure
 
 ```
 src/
   components/
-    admin/        componentes do painel por empresa
-    hq/            painel interno de gestão do SaaS
-    billing/       cobrança e assinaturas
-    financial/      módulo financeiro
-    agenda/         agenda de visitas e eventos
-    clients/        CRM de clientes
-    onboarding/     fluxo de ativação de novas empresas
-    support/        central de suporte
-    public/, site/  páginas públicas por empresa
-  pages/            roteamento (admin, landing, público, legal)
-  integrations/supabase/  cliente e tipos gerados do Supabase
-  contexts/, hooks/, lib/ estado global, hooks e regras de negócio
-supabase/           schema e políticas de segurança (RLS) versionados
+    admin/          per-company dashboard components
+    hq/             internal SaaS management panel
+    billing/        billing and subscriptions
+    financial/      finance module
+    agenda/         visits and events schedule
+    clients/        client CRM
+    onboarding/     new company activation flow
+    support/        support center
+    public/, site/  public pages per company
+  pages/            routing (admin, landing, public, legal)
+  integrations/supabase/  Supabase client and generated types
+  contexts/, hooks/, lib/ global state, hooks and business rules
+supabase/           versioned schema and security policies (RLS)
 ```
 
-## Rodando localmente
+## Running locally
 
-Pré-requisitos: Node.js 18+ e um projeto [Supabase](https://supabase.com).
+Requirements: Node.js 18+ and a [Supabase](https://supabase.com) project.
 
 ```bash
 npm install
-cp .env.example .env.local   # preencha com as credenciais do seu projeto Supabase
+cp .env.example .env.local   # fill in your Supabase project credentials
 npm run dev
 ```
 
-| Comando | Descrição |
+| Command | Description |
 |---|---|
-| `npm run dev` | ambiente de desenvolvimento |
-| `npm run build` | build de produção |
-| `npm run lint` | lint do código |
-| `npm run test` | testes unitários (Vitest) |
+| `npm run dev` | development server |
+| `npm run build` | production build |
+| `npm run lint` | code linting |
+| `npm run test` | unit tests (Vitest) |
 
-## Segurança
+## Security
 
-Isolamento entre empresas e controle de acesso aplicados via Row Level Security diretamente no banco de dados Postgres, não apenas no frontend.
+Tenant isolation and access control are enforced with Row Level Security directly in the Postgres database, not only in the frontend.
 
-## Licença
+## License
 
-Distribuído sob a licença MIT. Veja [LICENSE](./LICENSE).
+Distributed under the MIT License. See [LICENSE](./LICENSE).
 
 ---
 
-Desenvolvido por **Eduardo Kevin** — [GitHub](https://github.com/oeduardokevin)
+Built by **Eduardo Kevin** (oeduardokvn) · [Portfolio](https://oeduardokvn.vercel.app) · [GitHub](https://github.com/oeduardokevin) · [LinkedIn](https://www.linkedin.com/in/eduardo-kevin/)
