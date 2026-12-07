@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, MessageCircle } from 'lucide-react';
-import { trackLead } from '@/lib/tracking';
+import { trackDemoClick, trackLead } from '@/lib/tracking';
 import { PLATFORM, platformWhatsApp } from '@/lib/legal';
 import { SEGMENTS } from './segments';
 import { PoweredByFestCore } from '@/components/site/PublicShell';
@@ -28,7 +28,7 @@ export function DemoButton({ dark = false, className = '', where }: { dark?: boo
   const href = platformWhatsApp();
   if (!href) return null;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => trackLead(`demo-${where}`)}
+    <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => trackDemoClick(where)}
        className={`inline-flex h-14 items-center justify-center gap-2 rounded-2xl px-6 text-[15px] font-bold transition-colors ${className}`}
        style={dark ? { color: '#FFFFFF', border: '1.5px solid rgba(255,255,255,0.35)' } : { color: '#344054', border: '1.5px solid #EAECF0', background: '#FFFFFF' }}>
       <MessageCircle size={18} style={{ color: dark ? '#FFFFFF' : '#16A34A' }} /> Agendar demonstração

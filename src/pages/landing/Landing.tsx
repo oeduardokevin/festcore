@@ -10,7 +10,7 @@ import AiSiteShowcase from './AiSiteShowcase';
 import { track } from '@/lib/track';
 import { type Cycle, type PlanInfo } from '@/lib/plans';
 import { CycleToggle, Guarantees, PlanCards, PromoStrip, type PlanAction } from '@/components/billing/PricingTable';
-import { trackLead } from '@/lib/tracking';
+import { trackDemoClick, trackLead } from '@/lib/tracking';
 import { platformWhatsApp } from '@/lib/legal';
 import { CTA, DemoButton, EASE, Eyebrow, Reveal, SIGNUP, SiteFooter } from './shared';
 import { SEGMENTS } from './segments';
@@ -178,7 +178,7 @@ export default function Landing() {
           <div className="hidden items-center gap-2 md:flex">
             <Link to="/auth" className="rounded-xl px-3 py-2 text-[14px] font-semibold hover:bg-black/[0.04]" style={{ color: '#344054' }}>Entrar</Link>
             {platformWhatsApp() && (
-              <a href={platformWhatsApp()!} target="_blank" rel="noopener noreferrer" onClick={() => trackLead('demo-topo')}
+              <a href={platformWhatsApp()!} target="_blank" rel="noopener noreferrer" onClick={() => trackDemoClick('topo')}
                  className="hidden rounded-xl px-3.5 py-2.5 text-[14px] font-bold lg:inline-flex" style={{ border: '1px solid #EAECF0', color: '#344054', background: '#FFFFFF' }}>Agendar demonstração</a>
             )}
             <Link to={SIGNUP} onClick={() => trackLead('topo')} className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white transition-transform hover:-translate-y-0.5" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
@@ -209,35 +209,35 @@ export default function Landing() {
       {menu && <button type="button" aria-label="Fechar menu" onClick={() => setMenu(false)} className="fixed inset-0 z-40 cursor-default md:hidden" style={{ background: 'transparent' }} />}
 
       {/* ─── Hero ─── */}
-      <section id="topo" className="relative px-5 pb-12 pt-24 sm:pt-32 lg:pb-20">
+      <section id="topo" className="relative px-4 pb-10 pt-20 sm:px-5 sm:pb-12 sm:pt-32 lg:pb-20">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <motion.div className="absolute -left-40 -top-40 h-[560px] w-[560px] rounded-full" style={{ background: 'radial-gradient(closest-side, rgba(122,90,248,0.22), transparent)' }}
                       animate={reduce ? undefined : { x: [0, 30, 0], y: [0, 20, 0] }} transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }} />
           <motion.div className="absolute -right-40 top-20 h-[520px] w-[520px] rounded-full" style={{ background: 'radial-gradient(closest-side, rgba(251,146,60,0.18), transparent)' }}
                       animate={reduce ? undefined : { x: [0, -24, 0], y: [0, 26, 0] }} transition={{ duration: 19, repeat: Infinity, ease: 'easeInOut' }} />
         </div>
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-8 sm:gap-12 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="text-center lg:text-left">
             <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-bold" style={{ background: '#F4F3FF', color: '#4F46E5' }}>
               <Sparkles size={13} /> Para salões, sítios, chácaras e espaços de festas
             </span>
-            <h1 className="mt-4 text-[34px] font-extrabold leading-[1.06] tracking-tight sm:text-[50px] lg:text-[56px]">
+            <h1 className="mt-3 text-[32px] font-extrabold leading-[1.04] tracking-tight sm:mt-4 sm:text-[50px] lg:text-[56px]">
               Chega de reservas <span className="bg-clip-text text-transparent" style={{ backgroundImage: 'linear-gradient(120deg, #5B50F0, #A855F7 50%, #F97316)' }}>perdidas no WhatsApp.</span>
             </h1>
-            <p className="mx-auto mt-4 max-w-xl text-[16.5px] leading-relaxed sm:text-[18px] lg:mx-0" style={{ color: '#475467' }}>
+            <p className="mx-auto mt-3 max-w-xl text-[15.5px] leading-relaxed sm:mt-4 sm:text-[18px] lg:mx-0" style={{ color: '#475467' }}>
               O FestCore cria o site de reservas do seu espaço: o cliente vê a data livre, assina o contrato pelo celular e paga o sinal no Pix direto na sua conta.
             </p>
-            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+            <div className="mt-5 flex flex-col items-center gap-2.5 sm:mt-6 sm:flex-row sm:justify-center lg:justify-start">
               <CTA where="hero" className="w-full sm:w-auto">Criar minha conta grátis</CTA>
             </div>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] font-semibold lg:justify-start" style={{ color: '#475467' }}>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12.5px] font-semibold sm:text-[13px] lg:justify-start" style={{ color: '#475467' }}>
               {['14 dias grátis', 'Sem cartão', 'Cadastro em 2 minutos'].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1"><Check size={15} style={{ color: '#12B76A' }} /> {t}</span>
               ))}
             </div>
             <HeroProof />
             {platformWhatsApp() && (
-              <a href={platformWhatsApp()!} target="_blank" rel="noopener noreferrer" onClick={() => trackLead('demo-hero')}
+              <a href={platformWhatsApp()!} target="_blank" rel="noopener noreferrer" onClick={() => trackDemoClick('hero')}
                  className="mt-4 inline-block text-[14px] font-bold underline-offset-4 hover:underline" style={{ color: '#344054' }}>
                 Prefere ver antes? <span style={{ color: '#16A34A' }}>Agende uma demonstração no WhatsApp</span>
               </a>

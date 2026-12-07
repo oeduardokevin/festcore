@@ -14,8 +14,22 @@ export function trackEvent(name: string, params: Record<string, unknown> = {}) {
 
 /** Clique num botão de "testar grátis" da landing. */
 export function trackLead(where: string) {
-  trackEvent('CTA_TesteGratis', { local: where });
-  sendPixelEvent('Lead', { content_name: 'Testar grátis', local: where });
+  trackSignupClick(where);
+}
+
+/** Clique em começar cadastro: não é um lead nem uma conta criada. */
+export function trackSignupClick(where: string) {
+  const params = { content_name: 'Testar grátis', local: where };
+  sendPixelEvent('CTA_TesteGratis', params, false);
+  try { (window as W).gtag?.('event', 'CTA_TesteGratis', params); } catch { /* nada */ }
   track('cta_teste', where.slice(0, 40));
   clarityEvent('cta_teste');
+}
+
+/** Interesse em falar com a equipe; fica fora do funil de cadastros. */
+export function trackDemoClick(where: string) {
+  const params = { content_name: 'Agendar demonstração', local: where };
+  sendPixelEvent('CTA_Demonstracao', params, false);
+  try { (window as W).gtag?.('event', 'CTA_Demonstracao', params); } catch { /* nada */ }
+  clarityEvent('cta_demonstracao');
 }

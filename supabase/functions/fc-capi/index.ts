@@ -11,7 +11,7 @@ const cors = {
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 const PIXEL_ID = Deno.env.get('META_PIXEL_ID') || '2086619251973167';
-const ALLOWED = new Set(['PageView', 'ViewContent', 'Lead', 'CTA_TesteGratis', 'CompleteRegistration', 'StartTrial', 'InitiateCheckout', 'Subscribe']);
+const ALLOWED = new Set(['PageView', 'ViewContent', 'Lead', 'CTA_TesteGratis', 'CTA_Demonstracao', 'CompleteRegistration', 'StartTrial', 'InitiateCheckout', 'Subscribe']);
 const HOSTS = new Set(['festcore.com.br', 'www.festcore.com.br', 'app.festcore.com.br']);
 
 Deno.serve(async (req) => {

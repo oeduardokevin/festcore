@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getSafeErrorMessage } from "@/lib/errorSanitizer";
 import { LEGAL_VERSION } from "@/lib/legal";
 import { getAttribution } from "@/lib/attribution";
-import { trackTrialStart } from "@/lib/metaPixel";
+import { hasSignupPending, markSignupPending, trackSignupComplete, trackTrialStart } from "@/lib/metaPixel";
 import { track, visitorIdForSignup } from "@/lib/track";
 import AuthShowcase from "@/components/auth/AuthShowcase";
 import { AuthField, PasswordField, PrimaryButton } from "@/components/auth/AuthFields";
@@ -209,7 +209,7 @@ export default function RegisterCompany() {
         if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           throw new Error("already registered");
         }
-        trackTrialStart();
+        markSignupPending();
         hasSession = !!data.session;
       }
       if (timedOut) return;
@@ -225,7 +225,11 @@ export default function RegisterCompany() {
       const { data: slug, error: rpcError } = await (supabase as any).rpc("complete_signup", { p_company: company });
       window.clearTimeout(safety);
       if (rpcError || !slug) throw rpcError || new Error("Não foi possível criar o espaço.");
-      if (alreadyLogged) trackTrialStart();
+      trackTrialStart();
+      if (hasSignupPending()) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user?.id) trackSignupComplete(user.id);
+      }
       saveLead("conta");
       localStorage.setItem("tenant_slug", slug);
       window.location.href = `/${slug}/dashboard`;
@@ -244,10 +248,12 @@ export default function RegisterCompany() {
     setCodeLoading(true);
     setCodeError("");
     try {
-      const { error: otpError } = await supabase.auth.verifyOtp({ email: sentTo, token: code, type: "signup" });
+      const { data: verified, error: otpError } = await supabase.auth.verifyOtp({ email: sentTo, token: code, type: "signup" });
       if (otpError) { setCodeError("Código inválido ou vencido. Confira os números ou peça um novo e-mail."); return; }
       const { data: slug, error: rpcError } = await (supabase as any).rpc("complete_signup", { p_company: null });
       if (rpcError || !slug) { setCodeError("E-mail confirmado, mas não foi possível preparar o espaço. Entre pelo login."); return; }
+      trackTrialStart();
+      if (verified.user?.id && hasSignupPending()) trackSignupComplete(verified.user.id);
       localStorage.setItem("tenant_slug", slug);
       window.location.href = `/${slug}/dashboard`;
     } catch {

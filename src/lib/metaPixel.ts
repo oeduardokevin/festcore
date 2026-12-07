@@ -9,6 +9,7 @@
  */
 import { hostKind } from '@/lib/hosts';
 import { slugFromPath, trackingDisabled } from '@/lib/track';
+import { getAttribution } from '@/lib/attribution';
 
 export const PIXEL_ID = '2086619251973167';
 const CONSENT_KEY = 'fc-consent';
@@ -143,6 +144,50 @@ export function trackTrialStart() {
       headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
       body: JSON.stringify({ event_name: 'StartTrial', event_id: eid(), event_source_url: location.origin + '/cadastro', fbp: cookie('_fbp'), fbc: fbc(), custom_data: { content_name: 'Teste grátis de 14 dias' } }),
     }).catch(() => undefined);
+  } catch { /* medição nunca atrapalha o cadastro */ }
+}
+
+const SIGNUP_PENDING_KEY = 'fc-signup-pending';
+const signupEventsInFlight = new Set<string>();
+
+export function markSignupPending() {
+  try { localStorage.setItem(SIGNUP_PENDING_KEY, '1'); } catch { /* sem armazenamento */ }
+}
+
+export function hasSignupPending(): boolean {
+  try { return localStorage.getItem(SIGNUP_PENDING_KEY) === '1'; } catch { return false; }
+}
+
+/** Envia cadastro concluído somente depois de a empresa existir no CRM. */
+export function trackSignupComplete(userId: string) {
+  try {
+    if (!userId || consentCookie() !== 'all' || !URL_ || !KEY) return;
+    if (!/(^|\.)festcore\.com\.br$/.test(location.hostname)) return;
+    const storageKey = `fc-registration-event:${userId}`;
+    if (localStorage.getItem(storageKey) || signupEventsInFlight.has(userId)) return;
+    signupEventsInFlight.add(userId);
+    const eventId = eid();
+    const attr = getAttribution();
+    void fetch(`${URL_}/functions/v1/fc-capi`, {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
+      body: JSON.stringify({
+        event_name: 'CompleteRegistration', event_id: eventId,
+        event_source_url: `${location.origin}/cadastro`, fbp: cookie('_fbp'), fbc: fbc(),
+        custom_data: {
+          content_name: 'Cadastro concluído',
+          status: 'empresa_criada',
+          utm_campaign: attr?.utm_campaign || '',
+          utm_content: attr?.utm_content || '',
+        },
+      }),
+    }).then(async (response) => {
+      const result = await response.json().catch(() => null);
+      if (response.ok && result?.ok === true) {
+        localStorage.setItem(storageKey, eventId);
+        localStorage.removeItem(SIGNUP_PENDING_KEY);
+      }
+    }).catch(() => undefined).finally(() => signupEventsInFlight.delete(userId));
   } catch { /* medição nunca atrapalha o cadastro */ }
 }
 export type { Std };

@@ -28,6 +28,7 @@ import { PageSkeleton } from "@/components/kit";
 import AppUpdateNotifier from "@/components/pwa/AppUpdateNotifier";
 import ScrollToTop from "@/components/ScrollToTop";
 import { APP_ORIGIN, SITE_ORIGIN, crossTo, hostKind } from "@/lib/hosts";
+import { hasSignupPending, trackSignupComplete } from "@/lib/metaPixel";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Landing = lazy(() => import("@/pages/landing/Landing"));
@@ -301,6 +302,7 @@ function AuthRoute() {
 
       const storedSlug = localStorage.getItem("tenant_slug");
       if (storedSlug && storedSlug !== "null" && storedSlug !== "undefined") {
+        if (hasSignupPending()) trackSignupComplete(user.id);
         if (!cancelled) {
           setTarget(`/${storedSlug}/dashboard`);
           setResolving(false);
@@ -336,6 +338,7 @@ function AuthRoute() {
         const { data: createdSlug } = await (supabase as any).rpc("complete_signup", { p_company: null });
         if (createdSlug) tenantSlug = createdSlug;
       }
+      if (tenantSlug && hasSignupPending()) trackSignupComplete(user.id);
       if (tenantSlug) {
         localStorage.setItem("tenant_slug", tenantSlug);
       }

@@ -14,6 +14,7 @@ export default function SegmentPage() {
   const seg = segmentBySlug(segmento);
   const reduce = useReducedMotion();
   const [step, setStep] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     if (!seg) return;
@@ -27,6 +28,12 @@ export default function SegmentPage() {
     const t = window.setInterval(() => setStep((s) => (s + 1) % 4), 3600);
     return () => window.clearInterval(t);
   }, [reduce]);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 180);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   if (!seg) return <Navigate to="/" replace />;
   const others = SEGMENTS.filter((s) => s.slug !== seg.slug);
@@ -35,22 +42,22 @@ export default function SegmentPage() {
     <div className="relative overflow-x-clip" style={{ background: '#FBFAFF', color: '#101828' }}>
       <SimpleHeader />
 
-      <section className="relative px-5 pb-14 pt-28 sm:pt-32">
+      <section className="relative px-4 pb-10 pt-20 sm:px-5 sm:pb-14 sm:pt-32">
         <div aria-hidden className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full" style={{ background: 'radial-gradient(closest-side, rgba(122,90,248,0.2), transparent)' }} />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-7 sm:gap-10 lg:grid-cols-[1.1fr_0.9fr]">
           <motion.div className="text-center lg:text-left" initial={reduce ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }}>
             <span className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-bold" style={{ background: '#F4F3FF', color: '#4F46E5' }}>
               <Sparkles size={14} /> FestCore para {seg.name.toLowerCase()}
             </span>
-            <h1 className="mt-5 text-[36px] font-extrabold leading-[1.06] tracking-tight sm:text-[50px]">
+            <h1 className="mt-3 text-[33px] font-extrabold leading-[1.04] tracking-tight sm:mt-5 sm:text-[50px]">
               {seg.title} <span className="bg-clip-text text-transparent" style={{ backgroundImage: 'linear-gradient(120deg, #5B50F0, #A855F7 50%, #F97316)' }}>{seg.highlight}</span>
             </h1>
-            <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed lg:mx-0" style={{ color: '#475467' }}>{seg.sub}</p>
-            <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+            <p className="mx-auto mt-3 max-w-xl text-[15.5px] leading-relaxed sm:mt-5 sm:text-[17px] lg:mx-0" style={{ color: '#475467' }}>{seg.sub}</p>
+            <div className="mt-5 flex flex-col items-center gap-2.5 sm:mt-8 sm:flex-row sm:justify-center lg:justify-start">
               <CTA where={`segmento-${seg.slug}`} className="w-full sm:w-auto" />
               <DemoButton where={`segmento-${seg.slug}`} className="w-full sm:w-auto" />
             </div>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13.5px] font-semibold lg:justify-start" style={{ color: '#475467' }}>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12.5px] font-semibold sm:mt-5 sm:gap-x-5 sm:gap-y-2 sm:text-[13.5px] lg:justify-start" style={{ color: '#475467' }}>
               {['14 dias grátis', 'Sem cartão de crédito', 'Sem taxa de implantação'].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1.5"><Check size={16} style={{ color: '#12B76A' }} /> {t}</span>
               ))}
@@ -124,7 +131,7 @@ export default function SegmentPage() {
 
       <SiteFooter />
 
-      <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 md:hidden" style={{ background: 'linear-gradient(180deg, rgba(251,250,255,0), rgba(251,250,255,0.95) 35%)' }}>
+      <div className={`fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 transition-transform duration-300 md:hidden ${scrolled ? 'translate-y-0' : 'translate-y-full'}`} style={{ background: 'linear-gradient(180deg, rgba(251,250,255,0), rgba(251,250,255,0.95) 35%)' }}>
         <CTA where={`segmento-barra-${seg.slug}`} className="w-full">Testar grátis por 14 dias</CTA>
       </div>
     </div>
