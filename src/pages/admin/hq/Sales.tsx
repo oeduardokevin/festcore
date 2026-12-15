@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Sheet } from '@/components/kit/Sheet';
 import { PillTabs } from '@/components/kit/finora';
 import PlacesSearch from './PlacesSearch';
+import ProspectBoard from './ProspectBoard';
 import { Button, Empty, Field, HBars, Input, KpiCard, Pill, SectionHead, Select, Textarea, TONES } from '@/components/hq/ui';
 import { CLASSIFICATIONS, SPACE_TYPES, STAGES, fetchMetrics, fmtDay, fmtDayFull, suggestScore, todayBR, type HqMetrics, type Prospect } from '@/lib/hq';
 
@@ -35,6 +36,19 @@ export default function Sales({ onAsk }: { onAsk: (q: string, agent?: string) =>
     fetchMetrics(`${t.slice(0, 7)}-01`, t).then(setM).catch(() => undefined);
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  // Arrastar um card para outra coluna muda a etapa (o banco registra o histórico sozinho).
+  const move = useCallback(async (p: Prospect, stage: string, silent = false) => {
+    const from = p.stage;
+    setRows((r) => (r ?? []).map((x) => (x.id === p.id ? { ...x, stage } : x)));
+    const { error } = await db.from('hq_prospects').update({ stage }).eq('id', p.id);
+    if (error) {
+      setRows((r) => (r ?? []).map((x) => (x.id === p.id ? { ...x, stage: from } : x)));
+      toast.error(`Não consegui mover: ${error.message}`); return;
+    }
+    if (!silent) toast.success(`${p.name} → ${stageLabel(stage)}`, { action: { label: 'Desfazer', onClick: () => move({ ...p, stage }, from, true) } });
+    fetchMetrics(`${todayBR().slice(0, 7)}-01`, todayBR()).then(setM).catch(() => undefined);
+  }, []);
 
   const list = useMemo(() => (rows ?? []).filter((p) =>
     (!q || `${p.name} ${p.neighborhood ?? ''} ${p.instagram ?? ''}`.toLowerCase().includes(q.toLowerCase())) && (!city || p.city === city) && (!type || p.space_type === type)), [rows, q, city, type]);
@@ -90,33 +104,7 @@ export default function Sales({ onAsk }: { onAsk: (q: string, agent?: string) =>
                      action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => setEdit(empty())}><Plus size={16} /> Cadastrar espaço</Button><Button variant="ghost" onClick={() => onAsk('Pesquise 5 salões de festas ou chácaras de eventos em Contagem (MG) com informações públicas, classifique, dê a pontuação e cadastre no funil com as fontes.', 'sales')}><Sparkles size={16} /> Pesquisar 5 com IA</Button></div>} />
             </section>
           ) : view === 'board' ? (
-            <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
-              {STAGES.map((st) => {
-                const items = list.filter((p) => p.stage === st.id);
-                return (
-                  <section key={st.id} className="flex w-[260px] shrink-0 flex-col rounded-2xl p-2.5" style={{ background: 'var(--fc-bg)', border: '1px solid var(--fc-border)' }}>
-                    <div className="mb-2 flex items-center justify-between px-1">
-                      <p className="text-[12.5px] font-extrabold" style={{ color: 'var(--fc-text-700)' }}>{st.short}</p>
-                      <span className="fc-num text-[12px] font-bold" style={{ color: 'var(--fc-text-300)' }}>{items.length}</span>
-                    </div>
-                    <ul className="grid max-h-[520px] gap-2 overflow-y-auto">
-                      {items.map((p) => (
-                        <li key={p.id}>
-                          <button type="button" onClick={() => setEdit(p)} className="w-full rounded-xl p-2.5 text-left transition hover:brightness-[.98]" style={{ background: 'var(--fc-surface)', border: '1px solid var(--fc-border)' }}>
-                            <div className="flex items-start justify-between gap-2">
-                              <p className="line-clamp-2 text-[13.5px] font-bold" style={{ color: 'var(--fc-text-900)' }}>{p.name}</p>
-                              {p.score != null && <Pill tone={scoreTone(p.score)}>{p.score}</Pill>}
-                            </div>
-                            <p className="mt-0.5 truncate text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{[p.city, SPACE_TYPES[p.space_type ?? ''] ?? null].filter(Boolean).join(' · ')}</p>
-                            {p.next_action_at && <p className="mt-1 text-[11.5px] font-semibold" style={{ color: p.next_action_at <= todayBR() ? 'var(--fc-pink)' : 'var(--fc-text-500)' }}>Próxima ação {fmtDay(p.next_action_at)}</p>}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
-            </div>
+            <ProspectBoard stages={STAGES} items={list} onOpen={setEdit} onMove={move} />
           ) : (
             <section className="fc-tile overflow-x-auto">
               <table className="w-full min-w-[720px] text-[13.5px]">
