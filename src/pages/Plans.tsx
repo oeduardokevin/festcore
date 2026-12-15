@@ -52,7 +52,7 @@ export default function Plans() {
               Planos simples, sem surpresa
             </h1>
             <p className="mt-3 text-[16px] leading-relaxed" style={{ color: 'var(--fc-text-500)' }}>
-              Todos os planos têm site de reservas, contrato digital e Pix. Teste grátis por 14 dias, sem cartão de crédito.
+              Todos os planos têm site de reservas, contrato digital e Pix. Teste grátis por 30 dias, sem cartão de crédito.
             </p>
           </motion.div>
           <div className="mb-10 mt-8 flex justify-center"><CycleToggle cycle={cycle} onChange={setCycle} /></div>

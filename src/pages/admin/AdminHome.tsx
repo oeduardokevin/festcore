@@ -147,7 +147,7 @@ export default function AdminHome({ tenants, plans, onGo, onAsk, me }: { tenants
     }, 0);
     const last30 = tenants.filter((t) => now - new Date(t.created_at).getTime() < 30 * dayMs);
     const prev30 = tenants.filter((t) => { const a = now - new Date(t.created_at).getTime(); return a >= 30 * dayMs && a < 60 * dayMs; });
-    const cohort = tenants.filter((t) => now - new Date(t.created_at).getTime() > 7 * dayMs);
+    const cohort = tenants.filter((t) => now - new Date(t.created_at).getTime() > 30 * dayMs);
     const conv = cohort.length ? Math.round((cohort.filter((t) => t.stripe_first_paid_at).length / cohort.length) * 100) : null;
     const live = (events || []).filter((e) => e.livemode);
     const amt = (e: BillingEvent) => (Number(e.summary?.amount) || 0) / 100;
@@ -244,7 +244,7 @@ export default function AdminHome({ tenants, plans, onGo, onAsk, me }: { tenants
             <Donut value={s.conv ?? 0} size={74} stroke={11} tone="var(--fc-receivable)" label={`Conversão ${s.conv ?? 0}%`}>
               <span className="text-[14px] font-extrabold fc-num" style={{ color: 'var(--fc-text-900)' }}>{s.conv == null ? '—' : `${s.conv}%`}</span>
             </Donut>
-            <span className="mt-auto pt-2 text-[12px]" style={{ color: 'var(--fc-text-500)' }}>Empresas com mais de 14 dias que assinaram</span>
+            <span className="mt-auto pt-2 text-[12px]" style={{ color: 'var(--fc-text-500)' }}>Empresas com mais de 30 dias que assinaram</span>
           </Tile>
           <Tile i={4} title="Novas em 30 dias" onClick={() => onGo('companies')} className="min-h-[10.5rem]">
             <span className="mt-1 grid h-11 w-11 place-items-center rounded-full" style={{ background: 'color-mix(in oklab, var(--fc-contract) 14%, transparent)', color: 'var(--fc-contract)' }}><Building2 size={20} /></span>

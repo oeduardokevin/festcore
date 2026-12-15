@@ -156,7 +156,7 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
 ];
 
 export const PRICING_FAQ = [
-  { q: 'Como funciona o teste grátis?', a: 'Você usa o FestCore completo por 14 dias, com todos os recursos liberados. Não pedimos cartão de crédito para começar.' },
+  { q: 'Como funciona o teste grátis?', a: 'Você usa o FestCore completo por 30 dias, com todos os recursos liberados. Não pedimos cartão de crédito para começar.' },
   { q: 'Se eu assinar durante o teste, perco os dias que faltam?', a: 'Não. A primeira cobrança só acontece quando o teste grátis terminar.' },
   { q: 'E se eu não gostar?', a: 'Você tem 7 dias depois do primeiro pagamento para pedir o reembolso integral, com um clique em Configurações → Plano. O dinheiro volta no mesmo cartão.' },
   { q: 'Posso trocar de plano depois?', a: 'Pode, quando quiser. Ao subir de plano os recursos são liberados na hora e você paga só a diferença proporcional. Ao descer, a mudança vale na próxima renovação.' },

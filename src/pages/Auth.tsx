@@ -225,7 +225,7 @@ export default function Auth() {
                   <div className="mt-8 rounded-2xl p-4 text-center" style={{ background: "#FFFFFF", border: "1px solid #EAECF0" }}>
                     <p className="text-[14px]" style={{ color: "#475467" }}>Ainda não usa o FestCore?</p>
                     <Link to="/cadastro" className="mt-1 inline-flex items-center gap-1.5 text-[14.5px] font-bold hover:underline underline-offset-2" style={{ color: "#5B50F0" }}>
-                      <Sparkles size={15} /> Teste grátis por 14 dias, sem cartão
+                      <Sparkles size={15} /> Teste grátis por 30 dias, sem cartão
                     </Link>
                   </div>
                 </motion.div>

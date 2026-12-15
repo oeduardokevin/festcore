@@ -11,7 +11,7 @@ import { PoweredByFestCore } from '@/components/site/PublicShell';
 export const SIGNUP = '/cadastro';
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
-export function CTA({ children = 'Testar grátis por 14 dias', variant = 'primary', className = '', where, to = SIGNUP }: { children?: ReactNode; variant?: 'primary' | 'light'; className?: string; where: string; to?: string }) {
+export function CTA({ children = 'Testar grátis por 30 dias', variant = 'primary', className = '', where, to = SIGNUP }: { children?: ReactNode; variant?: 'primary' | 'light'; className?: string; where: string; to?: string }) {
   return (
     <Link to={to} onClick={() => trackLead(where)}
           className={`group inline-flex h-14 items-center justify-center gap-2 rounded-2xl px-7 text-[16px] font-extrabold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[.98] ${className}`}

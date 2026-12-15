@@ -36,7 +36,7 @@ const spaceTypeOf = (p: Place) => {
 };
 
 const waText = (p: Place) =>
-  `Olá! Tudo bem? Aqui é o Eduardo, do FestCore. Vi o ${p.name} no Google e queria te apresentar um sistema feito para espaços de festas: agenda, contratos e reservas pelo site num só lugar. Dá para testar grátis por 14 dias, sem cartão. Posso te mostrar em 5 minutos? Se não for o momento, é só me avisar que não volto a chamar.`;
+  `Olá! Tudo bem? Aqui é o Eduardo, do FestCore. Vi o ${p.name} no Google e queria te apresentar um sistema feito para espaços de festas: agenda, contratos e reservas pelo site num só lugar. Dá para testar grátis por 30 dias, sem cartão. Posso te mostrar em 5 minutos? Se não for o momento, é só me avisar que não volto a chamar.`;
 const waUrl = (p: Place) => {
   const d = (p.phone ?? '').replace(/\D/g, '').replace(/^55/, '');
   return `https://wa.me/55${d}?text=${encodeURIComponent(waText(p))}`;

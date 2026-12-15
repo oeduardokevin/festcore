@@ -64,7 +64,7 @@ const FEATURES = [
 
 const FAQ = [
   { q: 'Preciso entender de tecnologia?', a: 'Não. Você coloca a logo, as fotos e os valores e a IA monta o site de reservas. Em poucos minutos já dá para mandar o link aos clientes.' },
-  { q: 'Como funcionam os 14 dias grátis?', a: 'Você cria a conta e usa o FestCore completo por 14 dias, com tudo liberado e sem cartão. No fim, escolhe um plano e paga no cartão ou no Pix. Se não assinar, nada é cobrado.' },
+  { q: 'Como funcionam os 30 dias grátis?', a: 'Você cria a conta e usa o FestCore completo por 30 dias, com tudo liberado e sem cartão. No fim, escolhe um plano e paga no cartão ou no Pix. Se não assinar, nada é cobrado.' },
   { q: 'O dinheiro das reservas passa pelo FestCore?', a: 'Não. O Pix e os pagamentos dos seus clientes caem direto na sua conta.' },
   { q: 'E se eu não gostar depois de pagar?', a: 'Você tem 7 dias depois do primeiro pagamento para pedir o reembolso integral com um clique. Sem fidelidade e sem multa.' },
   { q: 'Quem já usa o FestCore?', a: 'A tecnologia do FestCore já cuida das reservas de espaços como o Espaço Lamoniê e o Espaço Maljj, do mesmo criador e da mesma empresa.' },
@@ -127,7 +127,7 @@ export default function Landing() {
   useEffect(() => {
     document.title = 'FestCore — Site de reservas e CRM para espaços de festas';
     const meta = document.querySelector('meta[name="description"]');
-    meta?.setAttribute('content', 'O cliente vê as datas livres, assina o contrato e paga o sinal no Pix pelo site do seu espaço. Agenda, contratos e financeiro num só lugar. Teste grátis por 14 dias, sem cartão.');
+    meta?.setAttribute('content', 'O cliente vê as datas livres, assina o contrato e paga o sinal no Pix pelo site do seu espaço. Agenda, contratos e financeiro num só lugar. Teste grátis por 30 dias, sem cartão.');
     const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -231,7 +231,7 @@ export default function Landing() {
               <CTA where="hero" className="w-full sm:w-auto">Criar minha conta grátis</CTA>
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12.5px] font-semibold sm:text-[13px] lg:justify-start" style={{ color: '#475467' }}>
-              {['14 dias grátis', 'Sem cartão', 'Cadastro em 2 minutos'].map((t) => (
+              {['30 dias grátis', 'Sem cartão', 'Cadastro em 2 minutos'].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1"><Check size={15} style={{ color: '#12B76A' }} /> {t}</span>
               ))}
             </div>
@@ -367,7 +367,7 @@ export default function Landing() {
           <Reveal className="mx-auto max-w-2xl text-center">
             <Eyebrow>Planos</Eyebrow>
             <h2 className="mt-3 text-[32px] font-extrabold leading-tight tracking-tight sm:text-[40px]">Teste grátis. Escolha depois.</h2>
-            <p className="mt-3 text-[16px]" style={{ color: '#475467' }}>14 dias com tudo liberado, sem cartão. Depois pague no cartão ou no Pix, sem fidelidade.</p>
+            <p className="mt-3 text-[16px]" style={{ color: '#475467' }}>30 dias com tudo liberado, sem cartão. Depois pague no cartão ou no Pix, sem fidelidade.</p>
           </Reveal>
           <div className="mt-6 flex justify-center"><PromoStrip /></div>
           <div className="mb-6 mt-5 flex justify-center sm:mb-10 sm:mt-6"><CycleToggle cycle={cycle} onChange={setCycle} /></div>
@@ -468,7 +468,7 @@ export default function Landing() {
       {/* Botão fixo no celular */}
       <div className={`fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 transition-transform duration-300 md:hidden ${scrolled && !menu ? 'translate-y-0' : 'translate-y-full'}`}
            style={{ background: 'linear-gradient(180deg, rgba(251,250,255,0), rgba(251,250,255,0.95) 35%)' }}>
-        <CTA where="barra-celular" className="w-full">Testar grátis por 14 dias</CTA>
+        <CTA where="barra-celular" className="w-full">Testar grátis por 30 dias</CTA>
       </div>
     </div>
   );

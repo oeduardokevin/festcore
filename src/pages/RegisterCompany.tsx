@@ -301,7 +301,7 @@ export default function RegisterCompany() {
                 <span className="flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: "#F4F3FF", color: "#5B50F0" }}><MailCheck size={26} /></span>
                 <h1 className="mt-5 text-[28px] font-extrabold tracking-tight" style={{ color: "#101828" }}>Falta só confirmar o e-mail</h1>
                 <p className="mt-2 text-[15px] leading-relaxed" style={{ color: "#667085" }}>
-                  Enviamos um e-mail para <b style={{ color: "#101828" }}>{sentTo}</b>. Toque em <b>Confirmar meu e-mail</b> ou digite o código abaixo: o seu espaço fica pronto na hora e o teste grátis de 14 dias começa.
+                  Enviamos um e-mail para <b style={{ color: "#101828" }}>{sentTo}</b>. Toque em <b>Confirmar meu e-mail</b> ou digite o código abaixo: o seu espaço fica pronto na hora e o teste grátis de 30 dias começa.
                 </p>
                 <form onSubmit={confirmWithCode} className="mt-6 space-y-3" noValidate>
                   <OtpInput value={code} onChange={(v) => { setCode(v); setCodeError(""); }} label="Ou digite o código do e-mail" />
@@ -330,7 +330,7 @@ export default function RegisterCompany() {
                 <div className="mb-7">
                   <div className="flex items-center justify-between text-[12.5px] font-semibold" style={{ color: "#667085" }}>
                     <span>Passo {step + 1} de {lastStep + 1} · {STEPS[step]}</span>
-                    <span className="inline-flex items-center gap-1" style={{ color: "#5B50F0" }}><Sparkles size={13} /> 14 dias grátis</span>
+                    <span className="inline-flex items-center gap-1" style={{ color: "#5B50F0" }}><Sparkles size={13} /> 30 dias grátis</span>
                   </div>
                   <div className="mt-2.5 flex gap-2">
                     {STEPS.slice(0, lastStep + 1).map((_, i) => (
@@ -354,7 +354,7 @@ export default function RegisterCompany() {
                     {step === 0 && (
                       <>
                         <h1 className="text-[27px] font-extrabold leading-tight tracking-tight" style={{ color: "#101828" }}>Comece seu teste grátis</h1>
-                        <p className="mt-1.5 text-[15px]" style={{ color: "#667085" }}>14 dias com tudo liberado. Sem cartão de crédito.</p>
+                        <p className="mt-1.5 text-[15px]" style={{ color: "#667085" }}>30 dias com tudo liberado. Sem cartão de crédito.</p>
                         {googleOn && (
                           <div className="mt-6">
                             <GoogleButton next="/cadastro" label="Criar conta com Google"
@@ -436,7 +436,7 @@ export default function RegisterCompany() {
                           {loading ? loadingText || "Criando..." : "Criar minha conta grátis"}
                         </PrimaryButton>
                         <p className="mt-3 flex items-center justify-center gap-1.5 text-[12.5px]" style={{ color: "#667085" }}>
-                          <ShieldCheck size={14} style={{ color: "#12B76A" }} /> 14 dias grátis · sem cartão · cancele quando quiser
+                          <ShieldCheck size={14} style={{ color: "#12B76A" }} /> 30 dias grátis · sem cartão · cancele quando quiser
                         </p>
                       </>
                     )}

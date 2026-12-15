@@ -37,7 +37,7 @@ function waLink(l: Lead) {
   const first = (l.nome || '').split(' ')[0];
   const msg = l.status === 'sem-confirmar'
     ? `Oi, ${first}! Aqui é do FestCore. Vi que você criou a conta do teste grátis, mas falta confirmar o e-mail. Quer que eu te ajude a ativar agora?`
-    : `Oi, ${first}! Aqui é do FestCore. Vi que você começou o cadastro do teste grátis de 14 dias${l.espaco ? ` para o ${l.espaco}` : ''} e não terminou. Posso te ajudar a criar a conta? Leva 2 minutos.`;
+    : `Oi, ${first}! Aqui é do FestCore. Vi que você começou o cadastro do teste grátis de 30 dias${l.espaco ? ` para o ${l.espaco}` : ''} e não terminou. Posso te ajudar a criar a conta? Leva 2 minutos.`;
   return `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
 }
 const fmtPhone = (p: string) => { const d = p.replace(/\D/g, '').replace(/^55/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : p; };

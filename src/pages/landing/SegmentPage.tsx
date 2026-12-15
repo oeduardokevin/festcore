@@ -58,7 +58,7 @@ export default function SegmentPage() {
               <DemoButton where={`segmento-${seg.slug}`} className="w-full sm:w-auto" />
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12.5px] font-semibold sm:mt-5 sm:gap-x-5 sm:gap-y-2 sm:text-[13.5px] lg:justify-start" style={{ color: '#475467' }}>
-              {['14 dias grátis', 'Sem cartão de crédito', 'Sem taxa de implantação'].map((t) => (
+              {['30 dias grátis', 'Sem cartão de crédito', 'Sem taxa de implantação'].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1.5"><Check size={16} style={{ color: '#12B76A' }} /> {t}</span>
               ))}
             </div>
@@ -111,7 +111,7 @@ export default function SegmentPage() {
       <section className="px-5 py-14 sm:py-20">
         <Reveal className="relative mx-auto max-w-5xl overflow-hidden rounded-[32px] px-6 py-12 text-center text-white sm:px-12">
           <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, #1E1B4B 0%, #3730A3 50%, #7A5AF8 100%)' }} />
-          <h2 className="relative mx-auto max-w-2xl text-[28px] font-extrabold leading-tight tracking-tight sm:text-[38px]" style={{ color: '#fff' }}>Teste no seu {seg.name.toLowerCase()} por 14 dias</h2>
+          <h2 className="relative mx-auto max-w-2xl text-[28px] font-extrabold leading-tight tracking-tight sm:text-[38px]" style={{ color: '#fff' }}>Teste no seu {seg.name.toLowerCase()} por 30 dias</h2>
           <p className="relative mx-auto mt-3 max-w-xl text-[15.5px] text-white/80">Crie a conta, deixe a IA montar o seu site e mande o link aos clientes ainda hoje.</p>
           <div className="relative mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <CTA variant="light" where={`segmento-final-${seg.slug}`} />
@@ -132,7 +132,7 @@ export default function SegmentPage() {
       <SiteFooter />
 
       <div className={`fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 transition-transform duration-300 md:hidden ${scrolled ? 'translate-y-0' : 'translate-y-full'}`} style={{ background: 'linear-gradient(180deg, rgba(251,250,255,0), rgba(251,250,255,0.95) 35%)' }}>
-        <CTA where={`segmento-barra-${seg.slug}`} className="w-full">Testar grátis por 14 dias</CTA>
+        <CTA where={`segmento-barra-${seg.slug}`} className="w-full">Testar grátis por 30 dias</CTA>
       </div>
     </div>
   );

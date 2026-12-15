@@ -65,7 +65,7 @@ export default function AuthShowcase({ variant }: { variant: 'login' | 'signup' 
   ];
   const copy = variant === 'login'
     ? { badge: 'Bom te ver de novo', title: 'Do primeiro contato até a festa, tudo num só lugar.', text: 'Agenda, contratos, Pix e financeiro do seu espaço, no computador e no celular.' }
-    : { badge: '14 dias grátis · sem cartão', title: 'Seu espaço com agenda cheia e contrato assinado.', text: 'O cliente vê as datas livres, assina e paga o sinal pelo seu site. Você só acompanha.' };
+    : { badge: '30 dias grátis · sem cartão', title: 'Seu espaço com agenda cheia e contrato assinado.', text: 'O cliente vê as datas livres, assina e paga o sinal pelo seu site. Você só acompanha.' };
   return (
     <div className="relative flex h-full flex-col items-center overflow-hidden px-10 py-9 text-center xl:px-14"
          style={{ background: 'linear-gradient(155deg, #241C6B 0%, #3B2FC9 45%, #5B50F0 78%, #7A5AF8 100%)' }}>

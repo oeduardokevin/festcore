@@ -142,7 +142,7 @@ export function trackTrialStart() {
     void fetch(`${URL_}/functions/v1/fc-capi`, {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
-      body: JSON.stringify({ event_name: 'StartTrial', event_id: eid(), event_source_url: location.origin + '/cadastro', fbp: cookie('_fbp'), fbc: fbc(), custom_data: { content_name: 'Teste grátis de 14 dias' } }),
+      body: JSON.stringify({ event_name: 'StartTrial', event_id: eid(), event_source_url: location.origin + '/cadastro', fbp: cookie('_fbp'), fbc: fbc(), custom_data: { content_name: 'Teste grátis de 30 dias' } }),
     }).catch(() => undefined);
   } catch { /* medição nunca atrapalha o cadastro */ }
 }

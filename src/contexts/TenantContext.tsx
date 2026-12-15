@@ -378,7 +378,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     if (isAccessBlocked) return false;
     if (!tenant) return false;
 
-    // Teste grátis de 14 dias: tudo liberado para conhecer a plataforma
+    // Teste grátis de 30 dias: tudo liberado para conhecer a plataforma
     if (isTrialing && trialDaysLeft > 0) return true;
 
     // Depois do teste é obrigatório ter um plano pago ativo

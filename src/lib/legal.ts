@@ -51,7 +51,7 @@ export const TERMS: LegalDocument = {
   summary:
     'As regras para usar o FestCore: teste grátis, planos, cobrança, reembolso, cancelamento e as responsabilidades de cada parte.',
   highlights: [
-    { title: '14 dias grátis', text: 'Teste com tudo liberado, sem cartão de crédito.' },
+    { title: '30 dias grátis', text: 'Teste com tudo liberado, sem cartão de crédito.' },
     { title: 'Reembolso em 7 dias', text: 'Não gostou do primeiro pagamento? Devolvemos o valor inteiro.' },
     { title: 'Cancele quando quiser', text: 'Sem multa e sem fidelidade. O acesso vai até o fim do período pago.' },
     { title: 'Seus dados são seus', text: 'Você pode exportar e pedir a exclusão a qualquer momento.' },
@@ -76,9 +76,9 @@ export const TERMS: LegalDocument = {
     },
     {
       id: 'teste',
-      title: '3. Teste grátis de 14 dias',
+      title: '3. Teste grátis de 30 dias',
       items: [
-        'Toda empresa nova tem 14 dias de teste grátis, com todos os recursos liberados, sem precisar cadastrar cartão de crédito.',
+        'Toda empresa nova tem 30 dias de teste grátis, com todos os recursos liberados, sem precisar cadastrar cartão de crédito.',
         'Ao fim do teste, para continuar usando é preciso assinar um plano. Sem assinatura, o acesso ao painel e ao site de reservas é pausado.',
         'Os dados cadastrados durante o teste ficam guardados por 90 dias após o fim do teste, para você assinar e continuar de onde parou. Depois disso podem ser excluídos.',
       ],

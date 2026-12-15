@@ -33,7 +33,7 @@ export function usePlanFeatures() {
   const canAccess = (featureId: string): boolean => {
     if (isPlatformAdmin) return true;
     if (tenant?.access_blocked) return false;
-    if (trialOn) return true; // teste grátis de 14 dias: tudo liberado
+    if (trialOn) return true; // teste grátis de 30 dias: tudo liberado
     if (isFree) return FREE_FEATURES.includes(featureId);
     const featureIds = ((plan as any)?.feature_ids as string[]) ?? [];
     return featureIds.includes(featureId);

@@ -334,7 +334,7 @@ export function PricingFAQ() {
 
 export function Guarantees() {
   const items = [
-    { icon: Sparkles, title: '14 dias grátis', text: 'Tudo liberado, sem cartão.' },
+    { icon: Sparkles, title: '30 dias grátis', text: 'Tudo liberado, sem cartão.' },
     { icon: ShieldCheck, title: 'Reembolso em 7 dias', text: 'Não gostou? Devolvemos tudo.' },
     { icon: Check, title: 'Sem fidelidade', text: 'Cancele quando quiser.' },
     { icon: PixIcon, title: 'Cartão ou Pix', text: 'Sem cartão? Pague mês a mês no Pix.' },
