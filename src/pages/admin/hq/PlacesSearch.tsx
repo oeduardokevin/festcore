@@ -149,8 +149,8 @@ export default function PlacesSearch({ onAdded }: { onAdded?: () => void }) {
               </div>
             </Field>
           </div>
-          <Field label="Raio (perto de mim)">
-            <Select value={radius} onChange={(e) => setRadius(e.target.value)} disabled={!here}>{['3', '5', '10', '20', '30'].map((r) => <option key={r} value={r}>{r} km</option>)}</Select>
+          <Field label="Raio (perto de mim)" hint={here ? undefined : 'Ao escolher, usamos a sua localização'}>
+            <Select value={radius} onChange={(e) => { setRadius(e.target.value); if (!here && !locating) locate(); }}>{['3', '5', '10', '20', '30'].map((r) => <option key={r} value={r}>{r} km</option>)}</Select>
           </Field>
         </div>
 
