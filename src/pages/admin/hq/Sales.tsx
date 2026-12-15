@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Sheet } from '@/components/kit/Sheet';
 import { PillTabs } from '@/components/kit/finora';
+import PlacesSearch from './PlacesSearch';
 import { Button, Empty, Field, HBars, Input, KpiCard, Pill, SectionHead, Select, Textarea, TONES } from '@/components/hq/ui';
 import { CLASSIFICATIONS, SPACE_TYPES, STAGES, fetchMetrics, fmtDay, fmtDayFull, suggestScore, todayBR, type HqMetrics, type Prospect } from '@/lib/hq';
 
@@ -17,7 +18,7 @@ const scoreTone = (s: number | null) => (s == null ? 'muted' : s >= 70 ? 'good' 
 const empty = (): Partial<Prospect> => ({ name: '', city: 'Belo Horizonte', state: 'MG', space_type: 'salao', classification: 'nao_verificado', stage: 'identified', digital_presence: 'nao_verificado', online_booking: null, researched_at: todayBR() });
 
 export default function Sales({ onAsk }: { onAsk: (q: string, agent?: string) => void }) {
-  const [tab, setTab] = useState<'funnel' | 'research'>('funnel');
+  const [tab, setTab] = useState<'funnel' | 'google' | 'research'>('funnel');
   const [view, setView] = useState<'board' | 'list'>('board');
   const [rows, setRows] = useState<Prospect[] | null>(null);
   const [m, setM] = useState<HqMetrics | null>(null);
@@ -52,7 +53,7 @@ export default function Sales({ onAsk }: { onAsk: (q: string, agent?: string) =>
           <Button onClick={() => setEdit(empty())}><Plus size={16} /> Novo espaço</Button>
         </div>
       </section>
-      <PillTabs<'funnel' | 'research'> value={tab} onChange={setTab} options={[{ value: 'funnel', label: 'Funil de prospecção' }, { value: 'research', label: 'Pesquisas de mercado' }]} />
+      <PillTabs<'funnel' | 'google' | 'research'> value={tab} onChange={setTab} options={[{ value: 'funnel', label: 'Funil de prospecção' }, { value: 'google', label: 'Buscar no Google' }, { value: 'research', label: 'Pesquisas de mercado' }]} />
 
       {tab === 'funnel' && (
         <>
@@ -137,6 +138,8 @@ export default function Sales({ onAsk }: { onAsk: (q: string, agent?: string) =>
           )}
         </>
       )}
+
+      {tab === 'google' && <PlacesSearch onAdded={load} />}
 
       {tab === 'research' && <ResearchList onAsk={onAsk} />}
 

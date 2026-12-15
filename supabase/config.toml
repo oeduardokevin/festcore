@@ -41,3 +41,6 @@ verify_jwt = false
 
 [functions.hq-meta]
 verify_jwt = false
+
+[functions.hq-places]
+verify_jwt = false
