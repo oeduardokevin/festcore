@@ -4,7 +4,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Sparkles, X } from 'lucide-react';
 import PhoneMock from './PhoneMock';
-import { CTA, DemoButton, EASE, Eyebrow, Reveal, SimpleHeader, SiteFooter } from './shared';
+import { CTA, EASE, Eyebrow, Reveal, SimpleHeader, SiteFooter } from './shared';
 import { SEGMENTS, segmentBySlug } from './segments';
 import { track } from '@/lib/track';
 import { CustomerStrip, Testimonials } from './SocialProof';
@@ -55,7 +55,6 @@ export default function SegmentPage() {
             <p className="mx-auto mt-3 max-w-xl text-[15.5px] leading-relaxed sm:mt-5 sm:text-[17px] lg:mx-0" style={{ color: '#475467' }}>{seg.sub}</p>
             <div className="mt-5 flex flex-col items-center gap-2.5 sm:mt-8 sm:flex-row sm:justify-center lg:justify-start">
               <CTA where={`segmento-${seg.slug}`} className="w-full sm:w-auto" />
-              <DemoButton where={`segmento-${seg.slug}`} className="w-full sm:w-auto" />
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12.5px] font-semibold sm:mt-5 sm:gap-x-5 sm:gap-y-2 sm:text-[13.5px] lg:justify-start" style={{ color: '#475467' }}>
               {['30 dias grátis', 'Sem cartão de crédito', 'Sem taxa de implantação'].map((t) => (
@@ -115,7 +114,6 @@ export default function SegmentPage() {
           <p className="relative mx-auto mt-3 max-w-xl text-[15.5px] text-white/80">Crie a conta, deixe a IA montar o seu site e mande o link aos clientes ainda hoje.</p>
           <div className="relative mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <CTA variant="light" where={`segmento-final-${seg.slug}`} />
-            <DemoButton dark where={`segmento-final-${seg.slug}`} />
           </div>
           <p className="relative mt-4 text-[13px] text-white/70">Sem cartão · sem fidelidade · reembolso em 7 dias se assinar e não gostar</p>
         </Reveal>

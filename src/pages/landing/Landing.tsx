@@ -10,9 +10,8 @@ import AiSiteShowcase from './AiSiteShowcase';
 import { track } from '@/lib/track';
 import { type Cycle, type PlanInfo } from '@/lib/plans';
 import { CycleToggle, Guarantees, PlanCards, PromoStrip, type PlanAction } from '@/components/billing/PricingTable';
-import { trackDemoClick, trackLead } from '@/lib/tracking';
-import { platformWhatsApp } from '@/lib/legal';
-import { CTA, DemoButton, EASE, Eyebrow, Reveal, SIGNUP, SiteFooter } from './shared';
+import { trackLead } from '@/lib/tracking';
+import { CTA, EASE, Eyebrow, Reveal, SIGNUP, SiteFooter } from './shared';
 import { SEGMENTS } from './segments';
 import { CustomerStrip, Testimonials, TESTIMONIALS } from './SocialProof';
 
@@ -177,10 +176,6 @@ export default function Landing() {
           </nav>
           <div className="hidden items-center gap-2 md:flex">
             <Link to="/auth" className="rounded-xl px-3 py-2 text-[14px] font-semibold hover:bg-black/[0.04]" style={{ color: '#344054' }}>Entrar</Link>
-            {platformWhatsApp() && (
-              <a href={platformWhatsApp()!} target="_blank" rel="noopener noreferrer" onClick={() => trackDemoClick('topo')}
-                 className="hidden rounded-xl px-3.5 py-2.5 text-[14px] font-bold lg:inline-flex" style={{ border: '1px solid #EAECF0', color: '#344054', background: '#FFFFFF' }}>Agendar demonstração</a>
-            )}
             <Link to={SIGNUP} onClick={() => trackLead('topo')} className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white transition-transform hover:-translate-y-0.5" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
           </div>
           <Burger open={menu} onClick={() => setMenu((m) => !m)} />
@@ -236,12 +231,6 @@ export default function Landing() {
               ))}
             </div>
             <HeroProof />
-            {platformWhatsApp() && (
-              <a href={platformWhatsApp()!} target="_blank" rel="noopener noreferrer" onClick={() => trackDemoClick('hero')}
-                 className="mt-4 inline-block text-[14px] font-bold underline-offset-4 hover:underline" style={{ color: '#344054' }}>
-                Prefere ver antes? <span style={{ color: '#16A34A' }}>Agende uma demonstração no WhatsApp</span>
-              </a>
-            )}
           </div>
           <div id="como-funciona" className="relative scroll-mt-24">
             <HeroVideo reduce={!!reduce} />
@@ -264,7 +253,6 @@ export default function Landing() {
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <CTA where="demo-bloco" className="w-full sm:w-auto" />
-              <DemoButton where="demo-bloco" className="w-full sm:w-auto" />
             </div>
           </div>
           <ul className="space-y-2.5">
@@ -440,7 +428,7 @@ export default function Landing() {
               </li>
             ))}
           </ol>
-          <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row"><CTA variant="light" where="final">Criar minha conta grátis</CTA><DemoButton dark where="final" /></div>
+          <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row"><CTA variant="light" where="final">Criar minha conta grátis</CTA></div>
           <p className="relative mx-auto mt-6 max-w-xl text-[14.5px] italic text-white/85">“Ter o FestCore facilita muito a organização do nosso espaço.” <span className="not-italic text-white/65">Jéssica, Espaço Maljj</span></p>
           <p className="relative mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13.5px] text-white/75">
             <span className="inline-flex items-center gap-1.5"><ShieldCheck size={15} /> Reembolso em 7 dias</span>
