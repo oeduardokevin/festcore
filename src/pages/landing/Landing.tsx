@@ -88,8 +88,8 @@ function HeroProof() {
         <img src="/clientes/maljj.webp" alt="Espaço Maljj" width={40} height={40} className="h-10 w-10 rounded-full bg-black object-cover ring-2 ring-white" />
       </div>
       <p className="text-[13px] leading-snug" style={{ color: '#475467' }}>
-        <span className="font-bold" style={{ color: '#101828' }}>“Reservas, contratos e atendimentos em um só lugar.”</span>
-        <br />Glauce, Espaço Lamoniê · também usado pelo Espaço Maljj
+        <span className="font-bold" style={{ color: '#101828' }}>+120 contratos ativos</span> no Espaço Lamoniê
+        <br /><span className="font-bold" style={{ color: '#101828' }}>+20 contratos no 1º mês</span> no Espaço Maljj
       </p>
     </div>
   );
