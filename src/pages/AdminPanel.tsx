@@ -1,6 +1,7 @@
 // Painel do administrador da plataforma (FestCore): início, financeiro, metas, comercial, agentes, empresas,
 // mapa, métricas do site e configurações (com planos). Suporte é o ícone do topo. No celular: barra inferior + "Mais".
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { useRail } from '@/hooks/useRail';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import StripeSetupCard from '@/components/admin/StripeSetupCard';
@@ -124,12 +125,7 @@ export default function AdminPanel() {
     window.scrollTo({ top: 0 });
   };
   // Menu lateral: recolhido em ícones, abre ao passar o mouse (igual ao app das empresas)
-  const [railHover, setRailHover] = useState(false);
-  const [railFocus, setRailFocus] = useState(false);
-  const railTimer = useRef<number | null>(null);
-  const railEnter = () => { if (railTimer.current) window.clearTimeout(railTimer.current); railTimer.current = window.setTimeout(() => setRailHover(true), 60); };
-  const railLeave = () => { if (railTimer.current) window.clearTimeout(railTimer.current); railTimer.current = window.setTimeout(() => setRailHover(false), 120); };
-  const railOpen = railHover || railFocus;
+  const rail = useRail();
 
   // Suporte: conversas em tempo real + janela flutuante que fica minimizada até encerrar
   const support = useAdminTickets();
@@ -266,10 +262,7 @@ export default function AdminPanel() {
 
       {/* ─── Menu lateral (computador) ─── */}
       <aside className="fc-rail relative z-40 hidden h-screen shrink-0 md:sticky md:top-0 md:block" aria-label="Menu do admin">
-        <div className="fc-rail-panel glass-strong flex flex-col overflow-hidden rounded-[22px]" data-open={railOpen}
-             onMouseEnter={railEnter} onMouseLeave={railLeave}
-             onFocus={() => setRailFocus(true)}
-             onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setRailFocus(false); }}>
+        <div className="fc-rail-panel glass-strong flex flex-col overflow-hidden rounded-[22px]" {...rail.panelProps}>
           <div className="fc-rail-logo flex items-center gap-2 px-[15px] pb-4 pt-5">
             <FestCoreLogo />
             <span className="fc-rail-label rounded-md px-1.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide" style={{ background: 'color-mix(in oklab, var(--fc-primary) 12%, transparent)', color: 'var(--fc-primary)' }}>Admin</span>

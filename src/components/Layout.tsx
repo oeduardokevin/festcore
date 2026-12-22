@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useRail } from "@/hooks/useRail";
 import { publicBase } from "@/lib/hosts";
 import { LogOut, Settings, ChevronDown, Lock, Sparkles, ExternalLink, Sun, Moon } from "lucide-react";
 import { activateAppTheme, useTheme } from "@/lib/theme";
@@ -71,18 +72,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   // Menu lateral do computador: recolhido em ícones; abre ao passar o mouse e fecha ao tirar
-  const [railHover, setRailHover] = useState(false);
-  const [railFocus, setRailFocus] = useState(false);
   const [railTour, setRailTour] = useState(false);
-  const railTimer = useRef<number | null>(null);
-  const railEnter = () => { if (railTimer.current) window.clearTimeout(railTimer.current); railTimer.current = window.setTimeout(() => setRailHover(true), 60); };
-  const railLeave = () => { if (railTimer.current) window.clearTimeout(railTimer.current); railTimer.current = window.setTimeout(() => setRailHover(false), 120); };
   useEffect(() => {
     const onTour = (e: Event) => setRailTour(!!(e as CustomEvent).detail);
     window.addEventListener("fc:tour", onTour);
-    return () => { window.removeEventListener("fc:tour", onTour); if (railTimer.current) window.clearTimeout(railTimer.current); };
+    return () => window.removeEventListener("fc:tour", onTour);
   }, []);
-  const railOpen = railHover || railFocus || railTour;
+  const rail = useRail(railTour);
   const theme = useTheme();
   useEffect(() => { activateAppTheme(true); return () => activateAppTheme(false); }, []);
   const { user, signOut } = useAuth();
@@ -132,10 +128,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {/* ─── Menu lateral (computador) ─── */}
         {!isMobile && (
           <aside className="fc-rail relative z-40 hidden md:block sticky top-0 h-screen shrink-0" aria-label="Menu lateral">
-            <div className="fc-rail-panel glass-strong flex flex-col rounded-[22px] overflow-hidden" data-open={railOpen}
-                 onMouseEnter={railEnter} onMouseLeave={railLeave}
-                 onFocus={() => setRailFocus(true)}
-                 onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setRailFocus(false); }}>
+            <div className="fc-rail-panel glass-strong flex flex-col rounded-[22px] overflow-hidden" {...rail.panelProps}>
               <div className="fc-rail-logo flex items-center gap-2.5 px-[12px] pt-5 pb-4">
                 <TenantLogo logo={tenant?.logo_url} name={tenant?.name} color={brandColor} size={40} />
                 <span className="fc-rail-label min-w-0 leading-tight">
