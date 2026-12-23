@@ -1,0 +1,934 @@
+[
+  {
+    "slug": "sistema-para-salao-de-festas",
+    "group": "espaco",
+    "menu": "Salão de festas",
+    "metaTitle": "Sistema para salão de festas com agenda e contrato | FestCore",
+    "metaDesc": "Sistema para salão de festas com site de reservas, agenda, contrato assinado pelo celular, Pix do sinal e financeiro. 30 dias grátis, sem cartão.",
+    "eyebrow": "Sistema para salão de festas",
+    "h1": "Sistema para salão de festas que reserva, faz o contrato e controla o caixa",
+    "lead": "O FestCore junta num só lugar tudo o que um salão de festas precisa para alugar o espaço: um site com as datas livres, a agenda, o contrato assinado pelo celular, o Pix do sinal e o financeiro. Você para de responder \"tem data livre?\" o dia todo e para de usar caderno e planilha.",
+    "sections": [
+      {
+        "h2": "O que é um sistema para salão de festas",
+        "p": [
+          "É um programa online que organiza o aluguel do salão do primeiro contato até o dia da festa. Em vez de anotar reservas num caderno, mandar o contrato por Word e conferir o Pix no extrato, você registra tudo num painel só e o cliente faz a parte dele sozinho, pelo celular.",
+          "No FestCore, cada salão ganha um site de reservas com o próprio endereço (festcore.com.br/nome-do-salao). É esse link que você manda no WhatsApp e coloca no Instagram."
+        ]
+      },
+      {
+        "h2": "O que o FestCore faz pelo seu salão",
+        "list": [
+          "Mostra as datas livres e o valor de cada dia, com preço próprio para sexta, sábado, domingo e feriados.",
+          "Bloqueia a data assim que o sinal é pago, para ninguém reservar o mesmo dia.",
+          "Gera o contrato com os dados do cliente e coleta a assinatura pelo celular.",
+          "Recebe o Pix do sinal direto na sua conta, sem taxa sobre as reservas.",
+          "Agenda visitas: quem quer conhecer o salão escolhe o horário pelo site e você recebe o aviso.",
+          "Controla entradas, despesas e o que falta receber de cada festa."
+        ]
+      },
+      {
+        "h2": "Como fica o dia a dia",
+        "p": [
+          "O cliente abre o link, vê o calendário, escolhe a data e lê as regras do salão. Se quiser, agenda uma visita. Na hora de fechar, assina o contrato no celular e paga o sinal no Pix. Você recebe o aviso no celular e a festa já aparece na agenda, com o valor pago e o saldo que falta.",
+          "Os pagamentos seguintes ficam registrados no financeiro. Mandou a foto do comprovante? A IA lê o valor, a data e quem pagou e deixa o lançamento pronto."
+        ]
+      },
+      {
+        "h2": "Para quem o sistema foi feito",
+        "p": [
+          "Para quem aluga o salão por data ou por diária: salão de aniversários, casa de festas, salão de eventos de bairro, espaço para confraternizações e festas de 15 anos. Funciona também para buffet, chácara e sítio de eventos.",
+          "Não precisa entender de tecnologia. Você coloca a logo, as fotos e os valores e a IA monta o site de reservas em poucos minutos."
+        ]
+      },
+      {
+        "h2": "Resultados de quem já usa",
+        "p": [
+          "A tecnologia do FestCore já cuida das reservas do Espaço Lamoniê, que tem mais de 120 contratos ativos, e do Espaço Maljj, que fechou mais de 20 contratos no primeiro mês de uso. Os dois são do mesmo criador do FestCore."
+        ]
+      },
+      {
+        "h2": "Sistema, planilha ou caderno: o que muda",
+        "p": [
+          "A planilha e o caderno guardam a informação, mas não trabalham por você. Eles não avisam que a data já foi prometida, não mandam o contrato e não mostram ao cliente quais sábados ainda estão livres. Um sistema para salão de festas faz essas tarefas sozinho e deixa o histórico de cada festa guardado em um lugar seguro, que você acessa do celular.",
+          "Outro ganho é o tempo de resposta. Quem procura salão costuma falar com vários ao mesmo tempo. Com o link de reservas, o cliente tem data, valor e regras na hora, mesmo à noite ou no domingo, e não precisa esperar a sua resposta para decidir."
+        ]
+      },
+      {
+        "h2": "O que avaliar antes de escolher",
+        "list": [
+          "Se o cliente consegue ver as datas livres e reservar sozinho pelo celular.",
+          "Se o contrato sai pronto e pode ser assinado online.",
+          "Se o dinheiro cai direto na sua conta ou passa por um intermediário que cobra porcentagem.",
+          "Se o financeiro mostra o que falta receber de cada festa.",
+          "Se dá para testar antes de pagar e cancelar sem multa."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Quanto custa um sistema para salão de festas?",
+        "a": "No FestCore os planos são de R$ 99, R$ 149 e R$ 199 por mês, e mudam pela quantidade de pessoas da equipe. Os primeiros 30 dias são grátis e sem cartão."
+      },
+      {
+        "q": "O sistema impede reservar duas festas no mesmo dia?",
+        "a": "Sim. Quando o sinal é pago, a data sai da agenda do site e não pode ser reservada de novo."
+      },
+      {
+        "q": "O dinheiro das reservas passa pelo FestCore?",
+        "a": "Não. O Pix e os pagamentos dos seus clientes caem direto na sua conta, sem taxa sobre as reservas."
+      },
+      {
+        "q": "Funciona no celular?",
+        "a": "Sim. O site de reservas foi feito para o celular e o painel pode ser instalado como app, com avisos de cada visita, contrato e pagamento."
+      },
+      {
+        "q": "Preciso de computador?",
+        "a": "Não. Dá para fazer tudo pelo celular, inclusive montar o site e acompanhar as reservas."
+      }
+    ],
+    "related": [
+      "agenda-online-para-salao-de-festas",
+      "contrato-de-locacao-de-salao-de-festas",
+      "controle-financeiro-para-salao-de-festas",
+      "site-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "sistema-para-espaco-de-eventos",
+    "group": "espaco",
+    "menu": "Espaço de eventos",
+    "metaTitle": "Sistema para espaço de eventos com reserva online | FestCore",
+    "metaDesc": "Sistema de gestão para espaço de eventos: reservas online, agenda, orçamentos, contrato digital, Pix do sinal e financeiro num só lugar. 30 dias grátis.",
+    "eyebrow": "Sistema para espaço de eventos",
+    "h1": "Sistema para espaço de eventos: da primeira mensagem ao contrato assinado",
+    "lead": "Casamentos, aniversários, formaturas, confraternizações de empresa: cada evento tem data, valor, contrato e pagamentos. O FestCore organiza tudo isso e ainda dá ao seu espaço um site onde o cliente reserva sozinho.",
+    "sections": [
+      {
+        "h2": "Por que um espaço de eventos precisa de sistema",
+        "p": [
+          "Quando as reservas vivem no WhatsApp, no caderno e na planilha, alguma coisa sempre escapa: a data prometida a dois clientes, a parcela que ninguém cobrou, o contrato que ficou sem assinatura. Um sistema para espaço de eventos coloca a agenda, os clientes e o dinheiro no mesmo lugar e mostra o que falta fazer."
+        ]
+      },
+      {
+        "h2": "Recursos para a rotina do espaço",
+        "list": [
+          "Site de reservas com fotos, regras do espaço, datas livres e valor por dia.",
+          "Agenda única com festas, visitas e datas bloqueadas.",
+          "Orçamentos enviados por link e aprovados pelo celular.",
+          "Contrato gerado com os dados do cliente e assinado online.",
+          "Pix do sinal direto na sua conta e controle das parcelas.",
+          "Financeiro com entradas, despesas e valores a receber.",
+          "Histórico de cada cliente e lembrete das visitas marcadas."
+        ]
+      },
+      {
+        "h2": "Orçamento, contrato e pagamento sem papel",
+        "p": [
+          "Você monta a proposta no painel e manda o link. O cliente aprova, preenche os dados e assina o contrato pelo celular, sem precisar ir até o espaço. O sinal entra no Pix e a data fica garantida. Do seu lado, o evento já aparece na agenda com o saldo que falta receber."
+        ]
+      },
+      {
+        "h2": "Equipe trabalhando junto",
+        "p": [
+          "Os planos incluem usuários para a sua equipe: você e mais 1 colaborador no Essencial, mais 5 no Impulso e mais 10 no Elite. Cada pessoa entra com o próprio login e vê a mesma agenda."
+        ]
+      },
+      {
+        "h2": "Valores por dia, datas especiais e adicionais",
+        "p": [
+          "Cada espaço tem a sua tabela: sábado custa mais que quinta, feriado tem outro valor e datas como Réveillon e Natal viram pacotes. No FestCore você cadastra esses valores uma vez e o site mostra o preço certo para cada data. Adicionais como horas extras, limpeza ou mobiliário entram no orçamento e no contrato."
+        ]
+      },
+      {
+        "h2": "Como começar",
+        "list": [
+          "Crie a conta grátis, sem cartão.",
+          "Envie a logo, as fotos e os valores do espaço.",
+          "A IA monta o site de reservas em poucos minutos.",
+          "Cadastre os eventos já marcados para bloquear essas datas.",
+          "Mande o link aos clientes pelo WhatsApp e coloque na bio do Instagram."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Serve para espaço de casamento e eventos corporativos?",
+        "a": "Sim. Qualquer espaço alugado por data ou por diária pode usar: casamentos, aniversários, formaturas, confraternizações e eventos de empresa."
+      },
+      {
+        "q": "Preciso instalar alguma coisa?",
+        "a": "Não. O FestCore funciona no navegador e pode ser instalado como app no celular."
+      },
+      {
+        "q": "Tem fidelidade?",
+        "a": "Não. Você pode cancelar quando quiser e tem 7 dias depois do primeiro pagamento para pedir reembolso integral."
+      },
+      {
+        "q": "Quanto custa?",
+        "a": "Os planos são de R$ 99, R$ 149 e R$ 199 por mês. Os primeiros 30 dias são grátis."
+      }
+    ],
+    "related": [
+      "sistema-para-espaco-de-casamento",
+      "sistema-de-reservas-para-espaco-de-festas",
+      "crm-para-salao-de-festas",
+      "controle-financeiro-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "sistema-para-buffet-infantil",
+    "group": "espaco",
+    "menu": "Buffet infantil",
+    "metaTitle": "Sistema para buffet infantil com reserva online | FestCore",
+    "metaDesc": "Sistema para buffet infantil com reserva online, pacotes, orçamentos por link, contrato assinado pelo celular, Pix do sinal e financeiro. 30 dias grátis.",
+    "eyebrow": "Sistema para buffet infantil",
+    "h1": "Sistema para buffet infantil: pais reservam a data e assinam pelo celular",
+    "lead": "Os pais querem saber a data livre, o pacote e o preço. O FestCore mostra tudo isso num site do seu buffet e deixa o contrato e o sinal prontos para serem resolvidos pelo celular, sem idas e vindas no WhatsApp.",
+    "sections": [
+      {
+        "h2": "O que muda no seu buffet",
+        "list": [
+          "Datas livres e valores por dia da semana à vista dos pais, 24 horas por dia.",
+          "Orçamentos com link: você monta a proposta e o cliente aprova no celular.",
+          "Contrato assinado online, sem imprimir e sem marcar horário para assinar.",
+          "Sinal no Pix direto na sua conta e a data bloqueada na hora.",
+          "Parcelas e saldo de cada festa acompanhados no financeiro."
+        ]
+      },
+      {
+        "h2": "Fim de semana sem confusão",
+        "p": [
+          "Buffet infantil vive de sábados e domingos disputados. Com a agenda do FestCore você vê as festas, as visitas e os bloqueios no mesmo calendário, e o site não deixa ninguém reservar um horário já ocupado.",
+          "Quando os pais querem conhecer o espaço antes de fechar, eles mesmos escolhem o horário da visita pelo site. Você recebe o aviso e o lembrete."
+        ]
+      },
+      {
+        "h2": "Financeiro sem planilha",
+        "p": [
+          "Entradas, despesas e o que falta receber ficam no mesmo lugar. Tire foto do comprovante de Pix e a IA lança o valor, a data e quem pagou. No fim do mês, mande o extrato do banco e as entradas e saídas são lançadas sozinhas."
+        ]
+      },
+      {
+        "h2": "Do orçamento à festa, sem papel",
+        "p": [
+          "Os pais pedem o orçamento, você monta a proposta no painel e manda o link. Eles aprovam pelo celular, preenchem os dados e assinam o contrato ali mesmo. O sinal entra pelo Pix e a festa aparece na agenda com o valor pago e o saldo das próximas parcelas. Tudo fica guardado no histórico do cliente, inclusive para oferecer a festa do ano seguinte."
+        ]
+      },
+      {
+        "h2": "Para buffets pequenos e grandes",
+        "p": [
+          "Se você atende sozinho, o site responde as perguntas de data e preço por você. Se tem equipe, cada pessoa entra com o próprio login e vê a mesma agenda. Os planos vão de você e mais 1 colaborador até você e mais 10."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "O sistema serve para buffet que também aluga só o espaço?",
+        "a": "Sim. Você define os valores de cada dia e os adicionais, e o cliente escolhe o que quer na hora de reservar."
+      },
+      {
+        "q": "Consigo começar sem pagar?",
+        "a": "Sim. São 30 dias grátis com tudo liberado e sem cartão de crédito."
+      },
+      {
+        "q": "Os pais precisam baixar algum aplicativo?",
+        "a": "Não. Eles usam o link do seu buffet no navegador do celular."
+      },
+      {
+        "q": "Quanto custa o sistema para buffet infantil?",
+        "a": "Os planos são de R$ 99, R$ 149 e R$ 199 por mês, conforme o tamanho da equipe. Os primeiros 30 dias são grátis."
+      }
+    ],
+    "related": [
+      "sistema-para-casa-de-festas",
+      "sistema-para-salao-de-festas",
+      "contrato-de-locacao-de-salao-de-festas",
+      "agenda-online-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "sistema-para-chacara-e-sitio-de-eventos",
+    "group": "espaco",
+    "menu": "Chácara e sítio",
+    "metaTitle": "Sistema para chácara e sítio de eventos | FestCore",
+    "metaDesc": "Sistema para chácara e sítio de eventos: várias diárias, valor por dia, adicionais, contrato digital e Pix do sinal pelo link que você manda no WhatsApp.",
+    "eyebrow": "Sistema para chácara e sítio",
+    "h1": "Sistema para chácara e sítio de eventos com diárias, contrato e Pix",
+    "lead": "Aluguel de chácara e sítio tem diária, fim de semana, feriado, piscina aquecida, limpeza e caução. O FestCore calcula tudo isso sozinho e deixa o cliente reservar pelo link, sem você precisar combinar cada detalhe por mensagem.",
+    "sections": [
+      {
+        "h2": "Feito para quem aluga por diária",
+        "list": [
+          "O cliente escolhe 2 ou 3 diárias seguidas e o valor soma sozinho.",
+          "Preço diferente para dia de semana, fim de semana e feriado.",
+          "Adicionais com preço, como piscina aquecida, limpeza e horas extras, que entram no contrato.",
+          "Endereço, mapa e Waze no site, para o cliente chegar sem ligar.",
+          "Termo de entrega das chaves assinado no celular."
+        ]
+      },
+      {
+        "h2": "Reserva de fim de semana sem conflito",
+        "p": [
+          "Quando o sinal é pago, as diárias saem da agenda do site. Assim não acontece de duas famílias combinarem o mesmo feriado. Você vê no calendário quem está reservado, quem só agendou visita e quais dias estão bloqueados para manutenção."
+        ]
+      },
+      {
+        "h2": "Regras da chácara à vista",
+        "p": [
+          "Horário de entrada e saída, limite de convidados, som e o que pode ou não levar: as regras ficam no site e no contrato. O cliente lê antes de reservar e assina concordando, o que evita discussão depois."
+        ]
+      },
+      {
+        "h2": "Pagamento do sinal e saldo",
+        "p": [
+          "O sinal é pago no Pix na hora da reserva e cai direto na sua conta. O restante fica registrado no financeiro, com o que já entrou e o que falta. Mandou a foto do comprovante do saldo? A IA lança o valor e a data para você conferir."
+        ]
+      },
+      {
+        "h2": "Como começar",
+        "list": [
+          "Crie a conta grátis, sem cartão.",
+          "Envie fotos, valores das diárias e as regras da chácara.",
+          "A IA monta o site com mapa e botão de WhatsApp.",
+          "Cadastre as datas já reservadas.",
+          "Divulgue o link no WhatsApp, Instagram e nos anúncios."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Serve para chácara de lazer e para eventos?",
+        "a": "Sim. Qualquer chácara, sítio ou área de lazer alugada por diária pode usar o FestCore."
+      },
+      {
+        "q": "O cliente pode reservar mais de um dia?",
+        "a": "Sim. Ele escolhe as diárias seguidas e o sistema soma o valor, sem passar por dia já ocupado."
+      },
+      {
+        "q": "Posso cobrar caução e adicionais?",
+        "a": "Sim. Você cadastra os adicionais com preço e as regras do espaço, e tudo entra no contrato."
+      },
+      {
+        "q": "Quanto custa?",
+        "a": "Os planos são de R$ 99, R$ 149 e R$ 199 por mês. Os primeiros 30 dias são grátis, sem cartão."
+      }
+    ],
+    "related": [
+      "sistema-de-reservas-para-espaco-de-festas",
+      "contrato-de-locacao-de-salao-de-festas",
+      "sistema-para-espaco-de-eventos",
+      "controle-financeiro-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "sistema-para-casa-de-festas",
+    "group": "espaco",
+    "menu": "Casa de festas",
+    "metaTitle": "Sistema para casa de festas com reservas | FestCore",
+    "metaDesc": "Sistema para casa de festas com site de reservas, agenda de festas e visitas, orçamentos, contrato digital, Pix do sinal e controle financeiro. 30 dias grátis.",
+    "eyebrow": "Sistema para casa de festas",
+    "h1": "Sistema para casa de festas: mais reservas e menos trabalho manual",
+    "lead": "Numa casa de festas, o tempo vai embora respondendo mensagem, montando orçamento e conferindo pagamento. O FestCore automatiza essas tarefas e deixa a casa vendendo datas mesmo fora do horário comercial.",
+    "sections": [
+      {
+        "h2": "Sua casa de festas aberta 24 horas na internet",
+        "p": [
+          "O site de reservas mostra fotos, regras, datas livres e valores. Quem chega pelo Instagram ou pelo Google já vê se a data está disponível e pode reservar à noite ou no domingo, quando você não está respondendo."
+        ]
+      },
+      {
+        "h2": "Tudo o que a casa precisa num painel",
+        "list": [
+          "Agenda com festas, visitas e bloqueios.",
+          "Orçamentos por link, aprovados pelo cliente no celular.",
+          "Contrato digital assinado online.",
+          "Pix do sinal direto na conta e controle das parcelas.",
+          "Financeiro com entradas, despesas e valores a receber.",
+          "Assistente com IA que responde sobre o caixa, a agenda e os clientes."
+        ]
+      },
+      {
+        "h2": "Começa hoje, sem implantação",
+        "p": [
+          "Não tem taxa de implantação nem treinamento demorado. Você cria a conta, envia a logo, as fotos e os valores, e a IA monta o site. No mesmo dia já dá para mandar o link aos clientes."
+        ]
+      },
+      {
+        "h2": "Menos tarefas repetidas",
+        "p": [
+          "Responder disponibilidade, mandar fotos, explicar regras, montar contrato e conferir pagamento: são tarefas que se repetem em toda festa. Com o FestCore, o site responde as perguntas, o contrato é preenchido sozinho e os pagamentos ficam registrados. A equipe fica livre para atender bem quem está perto de fechar."
+        ]
+      },
+      {
+        "h2": "Acompanhe de qualquer lugar",
+        "p": [
+          "O painel pode ser instalado como app no celular. Você recebe aviso de cada visita agendada, contrato assinado e pagamento, e consulta a agenda e o caixa de onde estiver."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Quantas pessoas da equipe podem usar?",
+        "a": "Depende do plano: você e mais 1 colaborador no Essencial, mais 5 no Impulso e mais 10 no Elite."
+      },
+      {
+        "q": "Consigo migrar as festas que já estão marcadas?",
+        "a": "Sim. Você cadastra as festas já fechadas na agenda e o sistema passa a bloquear essas datas no site."
+      },
+      {
+        "q": "Quanto custa?",
+        "a": "Os planos são de R$ 99, R$ 149 e R$ 199 por mês. Os primeiros 30 dias são grátis."
+      }
+    ],
+    "related": [
+      "sistema-para-buffet-infantil",
+      "sistema-para-salao-de-festas",
+      "crm-para-salao-de-festas",
+      "como-aumentar-as-reservas-do-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "sistema-para-espaco-de-casamento",
+    "group": "espaco",
+    "menu": "Espaço de casamento",
+    "metaTitle": "Sistema para espaço de casamento e eventos | FestCore",
+    "metaDesc": "Sistema para espaço de casamento: datas livres, visitas agendadas pelo site, orçamento, contrato assinado online, parcelas e financeiro num só lugar.",
+    "eyebrow": "Sistema para espaço de casamento",
+    "h1": "Sistema para espaço de casamento: visitas, contrato e parcelas em ordem",
+    "lead": "Casamento é reservado com meses de antecedência, passa por visitas e é pago em parcelas. O FestCore acompanha cada etapa para você não perder uma data nem uma parcela.",
+    "sections": [
+      {
+        "h2": "Do primeiro contato à assinatura",
+        "list": [
+          "Os noivos veem as datas livres e o valor no site do espaço.",
+          "A visita é agendada pelo próprio site e você recebe o lembrete.",
+          "O orçamento vai por link e é aprovado pelo celular.",
+          "O contrato é assinado online, sem papel.",
+          "O sinal entra no Pix e a data fica garantida."
+        ]
+      },
+      {
+        "h2": "Parcelas sob controle",
+        "p": [
+          "Contratos de casamento costumam ser pagos aos poucos até a data. No financeiro do FestCore você vê o que já entrou e o que falta de cada evento, e lança os pagamentos com a foto do comprovante lida por IA."
+        ]
+      },
+      {
+        "h2": "Uma agenda para o ano inteiro",
+        "p": [
+          "Com as datas de sábado reservadas com antecedência, a agenda precisa ser confiável. Festas, visitas e bloqueios ficam num calendário só, e o site não oferece uma data já vendida."
+        ]
+      },
+      {
+        "h2": "Visitas que viram contrato",
+        "p": [
+          "No casamento, a visita ao espaço costuma decidir a escolha. Quando os noivos agendam a visita pelo site, você já sabe a data de interesse e o número de convidados. Depois da visita, o orçamento vai por link e o contrato pode ser assinado no mesmo dia, enquanto a decisão está quente."
+        ]
+      },
+      {
+        "h2": "Equipe na mesma agenda",
+        "p": [
+          "Comercial, cerimonial e manutenção veem a mesma agenda, cada um com o próprio login. Datas bloqueadas para manutenção ou eventos internos não aparecem como livres no site."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Dá para ter preços diferentes por dia e época do ano?",
+        "a": "Sim. Você define valores por dia da semana e para datas especiais."
+      },
+      {
+        "q": "Os noivos assinam juntos?",
+        "a": "O contrato é assinado online pelo responsável que fez a reserva, pelo celular ou computador."
+      },
+      {
+        "q": "Quanto custa?",
+        "a": "Os planos são de R$ 99, R$ 149 e R$ 199 por mês. Os primeiros 30 dias são grátis, sem cartão."
+      }
+    ],
+    "related": [
+      "sistema-para-espaco-de-eventos",
+      "contrato-de-locacao-de-salao-de-festas",
+      "controle-financeiro-para-salao-de-festas",
+      "agenda-online-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "agenda-online-para-salao-de-festas",
+    "group": "recurso",
+    "menu": "Agenda online",
+    "metaTitle": "Agenda online para salão de festas | FestCore",
+    "metaDesc": "Agenda online para salão de festas: o cliente vê as datas livres, agenda visitas e reserva pelo celular. Sem reservas duplicadas. Teste grátis por 30 dias.",
+    "eyebrow": "Agenda para salão de festas",
+    "h1": "Agenda online para salão de festas, sem data marcada duas vezes",
+    "lead": "Agenda de papel e calendário do celular não avisam quando você promete o mesmo sábado a dois clientes. A agenda do FestCore é ligada ao site de reservas: quando uma data é vendida, ela some da tela do próximo cliente.",
+    "sections": [
+      {
+        "h2": "Como funciona a agenda do FestCore",
+        "list": [
+          "Festas, visitas e bloqueios aparecem no mesmo calendário.",
+          "O cliente vê as datas livres no link do seu espaço.",
+          "Pagou o sinal, a data é bloqueada automaticamente.",
+          "Visitas são marcadas pelo próprio cliente, no horário que você liberou.",
+          "Você recebe aviso no celular de cada reserva e visita."
+        ]
+      },
+      {
+        "h2": "Agendamento de visitas pelo site",
+        "p": [
+          "Muitos clientes só fecham depois de conhecer o salão. Em vez de combinar horário por mensagem, você define os horários de visita e o cliente escolhe sozinho pelo site. O FestCore manda a confirmação e lembra você no dia."
+        ]
+      },
+      {
+        "h2": "Agenda compartilhada com a equipe",
+        "p": [
+          "Quem atende, quem limpa e quem entrega as chaves vê a mesma agenda, cada um com o próprio login. Nada de print do caderno no grupo da família."
+        ]
+      },
+      {
+        "h2": "Agenda de papel x agenda online",
+        "p": [
+          "A agenda de papel só existe para quem está com ela na mão. A agenda online fica no celular de toda a equipe, atualiza sozinha quando o cliente reserva e mostra ao público apenas o que interessa: quais datas estão livres. Ninguém precisa ligar para perguntar, e você não corre o risco de prometer o mesmo dia a duas famílias."
+        ]
+      },
+      {
+        "h2": "Datas livres que vendem",
+        "p": [
+          "Mostrar as datas livres no link do espaço ajuda o cliente a decidir. Quem vê que restam poucos sábados no mês tende a fechar mais rápido, e quem procura uma data menos disputada encontra uma opção sem precisar conversar."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Posso bloquear uma data para manutenção?",
+        "a": "Sim. Você bloqueia o dia na agenda e ele deixa de aparecer como livre no site."
+      },
+      {
+        "q": "A agenda funciona no celular?",
+        "a": "Sim. O painel pode ser instalado como app e avisa cada reserva, visita e pagamento."
+      },
+      {
+        "q": "Quanto custa?",
+        "a": "A agenda faz parte de todos os planos do FestCore, de R$ 99 a R$ 199 por mês, com 30 dias grátis."
+      }
+    ],
+    "related": [
+      "sistema-de-reservas-para-espaco-de-festas",
+      "sistema-para-salao-de-festas",
+      "site-para-salao-de-festas",
+      "crm-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "sistema-de-reservas-para-espaco-de-festas",
+    "group": "recurso",
+    "menu": "Reserva online",
+    "metaTitle": "Sistema de reservas online para espaço de festas | FestCore",
+    "metaDesc": "Sistema de reservas para espaço de festas: o cliente escolhe a data, vê o valor, assina o contrato e paga o sinal no Pix. Tudo pelo link do seu espaço.",
+    "eyebrow": "Reserva online",
+    "h1": "Sistema de reservas online para espaço de festas",
+    "lead": "Reservar o seu espaço deveria ser tão fácil quanto reservar um hotel. Com o FestCore, o cliente faz a reserva inteira pelo celular: escolhe a data, vê o valor, lê as regras, assina o contrato e paga o sinal.",
+    "sections": [
+      {
+        "h2": "A reserva em 4 passos",
+        "list": [
+          "Escolher a data livre no calendário do seu espaço.",
+          "Ver o valor do dia e escolher os adicionais.",
+          "Assinar o contrato pelo celular.",
+          "Pagar o sinal no Pix, que cai direto na sua conta."
+        ]
+      },
+      {
+        "h2": "Menos mensagens, mais reservas fechadas",
+        "p": [
+          "As perguntas que tomam o seu dia, como data livre, preço e regras, já estão respondidas no site. Você atende quem realmente quer fechar e o cliente decide mais rápido, porque tem tudo à vista."
+        ]
+      },
+      {
+        "h2": "Sem taxa sobre as reservas",
+        "p": [
+          "O FestCore cobra só a assinatura mensal. O dinheiro do sinal e das parcelas vai direto para a sua conta, sem intermediário e sem porcentagem por reserva."
+        ]
+      },
+      {
+        "h2": "Regras e adicionais antes de pagar",
+        "p": [
+          "Antes de reservar, o cliente lê as regras do espaço, como horário, limite de convidados e som, e escolhe os adicionais com preço. Tudo isso entra no contrato. Assim ele sabe exatamente o que está contratando e você evita surpresa no dia da festa."
+        ]
+      },
+      {
+        "h2": "Funciona para qualquer espaço alugado por data",
+        "p": [
+          "Salão de festas, casa de festas, buffet infantil, chácara, sítio, área de lazer e espaço de eventos: se o seu negócio aluga o espaço por data ou por diária, o sistema de reservas do FestCore serve para você."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "O cliente precisa criar conta para reservar?",
+        "a": "Não. Ele usa o link do seu espaço e preenche só os dados necessários para o contrato."
+      },
+      {
+        "q": "E se o cliente não pagar o sinal?",
+        "a": "A data só é bloqueada quando o sinal é pago. Sem pagamento, ela continua livre para outros clientes."
+      },
+      {
+        "q": "Quanto custa?",
+        "a": "Os planos são de R$ 99, R$ 149 e R$ 199 por mês, sem taxa sobre as reservas. Os primeiros 30 dias são grátis."
+      }
+    ],
+    "related": [
+      "agenda-online-para-salao-de-festas",
+      "site-para-salao-de-festas",
+      "sistema-para-chacara-e-sitio-de-eventos",
+      "sistema-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "contrato-de-locacao-de-salao-de-festas",
+    "group": "recurso",
+    "menu": "Contrato digital",
+    "metaTitle": "Contrato de locação de salão de festas: guia e assinatura",
+    "metaDesc": "Veja o que não pode faltar no contrato de locação de salão de festas e como gerar e assinar o contrato pelo celular, com os dados do cliente já preenchidos.",
+    "eyebrow": "Contrato de locação",
+    "h1": "Contrato de locação de salão de festas: o que incluir e como assinar online",
+    "lead": "Um bom contrato evita discussão sobre horário, danos e cancelamento. Veja os pontos que o contrato de locação do seu salão deve ter e como o FestCore gera e coleta a assinatura sem papel.",
+    "sections": [
+      {
+        "h2": "O que não pode faltar no contrato",
+        "list": [
+          "Dados do locador e do locatário (nome, CPF ou CNPJ, endereço e contato).",
+          "Data do evento, horário de entrada e de saída.",
+          "Valor total, sinal, parcelas e forma de pagamento.",
+          "Número máximo de convidados.",
+          "Regras de uso do espaço: som, decoração, fornecedores e limpeza.",
+          "Caução e responsabilidade por danos.",
+          "Regras de cancelamento e de mudança de data.",
+          "Vistoria e entrega das chaves, quando houver."
+        ]
+      },
+      {
+        "h2": "Contrato gerado sozinho, com os dados do cliente",
+        "p": [
+          "No FestCore você escreve o seu modelo de contrato uma vez. A cada reserva, o sistema preenche nome, documento, data, valores e adicionais do cliente. Não precisa mais editar um arquivo do Word para cada festa."
+        ]
+      },
+      {
+        "h2": "Assinatura pelo celular",
+        "p": [
+          "O cliente recebe o contrato no link, lê e assina pelo celular ou computador. Você fica com o contrato assinado guardado junto da reserva, sem imprimir e sem marcar horário para assinar. Para chácaras e espaços com chaves, há também o termo de entrega das chaves assinado online."
+        ]
+      },
+      {
+        "h2": "Atenção",
+        "p": [
+          "Este conteúdo é informativo e não substitui a orientação de um advogado. Revise o seu modelo de contrato com um profissional de confiança."
+        ]
+      },
+      {
+        "h2": "Cláusulas que evitam dor de cabeça",
+        "p": [
+          "Na prática, as discussões mais comuns são sobre horário de saída, convidados acima do combinado, sujeira e danos, e devolução do sinal quando a festa é cancelada. Deixe esses pontos escritos de forma simples, com valores e prazos claros. Quanto mais objetivo o contrato, menos espaço para interpretação.",
+          "Também vale registrar o estado do espaço antes e depois do evento. Fotos e um checklist de vistoria ajudam a comprovar se um dano já existia ou aconteceu durante a festa."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Contrato assinado pelo celular tem validade?",
+        "a": "A assinatura eletrônica é aceita no Brasil para contratos entre particulares. Em caso de dúvida sobre o seu caso, consulte um advogado."
+      },
+      {
+        "q": "Posso usar o meu próprio modelo de contrato?",
+        "a": "Sim. Você cadastra o seu texto e o FestCore preenche os dados de cada cliente."
+      }
+    ],
+    "related": [
+      "sistema-para-salao-de-festas",
+      "sistema-de-reservas-para-espaco-de-festas",
+      "sistema-para-chacara-e-sitio-de-eventos",
+      "controle-financeiro-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "controle-financeiro-para-salao-de-festas",
+    "group": "recurso",
+    "menu": "Controle financeiro",
+    "metaTitle": "Controle financeiro para salão de festas | FestCore",
+    "metaDesc": "Controle financeiro para salão de festas: entradas, despesas, parcelas e valores a receber. Comprovante de Pix e extrato do banco lidos por IA. 30 dias grátis.",
+    "eyebrow": "Financeiro",
+    "h1": "Controle financeiro para salão de festas, sem planilha e sem caderno",
+    "lead": "Saber quanto entrou, quanto saiu e quem ainda deve é o que separa um salão que cresce de um que só trabalha. O financeiro do FestCore faz essa conta para você, ligado às reservas.",
+    "sections": [
+      {
+        "h2": "O que você acompanha",
+        "list": [
+          "Entradas de cada festa: sinal, parcelas e saldo.",
+          "Despesas do espaço, como limpeza, manutenção e contas.",
+          "Valores a receber, por cliente e por data.",
+          "Resumo do mês para saber se o salão deu lucro."
+        ]
+      },
+      {
+        "h2": "Lançamentos feitos pela IA",
+        "p": [
+          "Tirou foto do comprovante de Pix? A IA lê o valor, a data e quem pagou e deixa o lançamento pronto. No fim do mês, mande o extrato do banco e as entradas e saídas são lançadas sozinhas. Você só confere."
+        ]
+      },
+      {
+        "h2": "Pergunte e receba a resposta",
+        "p": [
+          "O assistente com IA responde perguntas como quanto falta receber neste mês ou quais festas ainda não pagaram o saldo, olhando os seus próprios dados."
+        ]
+      },
+      {
+        "h2": "Por que separar o dinheiro de cada festa",
+        "p": [
+          "Quando o sinal de uma festa paga a conta de luz e o saldo de outra cobre a manutenção, fica impossível saber se o salão está dando lucro. Ligar cada pagamento à sua reserva mostra quanto cada festa rendeu e quanto ainda falta entrar no mês."
+        ]
+      },
+      {
+        "h2": "Como começar",
+        "list": [
+          "Crie a conta grátis, sem cartão.",
+          "Cadastre as festas já fechadas com os valores pagos e o saldo.",
+          "Lance as despesas do mês ou mande o extrato do banco para a IA lançar.",
+          "Acompanhe o resumo do mês e os valores a receber."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "O FestCore emite nota fiscal?",
+        "a": "Não, por enquanto. O financeiro registra entradas e saídas e mostra o que falta receber."
+      },
+      {
+        "q": "Preciso lançar o sinal à mão?",
+        "a": "Não. O sinal pago na reserva já entra ligado à festa, e os outros pagamentos podem ser lançados pela foto do comprovante."
+      },
+      {
+        "q": "Quanto custa?",
+        "a": "O financeiro faz parte de todos os planos do FestCore, de R$ 99 a R$ 199 por mês, com 30 dias grátis."
+      }
+    ],
+    "related": [
+      "sistema-para-salao-de-festas",
+      "crm-para-salao-de-festas",
+      "sistema-para-espaco-de-casamento",
+      "como-aumentar-as-reservas-do-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "crm-para-salao-de-festas",
+    "group": "recurso",
+    "menu": "CRM",
+    "metaTitle": "CRM para salão de festas e espaços de eventos | FestCore",
+    "metaDesc": "CRM para salão de festas: histórico de cada cliente, visitas, orçamentos, contratos e pagamentos num só lugar, ligado ao site de reservas do seu espaço.",
+    "eyebrow": "CRM para salão de festas",
+    "h1": "CRM para salão de festas: cada cliente com o histórico completo",
+    "lead": "Quem visitou, quem pediu orçamento, quem assinou e quem ainda deve: o CRM do FestCore guarda a história de cada cliente do seu espaço, do primeiro contato até depois da festa.",
+    "sections": [
+      {
+        "h2": "O que fica guardado em cada cliente",
+        "list": [
+          "Dados de contato e documento.",
+          "Visitas agendadas e realizadas.",
+          "Orçamentos enviados e aprovados.",
+          "Contratos assinados e festas realizadas.",
+          "Pagamentos feitos e saldo pendente."
+        ]
+      },
+      {
+        "h2": "Ligado ao site de reservas",
+        "p": [
+          "Diferente de um CRM genérico, o FestCore recebe os clientes direto do site do seu espaço. Quem agenda uma visita ou faz uma reserva já entra no cadastro, sem você digitar nada."
+        ]
+      },
+      {
+        "h2": "Para vender de novo",
+        "p": [
+          "Quem fez uma festa com você costuma voltar no ano seguinte. Com o histórico guardado, fica fácil encontrar quem fez aniversário no seu espaço e oferecer a data de novo."
+        ]
+      },
+      {
+        "h2": "Por que um CRM feito para espaços de festas",
+        "p": [
+          "CRMs genéricos foram pensados para vendas de empresas, com etapas e campos que não fazem sentido para quem aluga salão. No FestCore, o cliente já nasce ligado a uma data, a um orçamento, a um contrato e a pagamentos. Você vê tudo o que importa sem configurar nada."
+        ]
+      },
+      {
+        "h2": "Atendimento mais rápido",
+        "p": [
+          "Quando um cliente volta a chamar, você encontra na hora a data de interesse, o que foi orçado e o que já foi pago. Não precisa rolar a conversa do WhatsApp para lembrar o que foi combinado."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "O CRM é cobrado à parte?",
+        "a": "Não. Ele faz parte de todos os planos do FestCore."
+      },
+      {
+        "q": "Consigo ver os clientes pelo celular?",
+        "a": "Sim. O painel funciona no celular e pode ser instalado como app."
+      }
+    ],
+    "related": [
+      "agenda-online-para-salao-de-festas",
+      "controle-financeiro-para-salao-de-festas",
+      "sistema-para-espaco-de-eventos",
+      "sistema-para-casa-de-festas"
+    ]
+  },
+  {
+    "slug": "site-para-salao-de-festas",
+    "group": "recurso",
+    "menu": "Site do espaço",
+    "metaTitle": "Site para salão de festas com reservas | FestCore",
+    "metaDesc": "Crie o site do seu salão de festas em minutos: fotos, regras, datas livres, valores e reserva com contrato e Pix. A IA monta o site para você.",
+    "eyebrow": "Site para salão de festas",
+    "h1": "Site para salão de festas com reservas, pronto em minutos",
+    "lead": "Um site bonito ajuda, mas um site que mostra a data livre e fecha a reserva ajuda muito mais. No FestCore, a IA monta o site do seu salão com as suas fotos e valores, e ele já vem pronto para receber reservas.",
+    "sections": [
+      {
+        "h2": "O que vem no site",
+        "list": [
+          "Logo, fotos e apresentação do espaço.",
+          "Calendário com as datas livres e o valor de cada dia.",
+          "Regras do espaço e perguntas frequentes.",
+          "Agendamento de visitas.",
+          "Endereço com mapa e botão de WhatsApp.",
+          "Reserva com contrato e Pix do sinal."
+        ]
+      },
+      {
+        "h2": "Sem programador e sem hospedagem",
+        "p": [
+          "Você não precisa contratar ninguém nem pagar hospedagem. O site fica no endereço festcore.com.br/nome-do-seu-espaco e é atualizado sozinho quando você muda um valor ou fecha uma data."
+        ]
+      },
+      {
+        "h2": "Para divulgar no Instagram e no WhatsApp",
+        "p": [
+          "Coloque o link na bio do Instagram, na mensagem automática do WhatsApp Business e nos anúncios. Quem clicar já vê as datas livres e pode reservar na hora."
+        ]
+      },
+      {
+        "h2": "Ajuda a aparecer no Google",
+        "p": [
+          "Um site com o nome do salão, o bairro, a cidade e os tipos de festa que você recebe ajuda o Google a mostrar o seu espaço para quem pesquisa salão de festas na sua região. Coloque o link do site também no Perfil da Empresa do Google."
+        ]
+      },
+      {
+        "h2": "Como começar",
+        "list": [
+          "Crie a conta grátis, sem cartão.",
+          "Envie a logo, as fotos e os valores.",
+          "Revise o texto que a IA escreveu.",
+          "Copie o link e divulgue no Instagram e no WhatsApp."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Preciso saber criar site?",
+        "a": "Não. Você envia a logo, as fotos e os valores e a IA monta o site em poucos minutos."
+      },
+      {
+        "q": "O site funciona bem no celular?",
+        "a": "Sim. Ele foi feito primeiro para o celular, que é onde a maioria dos clientes pesquisa."
+      },
+      {
+        "q": "Quanto custa?",
+        "a": "O site faz parte de todos os planos do FestCore, de R$ 99 a R$ 199 por mês, com 30 dias grátis."
+      }
+    ],
+    "related": [
+      "sistema-de-reservas-para-espaco-de-festas",
+      "como-aumentar-as-reservas-do-salao-de-festas",
+      "sistema-para-salao-de-festas",
+      "agenda-online-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "como-aumentar-as-reservas-do-salao-de-festas",
+    "group": "guia",
+    "menu": "Como aumentar as reservas",
+    "metaTitle": "Como aumentar as reservas do salão de festas: 8 dicas práticas",
+    "metaDesc": "Dicas práticas para aumentar as reservas do seu salão de festas: preços claros, datas à vista, resposta rápida, Google, Instagram e reserva online.",
+    "eyebrow": "Guia",
+    "h1": "Como aumentar as reservas do salão de festas: 8 dicas práticas",
+    "lead": "Quem procura um espaço para festa costuma pesquisar vários ao mesmo tempo e fecha com quem responde primeiro e deixa tudo claro. Estas dicas ajudam o seu salão a ser essa escolha.",
+    "sections": [
+      {
+        "h2": "1. Mostre as datas livres",
+        "p": [
+          "A primeira pergunta é sempre se a data está livre. Um calendário público com as datas disponíveis responde isso antes mesmo da primeira mensagem."
+        ]
+      },
+      {
+        "h2": "2. Deixe o preço claro",
+        "p": [
+          "Valor por dia da semana, o que está incluído e os adicionais. Preço escondido faz o cliente pular para o próximo espaço."
+        ]
+      },
+      {
+        "h2": "3. Responda rápido",
+        "p": [
+          "Quem responde primeiro tem mais chance de fechar. Use mensagens prontas no WhatsApp Business com o link do seu site de reservas."
+        ]
+      },
+      {
+        "h2": "4. Facilite a visita",
+        "p": [
+          "Deixe o cliente escolher o horário da visita sozinho e mande um lembrete. Visita marcada e esquecida é reserva perdida."
+        ]
+      },
+      {
+        "h2": "5. Feche na hora, pelo celular",
+        "p": [
+          "Se o cliente gostou, ele precisa conseguir assinar o contrato e pagar o sinal no mesmo momento, sem esperar você imprimir papel."
+        ]
+      },
+      {
+        "h2": "6. Apareça no Google",
+        "p": [
+          "Cadastre o salão no Perfil da Empresa do Google, com fotos, horário e o link do site. Use no site termos como salão de festas e o nome do seu bairro e da sua cidade."
+        ]
+      },
+      {
+        "h2": "7. Mostre fotos reais e avaliações",
+        "p": [
+          "Fotos boas do espaço vazio e decorado e avaliações de clientes reais dão segurança a quem ainda não conhece o salão."
+        ]
+      },
+      {
+        "h2": "8. Chame quem já fez festa com você",
+        "p": [
+          "Aniversário acontece todo ano. Guarde o histórico de cada cliente e ofereça a data de novo alguns meses antes."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Qual a forma mais rápida de receber reservas pela internet?",
+        "a": "Ter um link com as datas livres, os valores e a reserva com contrato e Pix. Assim o cliente fecha mesmo quando você não está online."
+      },
+      {
+        "q": "Vale a pena anunciar no Instagram e no Google?",
+        "a": "Vale, desde que o anúncio leve para uma página onde o cliente vê as datas livres e consegue reservar. Anúncio que leva só para o WhatsApp depende de alguém responder rápido."
+      },
+      {
+        "q": "Em que época as reservas costumam aumentar?",
+        "a": "Depende do tipo de festa e da região. Fim de ano concentra confraternizações e muitos espaços recebem pedidos para o ano seguinte nessa época. Acompanhe a sua própria agenda para ver os meses mais procurados."
+      }
+    ],
+    "related": [
+      "site-para-salao-de-festas",
+      "sistema-de-reservas-para-espaco-de-festas",
+      "agenda-online-para-salao-de-festas",
+      "sistema-para-salao-de-festas"
+    ]
+  }
+]

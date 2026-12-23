@@ -56,9 +56,12 @@ export function crossTo(origin: string, path: string, search = '', hash = '') {
 }
 
 /** Primeiro trecho do endereço que não pode ser nome de espaço (são páginas do próprio FestCore). */
+import { SEO_SLUGS } from '@/pages/seo/slugs';
+
 export const RESERVED_SLUGS = new Set([
   'app', 'api', 'www', 'admin', 'auth', 'login', 'cadastro', 'convite', 'redefinir-senha', 'termos', 'privacidade',
   'planos', 'precos', 'p', 'sign', 'assinar', 'agendar-visita', 'datas-eventos', 'orcamento', 'pagamento', 'contrato',
   'termo-chaves', 'visita', 'brand', 'icons', 'images', 'assets', 'static', 'manifest', 'sw', 'suporte', 'ajuda', 'blog',
   'site', 'festcore', 'dashboard', 'settings', 'para', 'seguranca', 'demonstracao', 'contato', 'sobre',
+  ...SEO_SLUGS,
 ]);

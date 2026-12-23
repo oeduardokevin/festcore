@@ -6,6 +6,7 @@ import { ArrowRight } from 'lucide-react';
 import { trackLead } from '@/lib/tracking';
 import { PLATFORM } from '@/lib/legal';
 import { SEGMENTS } from './segments';
+import { SEO_LINKS } from '@/pages/seo/slugs';
 import { PoweredByFestCore } from '@/components/site/PublicShell';
 
 export const SIGNUP = '/cadastro';
@@ -71,8 +72,8 @@ export function SiteFooter() {
   return (
     <footer className="px-5 pb-28 sm:pb-12" style={{ borderTop: '1px solid #EAECF0' }}>
       <div className="mx-auto max-w-6xl pt-10 text-[13.5px]" style={{ color: '#667085' }}>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
-          <div className="col-span-2 lg:col-span-1">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr_1fr]">
+          <div className="col-span-2 md:col-span-3 lg:col-span-1">
             <div className="flex items-center gap-2">
               <img src="/brand/festcore-mark-160.png" alt="" className="h-7 w-7 object-contain" />
               <span className="text-[16px] font-extrabold" style={{ color: '#101828' }}>FestCore</span>
@@ -80,6 +81,8 @@ export function SiteFooter() {
             <p className="mt-3 max-w-xs leading-relaxed">Site de reservas e sistema para espaços de festas: agenda, contratos, Pix e financeiro num só lugar.</p>
           </div>
           {col('Para o seu espaço', SEGMENTS.map((s) => ({ to: `/para/${s.slug}`, label: s.name })))}
+          {col('Sistema para', SEO_LINKS.filter((p) => p.group === 'espaco').map((p) => ({ to: `/${p.slug}`, label: p.menu })))}
+          {col('Recursos e guias', SEO_LINKS.filter((p) => p.group !== 'espaco').map((p) => ({ to: `/${p.slug}`, label: p.menu })))}
           {col('Produto', [{ to: '/#como-funciona', label: 'Como funciona', ext: true }, { to: '/planos', label: 'Planos e preços' }, { to: '/seguranca', label: 'Segurança dos dados' }, { to: '/auth', label: 'Entrar' }])}
           {col('Empresa', [{ to: `mailto:${PLATFORM.email}`, label: PLATFORM.email, ext: true }, { to: '/termos', label: 'Termos de Uso' }, { to: '/privacidade', label: 'Privacidade' }])}
         </div>

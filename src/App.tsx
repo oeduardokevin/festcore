@@ -31,6 +31,7 @@ import { APP_ORIGIN, SITE_ORIGIN, crossTo, hostKind } from "@/lib/hosts";
 import { hasSignupPending, trackSignupComplete } from "@/lib/metaPixel";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
+import { SEO_SLUGS } from "@/pages/seo/slugs";
 const Landing = lazy(() => import("@/pages/landing/Landing"));
 const MarketingTags = lazy(() => import("@/components/MarketingTags"));
 const Clients = lazy(() => import("@/pages/Clients"));
@@ -62,6 +63,7 @@ const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
 const PublicVisitBooking = lazy(() => import("@/pages/public/PublicVisitBooking"));
 const Plans = lazy(() => import("@/pages/Plans"));
 const SegmentPage = lazy(() => import("@/pages/landing/SegmentPage"));
+const SeoPage = lazy(() => import("@/pages/seo/SeoPage"));
 const SecurityPage = lazy(() => import("@/pages/landing/SecurityPage"));
 const LegalPage = lazy(() => import("@/pages/legal/LegalPage"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
@@ -168,6 +170,7 @@ function SiteRoutes() {
         <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />
         <Route path="/planos" element={<Plans />} />
         <Route path="/para/:segmento" element={<SegmentPage />} />
+        {SEO_SLUGS.map((slug) => <Route key={slug} path={`/${slug}`} element={<SeoPage slug={slug} />} />)}
         <Route path="/seguranca" element={<SecurityPage />} />
         {/* Sistema: vai para app.festcore.com.br */}
         {["/auth", "/cadastro", "/convite/:token", "/redefinir-senha", "/admin", "/admin/*"].map((p) => <Route key={p} path={p} element={<CrossHost to="app" />} />)}
@@ -410,6 +413,7 @@ function AppRoutes() {
         <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />
         <Route path="/planos" element={<Plans />} />
         <Route path="/para/:segmento" element={<SegmentPage />} />
+        {SEO_SLUGS.map((slug) => <Route key={slug} path={`/${slug}`} element={<SeoPage slug={slug} />} />)}
         <Route path="/seguranca" element={<SecurityPage />} />
         <Route path="/sign" element={<SignContract />} />
         <Route path="/assinar/:slug" element={<SignContract />} />
