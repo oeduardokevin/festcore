@@ -351,7 +351,9 @@ export default function Landing() {
 
       {/* ─── Planos ─── */}
       <section id="planos" className="relative scroll-mt-20 px-5 py-14 sm:py-24">
-        <div className="fc-aurora !absolute" aria-hidden="true"><span /></div>
+        {/* Brilho de fundo que some suave nas bordas de cima e de baixo (sem linha cortando o texto seguinte) */}
+        <div className="fc-aurora !absolute" aria-hidden="true"
+             style={{ WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #000 18%, #000 62%, transparent 100%)', maskImage: 'linear-gradient(to bottom, transparent 0%, #000 18%, #000 62%, transparent 100%)' }}><span /></div>
         <div className="relative mx-auto max-w-6xl">
           <Reveal className="mx-auto max-w-2xl text-center">
             <Eyebrow>Planos</Eyebrow>
