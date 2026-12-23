@@ -240,11 +240,13 @@ export default function AdminPanel() {
   const current = ALL_ITEMS.find((i) => i.id === activeTab)!;
   const initials = (me?.name || 'A').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
 
-  const RailButton = ({ item }: { item: AdminNavItem }) => {
+  // Função (não componente): se fosse componente criado aqui dentro, cada atualização da tela trocaria o botão
+  // por um novo e o clique podia se perder no meio.
+  const railButton = (item: AdminNavItem) => {
     const active = activeTab === item.id;
     const Icon = item.icon;
     return (
-      <button type="button" onClick={() => setActiveTab(item.id)} title={item.label} aria-label={item.label} aria-current={active ? 'page' : undefined}
+      <button key={item.id} type="button" onClick={() => setActiveTab(item.id)} aria-label={item.label} aria-current={active ? 'page' : undefined}
               className={`group relative flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-[13.5px] ${active ? 'fc-nav-active font-bold' : 'font-medium hover:bg-black/[0.035]'}`}
               style={active ? undefined : { color: 'var(--fc-text-700)' }}>
         {active && <motion.span layoutId="adm-nav-indicator" className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full" style={{ background: 'var(--fc-primary)' }}
@@ -274,15 +276,15 @@ export default function AdminPanel() {
                 <p className="fc-rail-title mb-1.5 h-4 whitespace-nowrap px-3 text-[10.5px] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--fc-text-300)' }}>
                   <span className="fc-rail-label">{g.group}</span>
                 </p>
-                <div className="space-y-0.5">{g.items.map((i) => <RailButton key={i.id} item={i} />)}</div>
+                <div className="space-y-0.5">{g.items.map((i) => railButton(i))}</div>
               </div>
             ))}
           </nav>
           <div className="space-y-1 px-2.5 pb-3 pt-2" style={{ borderTop: '1px solid var(--fc-glass-edge)' }}>
-            <button type="button" onClick={openTestLab} disabled={labBusy} title="Painel de testes" className="flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-[13.5px] font-medium hover:bg-black/[0.035] disabled:opacity-60" style={{ color: 'var(--fc-text-700)' }}>
+            <button type="button" onClick={openTestLab} disabled={labBusy} aria-label="Painel de testes" className="flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-[13.5px] font-medium hover:bg-black/[0.035] disabled:opacity-60" style={{ color: 'var(--fc-text-700)' }}>
               {labBusy ? <Loader2 size={18} className="shrink-0 animate-spin" /> : <FlaskConical size={18} className="shrink-0" />}<span className="fc-rail-label">Painel de testes</span>
             </button>
-            <button type="button" onClick={handleSignOut} title="Sair" className="flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-[#D92D20] hover:bg-red-50">
+            <button type="button" onClick={handleSignOut} aria-label="Sair" className="flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-[#D92D20] hover:bg-red-50">
               <LogOut size={18} className="shrink-0" /><span className="fc-rail-label">Sair</span>
             </button>
           </div>

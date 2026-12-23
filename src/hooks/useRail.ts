@@ -1,46 +1,59 @@
 // Menu lateral do computador (app e admin): recolhido em ícones, abre ao passar o mouse e fecha ao tirar.
-// Regras para não "travar aberto" nem "piscar":
-// - Mouse: abre com um pequeno atraso e fecha com outro; um vigia confere a posição real do ponteiro,
-//   porque o navegador às vezes não avisa que o mouse saiu (troca de página, troca de janela, saída rápida pela borda).
-// - Clique num item fecha o menu (a pessoa já escolheu para onde ir).
-// - Teclado (Tab): o menu abre enquanto o foco está nele, mas só para foco de teclado; foco de clique não trava o menu aberto.
+// Regras:
+// - Mouse em cima = menu aberto. Mouse fora = menu fechado (com pequenos atrasos para não piscar).
+// - Clicar num item NÃO fecha o menu: ele continua aberto enquanto o mouse estiver em cima, para a pessoa
+//   poder clicar em outro item sem precisar sair e voltar.
+// - Se a troca de página redesenhar o menu, ele continua aberto (o mouse está em cima do item clicado).
+// - Um vigia confere a posição real do ponteiro, porque o navegador às vezes não avisa que o mouse saiu
+//   (troca de janela, saída rápida pela borda).
+// - Teclado (Tab): abre enquanto o foco de teclado está no menu; Esc fecha.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const OPEN_DELAY = 80;
-const CLOSE_DELAY = 160;
+const OPEN_DELAY = 60;
+const CLOSE_DELAY = 220;
+
+// Guarda se o menu estava aberto pelo mouse. Quando a troca de página redesenha o menu, ele nasce aberto
+// (o mouse continua em cima do item clicado); se o mouse estiver fora, o vigia fecha no primeiro movimento.
+let lastHover = false;
 
 export function useRail(extraOpen = false) {
-  const [hover, setHover] = useState(false);
+  const [hover, setHoverState] = useState(() => lastHover);
+  const setHover = (v: boolean) => { lastHover = v; setHoverState(v); };
   const [keyFocus, setKeyFocus] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const timer = useRef<number | null>(null);
-  const suppressed = useRef(false); // depois de um clique, só volta a abrir quando o mouse sair e entrar de novo
+  const hoverRef = useRef(false);
+  hoverRef.current = hover;
 
   const clear = () => { if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } };
   const later = (fn: () => void, ms: number) => { clear(); timer.current = window.setTimeout(() => { timer.current = null; fn(); }, ms); };
+  const isMouse = (e: React.PointerEvent) => e.pointerType !== 'touch';
 
   const onPointerEnter = useCallback((e: React.PointerEvent) => {
-    if (e.pointerType === 'touch' || suppressed.current) return;
+    if (!isMouse(e)) return;
+    if (hoverRef.current) { clear(); return; }
     later(() => setHover(true), OPEN_DELAY);
   }, []);
-  const onPointerLeave = useCallback(() => {
-    suppressed.current = false;
+  // Mouse já dentro e menu fechado (ex.: menu redesenhado depois de trocar de página): abre no primeiro movimento
+  const onPointerMove = useCallback((e: React.PointerEvent) => {
+    if (!isMouse(e)) return;
+    if (hoverRef.current) { if (timer.current) clear(); return; }
+    if (!timer.current) later(() => setHover(true), OPEN_DELAY);
+  }, []);
+  const onPointerLeave = useCallback((e: React.PointerEvent) => {
+    if (!isMouse(e)) return;
     later(() => setHover(false), CLOSE_DELAY);
   }, []);
 
-  // Clique num link ou botão do menu: fecha na hora e solta o foco do clique
+  // Clique de mouse num item: o menu continua como está; só tira o foco do clique para não deixar contorno preso
   const onClickCapture = useCallback((e: React.MouseEvent) => {
-    const el = (e.target as HTMLElement).closest('a,button');
-    if (!el) return;
-    suppressed.current = true;
-    clear(); setHover(false); setKeyFocus(false);
-    if (e.detail > 0) window.setTimeout(() => (el as HTMLElement).blur(), 0); // só clique de mouse; Enter no teclado mantém o foco
+    const el = (e.target as HTMLElement).closest('a,button') as HTMLElement | null;
+    if (el && e.detail > 0) window.setTimeout(() => el.blur(), 0);
   }, []);
 
   const onFocus = useCallback((e: React.FocusEvent) => {
-    const t = e.target as HTMLElement;
     let keyboard = false;
-    try { keyboard = t.matches(':focus-visible'); } catch { keyboard = false; }
+    try { keyboard = (e.target as HTMLElement).matches(':focus-visible'); } catch { keyboard = false; }
     if (keyboard) setKeyFocus(true);
   }, []);
   const onBlur = useCallback((e: React.FocusEvent) => {
@@ -55,14 +68,14 @@ export function useRail(extraOpen = false) {
   // Vigia: com o menu aberto pelo mouse, fecha se o ponteiro estiver fora dele (evento de saída perdido)
   useEffect(() => {
     if (!hover) return;
-    const check = (x: number, y: number) => {
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerType === 'touch') return;
       const el = panelRef.current; if (!el) return;
       const r = el.getBoundingClientRect();
-      const inside = x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4;
-      if (!inside) later(() => setHover(false), CLOSE_DELAY);
+      const inside = ev.clientX >= r.left - 4 && ev.clientX <= r.right + 4 && ev.clientY >= r.top - 4 && ev.clientY <= r.bottom + 4;
+      if (!inside) { if (!timer.current) later(() => setHover(false), CLOSE_DELAY); }
       else if (timer.current) clear();
     };
-    const onMove = (ev: PointerEvent) => check(ev.clientX, ev.clientY);
     const close = () => { clear(); setHover(false); };
     const onOut = (ev: MouseEvent) => { if (!ev.relatedTarget) close(); }; // ponteiro saiu da janela
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -82,7 +95,7 @@ export function useRail(extraOpen = false) {
   const panelProps = {
     ref: panelRef,
     'data-open': open,
-    onPointerEnter, onPointerLeave, onClickCapture, onFocus, onBlur, onKeyDown,
+    onPointerEnter, onPointerMove, onPointerLeave, onClickCapture, onFocus, onBlur, onKeyDown,
   };
   return { open, panelProps };
 }

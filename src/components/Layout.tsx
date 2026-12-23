@@ -45,7 +45,7 @@ function SidebarLink({ item, href, active, locked, onLockedClick }: {
   const base = "group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] w-full overflow-hidden whitespace-nowrap";
   if (locked) {
     return (
-      <button type="button" data-tour={item.to} onClick={onLockedClick} title={item.label} aria-label={`${item.label} — disponível em um plano superior`}
+      <button type="button" data-tour={item.to} onClick={onLockedClick} aria-label={`${item.label} — disponível em um plano superior`}
               className={`${base} font-medium cursor-pointer hover:bg-black/[0.03]`} style={{ color: "var(--fc-text-300)" }}>
         <Icon size={18} strokeWidth={1.8} className="shrink-0" />
         <span className="fc-rail-label flex-1 text-left">{item.label}</span>
@@ -54,7 +54,7 @@ function SidebarLink({ item, href, active, locked, onLockedClick }: {
     );
   }
   return (
-    <Link to={href} data-tour={item.to} title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined}
+    <Link to={href} data-tour={item.to} aria-label={item.label} aria-current={active ? "page" : undefined}
           className={`${base} ${active ? "fc-nav-active font-bold" : "font-medium hover:bg-black/[0.035] dark:hover:bg-white/[0.04]"}`}
           style={active ? undefined : { color: "var(--fc-text-700)" }}>
       {active && (
