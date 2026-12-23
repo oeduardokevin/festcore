@@ -7,7 +7,8 @@ import { CTA, Eyebrow, Reveal, SimpleHeader, SiteFooter } from '@/pages/landing/
 import { CustomerStrip } from '@/pages/landing/SocialProof';
 import { SITE_ORIGIN } from '@/lib/hosts';
 import { track } from '@/lib/track';
-import { seoPageBySlug } from './seoPages';
+import { SEO_PAGES, seoPageBySlug } from './seoPages';
+import SeoTool from './SeoTools';
 
 function setHead(title: string, desc: string, url: string) {
   document.title = title;
@@ -69,6 +70,7 @@ export default function SeoPage({ slug }: { slug: string }) {
 
       <article className="px-5 pb-8">
         <div className="mx-auto max-w-3xl space-y-5">
+          {page.tool && <SeoTool tool={page.tool} />}
           {page.sections.map((s) => (
             <section key={s.h2} className="rounded-3xl bg-white p-6 sm:p-8" style={{ border: '1px solid #EAECF0' }}>
                 <h2 className="text-[22px] font-extrabold leading-tight tracking-tight sm:text-[26px]">{s.h2}</h2>
@@ -131,6 +133,53 @@ export default function SeoPage({ slug }: { slug: string }) {
         )}
       </section>
 
+      <SiteFooter />
+    </div>
+  );
+}
+
+const GROUPS: { id: string; title: string }[] = [
+  { id: 'ferramenta', title: 'Ferramentas grátis' },
+  { id: 'guia', title: 'Guias para o seu espaço' },
+  { id: 'recurso', title: 'Recursos do FestCore' },
+  { id: 'espaco', title: 'FestCore para cada tipo de espaço' },
+];
+
+/** festcore.com.br/guias: índice de todas as páginas de conteúdo. */
+export function GuidesHub() {
+  useEffect(() => {
+    setHead('Guias e ferramentas grátis para salão de festas | FestCore', 'Guias práticos e ferramentas grátis para quem aluga salão de festas, chácara ou espaço de eventos: preço, contrato, regras, divulgação e organização.', `${SITE_ORIGIN}/guias`);
+    track('pagina', 'seo-guias');
+    window.scrollTo({ top: 0 });
+  }, []);
+  return (
+    <div className="relative overflow-x-clip" style={{ background: '#FBFAFF', color: '#101828' }}>
+      <SimpleHeader />
+      <section className="px-5 pb-14 pt-24 sm:pt-32">
+        <div className="mx-auto max-w-5xl">
+          <Eyebrow>Guias e ferramentas</Eyebrow>
+          <h1 className="mt-3 text-[32px] font-extrabold leading-[1.08] tracking-tight sm:text-[46px]">Guias e ferramentas grátis para quem aluga espaço de festas</h1>
+          <p className="mt-4 max-w-2xl text-[16px] leading-relaxed sm:text-[18px]" style={{ color: '#475467' }}>Preço da diária, contrato, regras, divulgação e organização das reservas, explicados de forma prática.</p>
+          {GROUPS.map((g) => {
+            const items = SEO_PAGES.filter((p) => p.group === g.id);
+            if (!items.length) return null;
+            return (
+              <div key={g.id} className="mt-10">
+                <h2 className="text-[22px] font-extrabold tracking-tight sm:text-[26px]">{g.title}</h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {items.map((p) => (
+                    <Link key={p.slug} to={`/${p.slug}`} className="group rounded-2xl bg-white px-5 py-4 transition-colors hover:border-[#5B50F0]" style={{ border: '1px solid #EAECF0' }}>
+                      <span className="flex items-center justify-between gap-3 text-[15.5px] font-bold">{p.h1}<ChevronRight size={18} className="shrink-0" style={{ color: '#5B50F0' }} /></span>
+                      <span className="mt-1 block text-[13.5px] leading-relaxed" style={{ color: '#667085' }}>{p.metaDesc}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          <div className="mt-12 flex justify-center"><CTA where="seo-guias" /></div>
+        </div>
+      </section>
       <SiteFooter />
     </div>
   );

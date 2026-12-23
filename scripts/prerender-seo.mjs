@@ -32,9 +32,9 @@ function cut(html, start, until) {
 function body(p) {
   const bySlug = Object.fromEntries(pages.map((x) => [x.slug, x]));
   const sections = p.sections.map((s) =>
-    `<section><h2>${esc(s.h2)}</h2>${(s.p || []).map((t) => `<p>${esc(t)}</p>`).join('')}${s.list ? `<ul>${s.list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section>`).join('');
+    `<section><h2>${esc(s.h2)}</h2>${(s.p || []).map((t) => `<p>${esc(t)}</p>`).join('')}${s.list ? `<ul>${s.list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${s.links ? `<ul>${s.links.map((x) => `<li><a href="/${x.slug}">${esc(x.h1)}</a> — ${esc(x.metaDesc)}</li>`).join('')}</ul>` : ''}</section>`).join('');
   const faq = p.faq.length ? `<section><h2>Perguntas frequentes</h2>${p.faq.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}</section>` : '';
-  const related = `<nav aria-label="Veja também"><ul>${p.related.map((r) => `<li><a href="/${r}">${esc(bySlug[r].h1)}</a></li>`).join('')}</ul></nav>`;
+  const related = p.related.length === 0 ? '' : `<nav aria-label="Veja também"><ul>${p.related.map((r) => `<li><a href="/${r}">${esc(bySlug[r].h1)}</a></li>`).join('')}</ul></nav>`;
   const others = `<nav aria-label="Páginas"><ul>${pages.filter((x) => x.slug !== p.slug).map((x) => `<li><a href="/${x.slug}">${esc(x.menu)}</a></li>`).join('')}<li><a href="/planos">Planos e preços</a></li><li><a href="/">FestCore</a></li></ul></nav>`;
   return `<div style="max-width:760px;margin:0 auto;padding:96px 20px 40px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#101828;line-height:1.6">`
     + `<nav aria-label="Você está em"><a href="/">Início</a> › ${esc(p.menu)}</nav>`
@@ -73,7 +73,18 @@ function page(p) {
   return html.replace('<div id="root"></div>', `<div id="root">${body(p)}</div>`);
 }
 
-for (const p of pages) {
+// Índice /guias com todas as páginas.
+function hub() {
+  const groups = [['ferramenta', 'Ferramentas grátis'], ['guia', 'Guias para o seu espaço'], ['recurso', 'Recursos do FestCore'], ['espaco', 'FestCore para cada tipo de espaço']];
+  const fake = { slug: 'guias', menu: 'Guias', metaTitle: 'Guias e ferramentas grátis para salão de festas | FestCore',
+    metaDesc: 'Guias práticos e ferramentas grátis para quem aluga salão de festas, chácara ou espaço de eventos: preço, contrato, regras, divulgação e organização.',
+    eyebrow: 'Guias e ferramentas', h1: 'Guias e ferramentas grátis para quem aluga espaço de festas',
+    lead: 'Preço da diária, contrato, regras, divulgação e organização das reservas, explicados de forma prática.',
+    sections: groups.map(([g, t]) => ({ h2: t, links: pages.filter((p) => p.group === g) })).filter((s) => s.links.length), faq: [], related: [] };
+  return fake;
+}
+
+for (const p of [...pages, hub()]) {
   const out = join(dist, p.slug, 'index.html');
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, page(p));
@@ -84,7 +95,8 @@ const today = new Date().toISOString().slice(0, 10);
 const segments = [...readFileSync(join(root, 'src/pages/landing/segments.ts'), 'utf8').matchAll(/slug: '([a-z0-9-]+)'/g)].map((m) => `/para/${m[1]}`);
 const urls = [
   ['/', '1.0'],
-  ...pages.map((p) => [`/${p.slug}`, p.group === 'guia' ? '0.7' : '0.9']),
+  ...pages.map((p) => [`/${p.slug}`, p.group === 'espaco' || p.group === 'recurso' ? '0.9' : '0.7']),
+  ['/guias', '0.8'],
   ['/planos', '0.8'],
   ...segments.map((s) => [s, '0.6']),
   ['/seguranca', '0.4'], ['/termos', '0.2'], ['/privacidade', '0.2'],
@@ -93,4 +105,4 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://w
   + urls.map(([u, pr]) => `  <url><loc>${ORIGIN}${u}</loc><lastmod>${today}</lastmod><priority>${pr}</priority></url>`).join('\n')
   + `\n</urlset>\n`;
 writeFileSync(join(dist, 'sitemap.xml'), sitemap);
-console.log(`SEO: ${pages.length} páginas estáticas e sitemap com ${urls.length} endereços.`);
+console.log(`SEO: ${pages.length + 1} páginas estáticas e sitemap com ${urls.length} endereços.`);

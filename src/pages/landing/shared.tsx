@@ -82,7 +82,7 @@ export function SiteFooter() {
           </div>
           {col('Para o seu espaço', SEGMENTS.map((s) => ({ to: `/para/${s.slug}`, label: s.name })))}
           {col('Sistema para', SEO_LINKS.filter((p) => p.group === 'espaco').map((p) => ({ to: `/${p.slug}`, label: p.menu })))}
-          {col('Recursos e guias', SEO_LINKS.filter((p) => p.group !== 'espaco').map((p) => ({ to: `/${p.slug}`, label: p.menu })))}
+          {col('Recursos', [...SEO_LINKS.filter((p) => p.group === 'recurso' || p.group === 'ferramenta').map((p) => ({ to: `/${p.slug}`, label: p.menu })), { to: '/guias', label: 'Todos os guias' }])}
           {col('Produto', [{ to: '/#como-funciona', label: 'Como funciona', ext: true }, { to: '/planos', label: 'Planos e preços' }, { to: '/seguranca', label: 'Segurança dos dados' }, { to: '/auth', label: 'Entrar' }])}
           {col('Empresa', [{ to: `mailto:${PLATFORM.email}`, label: PLATFORM.email, ext: true }, { to: '/termos', label: 'Termos de Uso' }, { to: '/privacidade', label: 'Privacidade' }])}
         </div>

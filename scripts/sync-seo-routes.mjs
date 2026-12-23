@@ -1,0 +1,29 @@
+// Depois de mexer em src/pages/seo/seo-pages.json, rode: node scripts/sync-seo-routes.mjs
+// Atualiza a lista de endereços (src/pages/seo/slugs.ts) e a regra do vercel.json.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const pages = JSON.parse(readFileSync(join(root, 'src/pages/seo/seo-pages.json'), 'utf8'));
+const seen = new Set();
+for (const p of pages) {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.slug)) throw new Error(`slug inválido: ${p.slug}`);
+  if (seen.has(p.slug)) throw new Error(`slug repetido: ${p.slug}`);
+  seen.add(p.slug);
+}
+for (const p of pages) for (const r of p.related) if (!seen.has(r)) throw new Error(`${p.slug}: link para página que não existe (${r})`);
+
+const q = (s) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+writeFileSync(join(root, 'src/pages/seo/slugs.ts'),
+  `// Gerado por scripts/sync-seo-routes.mjs a partir do seo-pages.json. Não edite à mão.\n`
+  + `// Endereços das páginas de SEO (festcore.com.br/<slug>); também ficam reservados para nenhum espaço usar.\n`
+  + `export const SEO_LINKS = [\n${pages.map((p) => `  { slug: ${q(p.slug)}, menu: ${q(p.menu)}, group: ${q(p.group)} },`).join('\n')}\n] as const;\n\n`
+  + `export const SEO_SLUGS: string[] = ['guias', ...SEO_LINKS.map((l) => l.slug)];\n`);
+
+const vf = join(root, 'vercel.json');
+const v = JSON.parse(readFileSync(vf, 'utf8'));
+const rule = { source: `/:page(guias|${pages.map((p) => p.slug).join('|')})`, destination: '/:page/index.html' };
+v.rewrites = [rule, ...v.rewrites.filter((r) => !r.source.startsWith('/:page('))];
+writeFileSync(vf, JSON.stringify(v, null, 2) + '\n');
+console.log(`SEO: ${pages.length} páginas sincronizadas (slugs.ts e vercel.json).`);

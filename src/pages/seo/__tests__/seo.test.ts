@@ -16,3 +16,12 @@ describe('páginas de SEO', () => {
     }
   });
 });
+
+import vercel from '../../../../vercel.json';
+describe('rotas das páginas de SEO', () => {
+  it('vercel.json tem todas as páginas (rode scripts/sync-seo-routes.mjs)', () => {
+    const rule = (vercel as any).rewrites.find((r: any) => r.source.startsWith('/:page('));
+    const listed = rule.source.slice('/:page('.length, -1).split('|');
+    expect(new Set(listed)).toEqual(new Set(['guias', ...SEO_PAGES.map((p) => p.slug)]));
+  });
+});

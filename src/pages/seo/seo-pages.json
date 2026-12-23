@@ -930,5 +930,759 @@
       "agenda-online-para-salao-de-festas",
       "sistema-para-salao-de-festas"
     ]
+  },
+  {
+    "slug": "como-montar-um-salao-de-festas",
+    "group": "guia",
+    "menu": "Como montar um salão de festas",
+    "metaTitle": "Como montar um salão de festas para alugar: guia prático",
+    "metaDesc": "Passo a passo para montar um salão de festas de aluguel: local, documentos, estrutura, preço da diária, contrato, divulgação e organização das reservas.",
+    "eyebrow": "Guia",
+    "h1": "Como montar um salão de festas para alugar: guia prático",
+    "lead": "Montar um salão de festas de aluguel é um negócio de baixa complexidade operacional, mas que depende de bom local, regras claras e uma agenda bem cuidada. Este guia reúne os passos que mais pesam no resultado.",
+    "sections": [
+      {
+        "h2": "1. Escolha do local",
+        "p": [
+          "O local decide boa parte do sucesso. Avalie o acesso, se há estacionamento por perto, a vizinhança (barulho à noite costuma gerar reclamação) e quantas pessoas cabem com conforto. Espaços próximos a bairros residenciais com muitas famílias tendem a ter procura constante por aniversários e confraternizações."
+        ]
+      },
+      {
+        "h2": "2. Documentação e segurança",
+        "p": [
+          "Antes de abrir, procure a prefeitura da sua cidade para saber quais licenças se aplicam: alvará de funcionamento, uso do solo e, dependendo do tamanho, a vistoria do Corpo de Bombeiros. As exigências mudam de cidade para cidade, então vale confirmar no órgão local ou com um contador."
+        ],
+        "list": [
+          "Extintores dentro da validade e sinalizados.",
+          "Saídas de emergência livres.",
+          "Instalação elétrica revisada por profissional.",
+          "Banheiros em número adequado para a capacidade."
+        ]
+      },
+      {
+        "h2": "3. Estrutura que o cliente espera",
+        "list": [
+          "Mesas e cadeiras para a capacidade anunciada.",
+          "Cozinha ou copa de apoio com geladeira e freezer.",
+          "Banheiros limpos e bem iluminados.",
+          "Iluminação e tomadas suficientes para som e decoração.",
+          "Área externa ou espaço kids, se o público for de festas infantis."
+        ]
+      },
+      {
+        "h2": "4. Defina o preço da diária",
+        "p": [
+          "O preço precisa cobrir os custos fixos do mês (aluguel ou financiamento, contas, manutenção), os custos de cada festa (limpeza, consumo de água e luz, desgaste) e deixar lucro. Sábado costuma valer mais que sexta e domingo, e feriados e datas como Réveillon podem ter preço próprio. A nossa calculadora de valor da diária ajuda a fazer essa conta."
+        ]
+      },
+      {
+        "h2": "5. Contrato e regras",
+        "p": [
+          "Um contrato simples e um regulamento claro evitam a maior parte dos problemas: horário de saída, número de convidados, limpeza, danos, caução e cancelamento. Escreva uma vez e use em todas as festas."
+        ]
+      },
+      {
+        "h2": "6. Divulgação",
+        "p": [
+          "Fotos boas do espaço vazio e decorado, perfil no Instagram, cadastro no Perfil da Empresa do Google e um link onde o cliente vê as datas livres e os valores. Quanto menos perguntas ele precisar fazer, mais rápido ele fecha."
+        ]
+      },
+      {
+        "h2": "7. Organize as reservas desde o primeiro dia",
+        "p": [
+          "O erro mais comum de quem começa é anotar reservas em caderno e conversa de WhatsApp. Uma agenda única, com o sinal registrado e o contrato assinado, evita prometer a mesma data a dois clientes e mostra quanto o salão está faturando de verdade."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Preciso de CNPJ para alugar salão de festas?",
+        "a": "Depende do porte e da sua cidade. Muitos começam como MEI quando a atividade permite. Confirme com um contador qual é o enquadramento certo para o seu caso."
+      },
+      {
+        "q": "Quanto tempo leva para começar a ter reservas?",
+        "a": "Varia com a região e a divulgação. Ter fotos boas, preço claro e um link de reservas desde o início costuma encurtar esse tempo."
+      }
+    ],
+    "related": [
+      "quanto-cobrar-pelo-aluguel-de-salao-de-festas",
+      "regras-para-salao-de-festas-de-aluguel",
+      "sistema-para-salao-de-festas",
+      "como-divulgar-salao-de-festas-no-instagram"
+    ]
+  },
+  {
+    "slug": "quanto-cobrar-pelo-aluguel-de-salao-de-festas",
+    "group": "guia",
+    "menu": "Quanto cobrar pelo aluguel",
+    "metaTitle": "Quanto cobrar pelo aluguel de salão de festas: como calcular",
+    "metaDesc": "Aprenda a calcular o valor da diária do salão de festas: custos fixos, custo por festa, lucro, preço por dia da semana, feriados e adicionais.",
+    "eyebrow": "Guia",
+    "h1": "Quanto cobrar pelo aluguel de salão de festas: como calcular a diária",
+    "lead": "Copiar o preço do concorrente é o jeito mais rápido de trabalhar no prejuízo sem perceber. O valor certo da diária sai de três números: quanto o salão custa por mês, quanto cada festa custa e quantas festas você faz.",
+    "sections": [
+      {
+        "h2": "Passo 1: some os custos fixos do mês",
+        "p": [
+          "São os gastos que existem mesmo sem nenhuma festa: aluguel ou parcela do imóvel, IPTU dividido por mês, internet, contador, manutenção básica, seguro e o seu próprio pró-labore, se você vive do salão."
+        ]
+      },
+      {
+        "h2": "Passo 2: calcule o custo de cada festa",
+        "p": [
+          "São os gastos que só acontecem quando há evento: limpeza antes e depois, consumo extra de água, luz e gás, material de limpeza, reposição de itens quebrados e, se houver, a pessoa que abre e fecha o salão."
+        ]
+      },
+      {
+        "h2": "Passo 3: divida e some o lucro",
+        "p": [
+          "Divida os custos fixos pelo número de festas que você faz em um mês normal e some o custo de cada festa. Esse é o valor mínimo para não ter prejuízo. Em cima dele, aplique a margem de lucro que você quer. Exemplo: com R$ 3.000 de custo fixo, 8 festas por mês e R$ 250 de custo por festa, o mínimo é R$ 625 por festa. Com 40% de margem, a diária fica perto de R$ 875."
+        ]
+      },
+      {
+        "h2": "Preço por dia da semana",
+        "list": [
+          "Sábado: o dia mais procurado, preço cheio.",
+          "Sexta e domingo: preço um pouco menor para atrair reservas.",
+          "Segunda a quinta: preço promocional para confraternizações e eventos de empresa.",
+          "Feriados e datas especiais: preço próprio ou pacote fechado."
+        ]
+      },
+      {
+        "h2": "Adicionais aumentam o ticket",
+        "p": [
+          "Hora extra, limpeza pesada, decoração, mesa de doces, piscina aquecida: cobrar à parte deixa a diária base competitiva e aumenta o valor médio de cada festa."
+        ]
+      },
+      {
+        "h2": "Revise o preço a cada semestre",
+        "p": [
+          "Se os sábados estão lotados com meses de antecedência, o preço provavelmente está baixo. Se sobram muitas datas, reveja o valor ou crie promoções para os dias fracos."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Devo cobrar sinal?",
+        "a": "Sim. O sinal garante a data e reduz desistências. Muitos espaços cobram entre 30% e 50% na reserva e o restante antes do evento."
+      },
+      {
+        "q": "Posso mostrar o preço no site?",
+        "a": "Pode e costuma ajudar. Preço claro filtra quem não tem orçamento e acelera a decisão de quem tem."
+      }
+    ],
+    "related": [
+      "calculadora-valor-da-diaria-salao-de-festas",
+      "como-montar-um-salao-de-festas",
+      "controle-financeiro-para-salao-de-festas",
+      "sinal-e-cancelamento-de-reserva-de-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "regras-para-salao-de-festas-de-aluguel",
+    "group": "guia",
+    "menu": "Regras do salão de festas",
+    "metaTitle": "Regras para salão de festas de aluguel: modelo e exemplos",
+    "metaDesc": "Exemplos de regras para salão de festas de aluguel: horário, som, convidados, decoração, limpeza, danos e caução. Monte o seu regulamento.",
+    "eyebrow": "Guia",
+    "h1": "Regras para salão de festas de aluguel: o que colocar no regulamento",
+    "lead": "Regras claras, lidas e aceitas antes da reserva, evitam discussão no dia da festa e na devolução da caução. Veja os tópicos que todo regulamento de salão deveria ter.",
+    "sections": [
+      {
+        "h2": "Horários",
+        "list": [
+          "Horário de entrada para montagem e de início da festa.",
+          "Horário limite para encerrar a música e para todos saírem.",
+          "Valor da hora extra, se for permitida."
+        ]
+      },
+      {
+        "h2": "Convidados e segurança",
+        "list": [
+          "Número máximo de convidados.",
+          "Responsável maior de idade presente durante todo o evento.",
+          "Proibição de obstruir extintores e saídas de emergência.",
+          "Regras para piscina, parquinho e áreas de risco, quando houver."
+        ]
+      },
+      {
+        "h2": "Som e vizinhança",
+        "p": [
+          "Defina o volume e o horário de encerramento do som, respeitando a lei de silêncio da sua cidade. Deixe claro o que acontece se houver reclamação ou intervenção."
+        ]
+      },
+      {
+        "h2": "Decoração e fornecedores",
+        "list": [
+          "O que pode ser fixado nas paredes (e com o quê).",
+          "Uso de confete, fogos e velas.",
+          "Horário de entrada dos fornecedores.",
+          "Quem é responsável pelo que os fornecedores trouxerem."
+        ]
+      },
+      {
+        "h2": "Limpeza, danos e caução",
+        "p": [
+          "Diga em que estado o espaço deve ser devolvido, o que está incluso na limpeza e como os danos serão cobrados. Se houver caução, explique o valor, quando é paga e em quanto tempo é devolvida."
+        ]
+      },
+      {
+        "h2": "Faça o cliente ler antes de pagar",
+        "p": [
+          "Regra escondida no fim do contrato gera conflito. O ideal é o cliente ver e aceitar as regras no momento da reserva. No FestCore, as regras ficam no site do espaço e entram no contrato assinado."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Posso proibir bebida alcoólica?",
+        "a": "O espaço pode definir as próprias regras de uso, desde que estejam claras no contrato. Para dúvidas legais específicas, consulte um advogado."
+      }
+    ],
+    "related": [
+      "modelo-de-regras-para-salao-de-festas",
+      "contrato-de-locacao-de-salao-de-festas",
+      "checklist-de-vistoria-do-salao-de-festas",
+      "caucao-no-aluguel-de-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "checklist-de-vistoria-do-salao-de-festas",
+    "group": "guia",
+    "menu": "Checklist de vistoria",
+    "metaTitle": "Checklist de vistoria do salão de festas: antes e depois",
+    "metaDesc": "Checklist de vistoria para salão de festas: o que conferir na entrega e na devolução das chaves, como registrar com fotos e como cobrar danos.",
+    "eyebrow": "Guia",
+    "h1": "Checklist de vistoria do salão de festas: antes e depois da festa",
+    "lead": "A vistoria é o que permite provar se um dano já existia ou aconteceu durante o evento. Leva poucos minutos e evita a discussão mais comum na devolução da caução.",
+    "sections": [
+      {
+        "h2": "Como fazer a vistoria",
+        "p": [
+          "Faça a vistoria junto com o responsável pela festa, na entrega e na devolução das chaves. Tire fotos com data e hora dos ambientes e dos itens mais sensíveis. Ao final, peça a assinatura do cliente no termo de vistoria."
+        ]
+      },
+      {
+        "h2": "O que conferir",
+        "list": [
+          "Paredes, pisos e portas: riscos, furos e manchas.",
+          "Mesas e cadeiras: quantidade e estado.",
+          "Cozinha: geladeira, freezer, fogão e utensílios.",
+          "Banheiros: louças, torneiras, descargas e espelhos.",
+          "Iluminação e tomadas funcionando.",
+          "Som, TV e equipamentos do espaço.",
+          "Área externa, piscina, brinquedos e jardim.",
+          "Extintores no lugar e lacrados."
+        ]
+      },
+      {
+        "h2": "Na devolução",
+        "p": [
+          "Repita a mesma lista e compare com as fotos da entrega. Se houver dano, registre na hora, com foto, e combine com o cliente como será cobrado, de acordo com o que está no contrato."
+        ]
+      },
+      {
+        "h2": "Termo de entrega das chaves",
+        "p": [
+          "Para chácaras e espaços em que o cliente fica sozinho, um termo de entrega das chaves assinado registra horário, responsável e estado do espaço. No FestCore, esse termo é assinado pelo celular."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "A vistoria precisa estar no contrato?",
+        "a": "É recomendável. O contrato deve dizer que haverá vistoria na entrega e na devolução e como os danos serão cobrados."
+      }
+    ],
+    "related": [
+      "caucao-no-aluguel-de-salao-de-festas",
+      "regras-para-salao-de-festas-de-aluguel",
+      "contrato-de-locacao-de-salao-de-festas",
+      "sistema-para-chacara-e-sitio-de-eventos"
+    ]
+  },
+  {
+    "slug": "caucao-no-aluguel-de-salao-de-festas",
+    "group": "guia",
+    "menu": "Caução no aluguel",
+    "metaTitle": "Caução no aluguel de salão de festas: como cobrar e devolver",
+    "metaDesc": "Como funciona a caução no aluguel de salão de festas: valor, quando cobrar, como devolver, o que pode ser descontado e como deixar tudo no contrato.",
+    "eyebrow": "Guia",
+    "h1": "Caução no aluguel de salão de festas: como cobrar e devolver",
+    "lead": "A caução é um valor deixado como garantia contra danos e é devolvida depois da festa se estiver tudo certo. Bem explicada, protege o espaço sem afastar o cliente.",
+    "sections": [
+      {
+        "h2": "Quanto cobrar",
+        "p": [
+          "Não há valor fixo. Muitos espaços usam um valor que cubra os danos mais prováveis, como móveis quebrados ou limpeza extra pesada. Um valor muito alto assusta o cliente; um muito baixo não protege."
+        ]
+      },
+      {
+        "h2": "Quando cobrar e quando devolver",
+        "list": [
+          "Cobre a caução antes do evento, separada do valor da diária.",
+          "Devolva após a vistoria de saída, em um prazo combinado (por exemplo, até 3 dias úteis).",
+          "Use a mesma forma de pagamento, como o Pix, para facilitar."
+        ]
+      },
+      {
+        "h2": "O que pode ser descontado",
+        "p": [
+          "Só o que estiver previsto no contrato e comprovado na vistoria: danos ao imóvel e aos móveis, itens faltando, limpeza além do normal e horas extras não pagas. Guarde as fotos e os comprovantes do conserto."
+        ]
+      },
+      {
+        "h2": "Deixe tudo escrito",
+        "p": [
+          "O contrato deve dizer o valor da caução, o prazo de devolução e os motivos de desconto. Quando o cliente lê isso antes de reservar, a conversa na devolução fica muito mais simples."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Posso usar a caução para pagar o saldo da festa?",
+        "a": "Só se isso estiver combinado no contrato. O mais claro é manter a caução separada do valor da locação."
+      }
+    ],
+    "related": [
+      "checklist-de-vistoria-do-salao-de-festas",
+      "contrato-de-locacao-de-salao-de-festas",
+      "sinal-e-cancelamento-de-reserva-de-salao-de-festas",
+      "regras-para-salao-de-festas-de-aluguel"
+    ]
+  },
+  {
+    "slug": "sinal-e-cancelamento-de-reserva-de-salao-de-festas",
+    "group": "guia",
+    "menu": "Sinal e cancelamento",
+    "metaTitle": "Sinal e cancelamento de reserva de salão de festas",
+    "metaDesc": "Como definir o sinal da reserva do salão de festas e uma política de cancelamento e troca de data clara, justa e escrita no contrato.",
+    "eyebrow": "Guia",
+    "h1": "Sinal e cancelamento de reserva de salão de festas: como definir",
+    "lead": "Sem sinal, a data fica presa sem garantia. Sem política de cancelamento, cada desistência vira uma negociação. Veja como organizar os dois.",
+    "sections": [
+      {
+        "h2": "Por que cobrar sinal",
+        "p": [
+          "O sinal confirma o interesse do cliente e compensa o espaço por recusar outras pessoas naquela data. É comum cobrar entre 30% e 50% do valor na reserva e o restante até alguns dias antes do evento."
+        ]
+      },
+      {
+        "h2": "Política de cancelamento",
+        "list": [
+          "Prazo para cancelar com devolução total ou parcial.",
+          "A partir de quando o sinal não é mais devolvido.",
+          "Se é possível trocar a data e por quanto tempo.",
+          "O que acontece se o espaço precisar cancelar."
+        ]
+      },
+      {
+        "h2": "Troca de data",
+        "p": [
+          "Permitir uma troca de data, dentro de um prazo, costuma ser melhor para os dois lados do que o cancelamento: o cliente não perde o dinheiro e o espaço mantém a receita."
+        ]
+      },
+      {
+        "h2": "Deixe claro antes do pagamento",
+        "p": [
+          "A política deve estar no contrato e ser vista antes do pagamento do sinal. Regras de consumidor podem se aplicar ao seu caso; para definir os percentuais e prazos, vale a orientação de um advogado."
+        ]
+      },
+      {
+        "h2": "Data separada só enquanto paga",
+        "p": [
+          "No FestCore, a data fica separada por um tempo enquanto o cliente assina e paga o sinal. Se ele não pagar, a data volta a ficar livre para outros clientes."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Qual a porcentagem ideal de sinal?",
+        "a": "Não existe um número único. 30% a 50% é comum; o importante é que o valor e as regras estejam escritos no contrato."
+      }
+    ],
+    "related": [
+      "quanto-cobrar-pelo-aluguel-de-salao-de-festas",
+      "contrato-de-locacao-de-salao-de-festas",
+      "sistema-de-reservas-para-espaco-de-festas",
+      "caucao-no-aluguel-de-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "como-divulgar-salao-de-festas-no-instagram",
+    "group": "guia",
+    "menu": "Divulgar no Instagram",
+    "metaTitle": "Como divulgar salão de festas no Instagram: guia prático",
+    "metaDesc": "Ideias para divulgar o salão de festas no Instagram: fotos, vídeos, destaques, link na bio com datas livres, anúncios e como transformar seguidor em reserva.",
+    "eyebrow": "Guia",
+    "h1": "Como divulgar salão de festas no Instagram e transformar seguidor em reserva",
+    "lead": "O Instagram é a vitrine de quase todo salão de festas. O que separa um perfil bonito de um perfil que lota a agenda é o caminho entre a foto e a reserva.",
+    "sections": [
+      {
+        "h2": "Bio e link",
+        "p": [
+          "Na bio, diga o tipo de festa, o bairro e a capacidade. No link, coloque uma página onde o cliente vê as datas livres e os valores e pode reservar. Link que leva só para o WhatsApp depende de alguém responder rápido."
+        ]
+      },
+      {
+        "h2": "O que postar",
+        "list": [
+          "Fotos do espaço vazio, de dia, com boa luz.",
+          "Fotos e vídeos de festas montadas (com autorização dos clientes).",
+          "Bastidores da montagem e da limpeza.",
+          "Datas livres do mês, especialmente as que estão sobrando.",
+          "Depoimentos reais de clientes."
+        ]
+      },
+      {
+        "h2": "Destaques",
+        "p": [
+          "Crie destaques fixos para Espaço, Festas, Valores, Regras e Como reservar. É lá que o cliente vai procurar respostas antes de chamar."
+        ]
+      },
+      {
+        "h2": "Anúncios",
+        "p": [
+          "Anúncios para pessoas da sua região, com vídeo curto do espaço e o link de reservas, costumam funcionar melhor do que impulsionar posts aleatórios. Comece com pouco e veja quanto custa cada reserva."
+        ]
+      },
+      {
+        "h2": "Responda rápido",
+        "p": [
+          "Quem pergunta pelo direct geralmente está pesquisando vários salões. Responder rápido e mandar o link com as datas livres aumenta muito a chance de fechar."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Com que frequência devo postar?",
+        "a": "Constância importa mais que quantidade. Algumas postagens por semana e stories frequentes já mantêm o perfil ativo."
+      }
+    ],
+    "related": [
+      "como-aumentar-as-reservas-do-salao-de-festas",
+      "site-para-salao-de-festas",
+      "como-aparecer-no-google-salao-de-festas",
+      "sistema-de-reservas-para-espaco-de-festas"
+    ]
+  },
+  {
+    "slug": "como-aparecer-no-google-salao-de-festas",
+    "group": "guia",
+    "menu": "Aparecer no Google",
+    "metaTitle": "Como fazer o salão de festas aparecer no Google",
+    "metaDesc": "Passo a passo para o seu salão de festas aparecer no Google e no Maps: Perfil da Empresa, fotos, avaliações, site com cidade e bairro e link de reservas.",
+    "eyebrow": "Guia",
+    "h1": "Como fazer o seu salão de festas aparecer no Google",
+    "lead": "Quando alguém pesquisa salão de festas perto de mim, o Google mostra primeiro o mapa com os espaços da região. Estar ali, com boas fotos e avaliações, é uma das formas mais baratas de conseguir reservas.",
+    "sections": [
+      {
+        "h2": "Crie o Perfil da Empresa no Google",
+        "p": [
+          "É gratuito. Cadastre o nome do salão, o endereço, o telefone, o horário de atendimento e a categoria certa. O Google vai pedir uma verificação para confirmar que o negócio é seu."
+        ]
+      },
+      {
+        "h2": "Capriche nas fotos",
+        "p": [
+          "Coloque fotos do espaço vazio, de festas montadas, da fachada e da cozinha e banheiros. Perfis com mais fotos de qualidade costumam receber mais cliques."
+        ]
+      },
+      {
+        "h2": "Peça avaliações",
+        "p": [
+          "Depois de cada festa, mande o link de avaliação para o cliente. Responda todas, inclusive as negativas, com educação. Nunca compre avaliações: isso vai contra as regras do Google."
+        ]
+      },
+      {
+        "h2": "Tenha um site com a cidade e o bairro",
+        "p": [
+          "Coloque no perfil o link de um site que diga claramente o que é o espaço, em qual bairro e cidade fica e que tipos de festa recebe. Isso ajuda o Google a entender para quem mostrar o seu salão."
+        ]
+      },
+      {
+        "h2": "Mantenha o perfil vivo",
+        "p": [
+          "Atualize fotos, publique novidades e mantenha o horário e o telefone corretos. Perfil abandonado perde espaço para os concorrentes."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Preciso pagar para aparecer no Google Maps?",
+        "a": "Não. O Perfil da Empresa é gratuito. Os anúncios do Google são opcionais e pagos."
+      }
+    ],
+    "related": [
+      "site-para-salao-de-festas",
+      "como-divulgar-salao-de-festas-no-instagram",
+      "como-aumentar-as-reservas-do-salao-de-festas",
+      "como-montar-um-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "planilha-para-salao-de-festas",
+    "group": "guia",
+    "menu": "Planilha para salão de festas",
+    "metaTitle": "Planilha para salão de festas: o que controlar (e quando trocar)",
+    "metaDesc": "Quais colunas uma planilha de salão de festas precisa ter para agenda, clientes e financeiro, os limites da planilha e quando vale migrar para um sistema.",
+    "eyebrow": "Guia",
+    "h1": "Planilha para salão de festas: o que controlar e quando trocar por um sistema",
+    "lead": "A planilha é o primeiro passo de organização de muitos salões. Se for usá-la, monte do jeito certo. E saiba reconhecer o momento em que ela começa a custar reservas.",
+    "sections": [
+      {
+        "h2": "Aba de reservas",
+        "list": [
+          "Data e horário do evento.",
+          "Nome, telefone e CPF do responsável.",
+          "Tipo de festa e número de convidados.",
+          "Valor total, sinal pago e saldo.",
+          "Status: orçamento, reservado, contrato assinado, quitado.",
+          "Observações (adicionais, fornecedores)."
+        ]
+      },
+      {
+        "h2": "Aba financeira",
+        "list": [
+          "Entradas: data, cliente, valor e forma de pagamento.",
+          "Despesas: data, categoria e valor.",
+          "Resumo do mês: total recebido, total gasto e saldo."
+        ]
+      },
+      {
+        "h2": "Os limites da planilha",
+        "list": [
+          "Duas pessoas editando ao mesmo tempo podem marcar a mesma data.",
+          "O cliente não vê as datas livres sem perguntar.",
+          "O contrato continua sendo feito à mão, data por data.",
+          "Ninguém é avisado quando uma parcela vence.",
+          "No celular, ela é difícil de usar."
+        ]
+      },
+      {
+        "h2": "Quando migrar para um sistema",
+        "p": [
+          "Se você já perdeu uma reserva por demorar a responder, já marcou duas festas no mesmo dia ou não sabe dizer quanto falta receber no mês, a planilha já está custando mais do que um sistema. No FestCore, a agenda, o contrato, o Pix do sinal e o financeiro ficam ligados, e o cliente reserva sozinho pelo link."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Consigo importar minha planilha para o FestCore?",
+        "a": "Você pode cadastrar as festas já marcadas na agenda para bloquear as datas e lançar os pagamentos. Comece pelas reservas futuras."
+      }
+    ],
+    "related": [
+      "controle-financeiro-para-salao-de-festas",
+      "agenda-online-para-salao-de-festas",
+      "sistema-para-salao-de-festas",
+      "crm-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "como-atender-clientes-do-salao-de-festas-pelo-whatsapp",
+    "group": "guia",
+    "menu": "Atendimento pelo WhatsApp",
+    "metaTitle": "Atendimento do salão de festas pelo WhatsApp: guia e modelos",
+    "metaDesc": "Como atender clientes do salão de festas pelo WhatsApp: resposta rápida, mensagens prontas, catálogo, link com datas livres e como fechar a reserva.",
+    "eyebrow": "Guia",
+    "h1": "Como atender os clientes do salão de festas pelo WhatsApp e fechar mais reservas",
+    "lead": "Quase toda reserva passa pelo WhatsApp. Um atendimento organizado responde rápido, envia as informações certas de uma vez e leva o cliente até o pagamento do sinal.",
+    "sections": [
+      {
+        "h2": "Use o WhatsApp Business",
+        "list": [
+          "Perfil com endereço, horário e link do site.",
+          "Mensagem de saudação automática com o link das datas livres.",
+          "Mensagem de ausência fora do horário.",
+          "Respostas rápidas para as perguntas mais comuns.",
+          "Etiquetas para separar quem pediu orçamento, quem visitou e quem fechou."
+        ]
+      },
+      {
+        "h2": "Mande tudo na primeira resposta",
+        "p": [
+          "Em vez de responder só se a data está livre, envie de uma vez: disponibilidade, valor do dia, o que está incluso, capacidade e o link para ver fotos e reservar. Cada vai e volta é uma chance de o cliente fechar com outro salão."
+        ]
+      },
+      {
+        "h2": "Convide para a visita",
+        "p": [
+          "Para festas maiores, a visita ao espaço costuma decidir. Ofereça horários ou mande o link para o cliente escolher o horário sozinho."
+        ]
+      },
+      {
+        "h2": "Feche no mesmo dia",
+        "p": [
+          "Depois da visita, envie o contrato e o link de pagamento do sinal enquanto o interesse está alto. Reserva deixada para depois esfria."
+        ]
+      },
+      {
+        "h2": "Atendimento fora do horário",
+        "p": [
+          "Muitas pessoas pesquisam à noite e no fim de semana. No FestCore, o site do espaço tem um atendimento automático com IA que responde dúvidas sobre datas, regras e como reservar, e indica o WhatsApp quando não sabe a resposta."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Devo passar o preço pelo WhatsApp?",
+        "a": "Sim. Esconder o preço costuma afastar o cliente. Passe o valor do dia e o que está incluso já na primeira resposta."
+      }
+    ],
+    "related": [
+      "como-aumentar-as-reservas-do-salao-de-festas",
+      "crm-para-salao-de-festas",
+      "sistema-de-reservas-para-espaco-de-festas",
+      "como-divulgar-salao-de-festas-no-instagram"
+    ]
+  },
+  {
+    "slug": "calculadora-valor-da-diaria-salao-de-festas",
+    "group": "ferramenta",
+    "tool": "calculadora",
+    "menu": "Calculadora da diária",
+    "metaTitle": "Calculadora do valor da diária do salão de festas (grátis)",
+    "metaDesc": "Calcule grátis o valor da diária do seu salão de festas a partir dos custos fixos, custo por festa, número de festas e margem de lucro desejada.",
+    "eyebrow": "Ferramenta grátis",
+    "h1": "Calculadora do valor da diária do salão de festas",
+    "lead": "Preencha os custos do seu espaço e veja o valor mínimo para não ter prejuízo e o valor sugerido da diária com a margem de lucro que você quer. Grátis e sem cadastro.",
+    "sections": [
+      {
+        "h2": "Como a conta é feita",
+        "p": [
+          "A calculadora divide os custos fixos do mês pelo número de festas, soma o custo de cada festa e chega ao valor mínimo por evento. Depois aplica a margem de lucro sobre esse mínimo para sugerir a diária. Por fim, sugere valores diferentes para sábado, sexta, domingo e dias de semana."
+        ]
+      },
+      {
+        "h2": "O que entra em cada campo",
+        "list": [
+          "Custos fixos do mês: aluguel ou parcela, contas fixas, internet, contador, manutenção e o seu pró-labore.",
+          "Custo por festa: limpeza, consumo extra de água e luz, material e quem abre e fecha o salão.",
+          "Festas por mês: a média de um mês normal, não do melhor mês.",
+          "Margem de lucro: quanto você quer ganhar acima do custo."
+        ]
+      },
+      {
+        "h2": "Use o resultado como ponto de partida",
+        "p": [
+          "Compare o valor sugerido com o que os salões parecidos da sua região cobram. Se o seu preço ficar muito acima, veja onde reduzir custos ou o que oferecer a mais. Se ficar abaixo, talvez você esteja cobrando menos do que poderia."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "A calculadora é grátis?",
+        "a": "Sim. Não precisa de cadastro e nenhum dado é salvo."
+      },
+      {
+        "q": "Devo cobrar o mesmo valor todos os dias?",
+        "a": "Normalmente não. Sábado tem mais procura e pode custar mais; dias de semana podem ter preço promocional."
+      }
+    ],
+    "related": [
+      "quanto-cobrar-pelo-aluguel-de-salao-de-festas",
+      "controle-financeiro-para-salao-de-festas",
+      "como-montar-um-salao-de-festas",
+      "planilha-para-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "gerador-de-contrato-de-salao-de-festas",
+    "group": "ferramenta",
+    "tool": "contrato",
+    "menu": "Gerador de contrato",
+    "metaTitle": "Gerador de contrato de locação de salão de festas (grátis)",
+    "metaDesc": "Gere grátis um modelo de contrato de locação de salão de festas com os dados do seu espaço: valor, sinal, horário, convidados, caução e cancelamento.",
+    "eyebrow": "Ferramenta grátis",
+    "h1": "Gerador de contrato de locação de salão de festas",
+    "lead": "Preencha os dados do seu espaço e gere um modelo de contrato de locação pronto para copiar, revisar e usar. Grátis e sem cadastro.",
+    "sections": [
+      {
+        "h2": "O que o modelo inclui",
+        "list": [
+          "Identificação do locador e do locatário.",
+          "Objeto: o espaço, a data e o horário do evento.",
+          "Valor, sinal e prazo do pagamento do saldo.",
+          "Número máximo de convidados.",
+          "Regras de uso, som, decoração e limpeza.",
+          "Caução, vistoria e responsabilidade por danos.",
+          "Cancelamento e troca de data.",
+          "Foro e assinaturas."
+        ]
+      },
+      {
+        "h2": "Antes de usar",
+        "p": [
+          "O texto gerado é um ponto de partida genérico e não substitui a orientação de um advogado. Revise as cláusulas, ajuste ao seu espaço e à sua cidade e confira se estão de acordo com a lei aplicável ao seu caso."
+        ]
+      },
+      {
+        "h2": "Contrato preenchido e assinado sozinho",
+        "p": [
+          "No FestCore, você cadastra o seu modelo uma vez. A cada reserva, o sistema preenche nome, CPF, data, valores e adicionais do cliente, e ele assina pelo celular. Sem editar arquivo do Word para cada festa."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "O contrato gerado tem validade jurídica?",
+        "a": "Um contrato assinado pelas partes vale como acordo entre elas, mas o modelo é genérico. Peça a revisão de um advogado para o seu caso."
+      },
+      {
+        "q": "Meus dados ficam salvos?",
+        "a": "Não. O contrato é montado no seu navegador e nada é enviado ao FestCore."
+      }
+    ],
+    "related": [
+      "contrato-de-locacao-de-salao-de-festas",
+      "regras-para-salao-de-festas-de-aluguel",
+      "sinal-e-cancelamento-de-reserva-de-salao-de-festas",
+      "caucao-no-aluguel-de-salao-de-festas"
+    ]
+  },
+  {
+    "slug": "modelo-de-regras-para-salao-de-festas",
+    "group": "ferramenta",
+    "tool": "regras",
+    "menu": "Modelo de regras",
+    "metaTitle": "Modelo de regras para salão de festas (grátis para editar)",
+    "metaDesc": "Monte grátis o regulamento do seu salão de festas: escolha as regras, ajuste horários, convidados e caução e copie o texto pronto para imprimir.",
+    "eyebrow": "Ferramenta grátis",
+    "h1": "Modelo de regras para salão de festas",
+    "lead": "Escolha as regras que valem para o seu espaço, ajuste horários e limites e copie o regulamento pronto para imprimir, colocar no contrato ou mandar ao cliente.",
+    "sections": [
+      {
+        "h2": "Regras mais usadas",
+        "list": [
+          "Horário de entrada, de início e de término da festa.",
+          "Número máximo de convidados.",
+          "Volume do som e horário de silêncio.",
+          "O que pode ser usado na decoração.",
+          "Responsável maior de idade durante todo o evento.",
+          "Proibição de obstruir extintores e saídas.",
+          "Limpeza na devolução e cobrança de danos.",
+          "Caução e prazo de devolução."
+        ]
+      },
+      {
+        "h2": "Como usar o regulamento",
+        "p": [
+          "Mostre as regras antes da reserva e peça a concordância do cliente no contrato. Fixe uma cópia no salão. Regras que o cliente leu antes de pagar evitam discussão no dia."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Posso mudar as regras depois?",
+        "a": "Sim, para as próximas reservas. Para quem já fechou, valem as regras do contrato assinado."
+      }
+    ],
+    "related": [
+      "regras-para-salao-de-festas-de-aluguel",
+      "gerador-de-contrato-de-salao-de-festas",
+      "checklist-de-vistoria-do-salao-de-festas",
+      "caucao-no-aluguel-de-salao-de-festas"
+    ]
   }
 ]
