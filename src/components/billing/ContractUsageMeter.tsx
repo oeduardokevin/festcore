@@ -4,7 +4,7 @@ import { useTenant } from '@/contexts/TenantContext';
 import type { PlanUsage } from '@/hooks/usePlanUsage';
 
 /**
- * "X de 30 contratos este mês" (Etapa S). Some quando o plano não tem limite.
+ * "X de 15 contratos este mês" (Etapa S). Some quando o plano não tem limite.
  * Avisa perto do limite (80%) e no limite, com botão para subir de plano.
  */
 export function ContractUsageMeter({ usage, compact = false }: { usage: PlanUsage | null; compact?: boolean }) {
