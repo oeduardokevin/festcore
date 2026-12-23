@@ -175,14 +175,11 @@ export default function Landing() {
               </a>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
-            <FestCoreChat where="topo" />
-            <div className="hidden items-center gap-2 md:flex">
-              <Link to="/auth" className="rounded-xl px-3 py-2 text-[14px] font-semibold hover:bg-black/[0.04]" style={{ color: '#344054' }}>Entrar</Link>
-              <Link to={SIGNUP} onClick={() => trackLead('topo')} className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white transition-transform hover:-translate-y-0.5" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
-            </div>
-            <Burger open={menu} onClick={() => setMenu((m) => !m)} />
+          <div className="hidden items-center gap-2 md:flex">
+            <Link to="/auth" className="rounded-xl px-3 py-2 text-[14px] font-semibold hover:bg-black/[0.04]" style={{ color: '#344054' }}>Entrar</Link>
+            <Link to={SIGNUP} onClick={() => trackLead('topo')} className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white transition-transform hover:-translate-y-0.5" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
           </div>
+          <Burger open={menu} onClick={() => setMenu((m) => !m)} />
         </div>
         <AnimatePresence>
           {menu && (
@@ -443,6 +440,9 @@ export default function Landing() {
       </section>
 
       <SiteFooter />
+
+      {/* Atendimento com IA: botão redondo no canto inferior direito */}
+      <FestCoreChat where="landing" />
 
       {/* Aviso para rolar (celular, antes de rolar): no lugar onde depois aparece o botão fixo */}
       <AnimatePresence>

@@ -42,6 +42,8 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 /** Topo simples das páginas internas da apresentação. */
 export function SimpleHeader() {
   return (
+    <>
+    <FestCoreChat where="interno" />
     <header className="fixed inset-x-0 top-0 z-50 px-3 pt-2">
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between rounded-2xl bg-white/90 px-4 shadow-[0_8px_30px_-12px_rgba(16,24,40,0.18)] backdrop-blur-md sm:px-5"
            style={{ border: '1px solid rgba(16,24,40,0.06)' }}>
@@ -50,12 +52,12 @@ export function SimpleHeader() {
           <span className="text-[17px] font-extrabold tracking-tight">FestCore</span>
         </Link>
         <div className="flex items-center gap-1 sm:gap-2">
-          <FestCoreChat where="interno" compact />
           <Link to="/auth" className="rounded-xl px-3 py-2 text-[14px] font-semibold hover:bg-black/[0.04]" style={{ color: '#344054' }}>Entrar</Link>
           <Link to={SIGNUP} onClick={() => trackLead('topo-interno')} className="whitespace-nowrap rounded-xl px-4 py-2.5 text-[14px] font-bold text-white" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
         </div>
       </div>
     </header>
+    </>
   );
 }
 
