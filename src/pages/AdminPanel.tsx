@@ -16,6 +16,7 @@ import Marketing from './admin/hq/Marketing';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useTenant } from '@/contexts/TenantContext';
+import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import {
   LayoutDashboard, Map, Building2, CreditCard,
@@ -23,7 +24,7 @@ import {
   DollarSign, Plus, Trash2, ChevronDown,
   CheckCircle2, AlertTriangle, XCircle,
   Edit2, Eye, X, Save, ArrowLeft, BarChart3, MoreHorizontal, ChevronRight, Search, MapPin, Phone, Mail, Navigation, RefreshCw,
-  Home, Wallet, Target, Bot, Briefcase, Megaphone, MessageCircle, FlaskConical, Loader2,
+  Home, Wallet, Target, Bot, Briefcase, Megaphone, MessageCircle, FlaskConical, Loader2, ShieldCheck,
 } from 'lucide-react';
 import { FestCoreLogo } from '@/components/ui/fc-components';
 import { Sheet } from '@/components/kit/Sheet';
@@ -775,6 +776,52 @@ function AdminCompanies({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'paying' | 'trial' | 'off'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
+  const { user: me } = useAuth();
+
+  // Administrador geral: o dono da empresa ganha os mesmos acessos do painel admin (tabela platform_admins)
+  type Owner = { tenant_id: string; user_id: string; email: string; is_admin: boolean };
+  const [owners, setOwners] = useState<Record<string, Owner>>({});
+  const [ownersReady, setOwnersReady] = useState<'loading' | 'ok' | 'missing'>('loading');
+  const [adminBusy, setAdminBusy] = useState<string | null>(null);
+  const [confirmAdmin, setConfirmAdmin] = useState<{ tenant: Tenant; owner: Owner; make: boolean } | null>(null);
+  const loadOwners = async () => {
+    const { data, error } = await (supabase as any).rpc('admin_tenant_owners');
+    if (error) { setOwnersReady('missing'); return; }
+    const map: Record<string, Owner> = {};
+    for (const o of (data || []) as Owner[]) map[o.tenant_id] = o;
+    setOwners(map); setOwnersReady('ok');
+  };
+  useEffect(() => { loadOwners(); }, [tenants.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const applyAdmin = async () => {
+    if (!confirmAdmin) return;
+    const { tenant, make } = confirmAdmin;
+    setAdminBusy(tenant.id);
+    const { error } = await (supabase as any).rpc('admin_set_platform_admin', { p_tenant_id: tenant.id, p_make_admin: make });
+    setAdminBusy(null); setConfirmAdmin(null);
+    if (error) { toast.error(error.message || 'Não consegui mudar o acesso.'); return; }
+    toast.success(make ? `${tenant.name}: agora é administrador geral` : `${tenant.name}: acesso de administrador retirado`);
+    loadOwners();
+  };
+  const AdminToggle = ({ tenant, wide = false }: { tenant: Tenant; wide?: boolean }) => {
+    if (ownersReady !== 'ok') return null;
+    const owner = owners[tenant.id];
+    if (!owner) return wide ? <p className="text-[12px]" style={{ color: 'var(--fc-text-500)' }}>Sem dono com login para virar administrador.</p> : null;
+    const self = owner.user_id === me?.id;
+    const on = owner.is_admin;
+    return (
+      <button type="button" disabled={adminBusy === tenant.id || (on && self)}
+              onClick={() => setConfirmAdmin({ tenant, owner, make: !on })}
+              title={on && self ? 'Este é você: não dá para tirar o próprio acesso' : on ? 'Tirar acesso de administrador geral' : 'Dar acesso de administrador geral ao dono'}
+              aria-pressed={on}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl border font-bold transition disabled:opacity-60 ${wide ? 'h-11 w-full px-3 text-[13.5px]' : 'mt-1.5 h-8 w-full px-2 text-[11.5px]'}`}
+              style={on
+                ? { borderColor: 'transparent', background: 'color-mix(in oklab, var(--fc-primary) 14%, transparent)', color: 'var(--fc-primary)' }
+                : { borderColor: 'var(--fc-line)', background: 'var(--fc-surface)', color: 'var(--fc-text-500)' }}>
+        {adminBusy === tenant.id ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={wide ? 16 : 13} />}
+        {on ? (self ? 'Admin geral (você)' : 'Admin geral') : 'Tornar admin geral'}
+      </button>
+    );
+  };
 
   const situation = (t: Tenant): 'paying' | 'trial' | 'off' => {
     const exp = (t as any).plan_expires_at ? new Date((t as any).plan_expires_at).getTime() : null;
@@ -914,13 +961,16 @@ function AdminCompanies({
                         <span className="mt-0.5 block truncate text-[12px]" style={{ color: 'var(--fc-text-500)' }}>{detail(tenant)}</span>
                       </span>
                       <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-bold lg:hidden" style={{ background: conf.bg, color: conf.color }}>{conf.label}</span>
-                      <select value={tenant.plan_id ?? ''} onChange={(e) => handleAssignPlan(tenant.id, e.target.value)} disabled={assigningId === tenant.id}
-                              aria-label={`Plano de ${tenant.name}`}
-                              className="hidden h-10 rounded-xl border px-2 text-[13px] font-semibold outline-none lg:block"
-                              style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)', background: 'var(--fc-surface)' }}>
-                        <option value="">Sem plano</option>
-                        {plans.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
-                      </select>
+                      <div className="hidden min-w-0 lg:block">
+                        <select value={tenant.plan_id ?? ''} onChange={(e) => handleAssignPlan(tenant.id, e.target.value)} disabled={assigningId === tenant.id}
+                                aria-label={`Plano de ${tenant.name}`}
+                                className="h-10 w-full rounded-xl border px-2 text-[13px] font-semibold outline-none"
+                                style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)', background: 'var(--fc-surface)' }}>
+                          <option value="">Sem plano</option>
+                          {plans.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+                        </select>
+                        <AdminToggle tenant={tenant} />
+                      </div>
                       <button type="button" onClick={() => setOpenId(open ? null : tenant.id)} aria-label={open ? 'Fechar detalhes' : 'Ver detalhes'}
                               className="hidden h-10 w-10 place-items-center rounded-full hover:bg-black/[0.04] lg:grid">
                         <ChevronDown size={17} className="transition-transform" style={{ color: 'var(--fc-text-500)', transform: open ? 'rotate(180deg)' : undefined }} />
@@ -934,6 +984,7 @@ function AdminCompanies({
                               <p className="font-bold" style={{ color: 'var(--fc-text-900)' }}>{detail(tenant)}</p>
                               <p className="mt-1">Cadastro em {new Date(tenant.created_at).toLocaleDateString('pt-BR')}</p>
                               {tenant.email && <p className="mt-1 flex items-center gap-1.5 truncate"><Mail size={13} /> {tenant.email}</p>}
+                              {owners[tenant.id] && <p className="mt-1 flex items-center gap-1.5 truncate"><ShieldCheck size={13} /> Login do dono: {owners[tenant.id].email}{owners[tenant.id].is_admin ? ' · administrador geral' : ''}</p>}
                               {tenant.phone && <p className="mt-1 flex items-center gap-1.5"><Phone size={13} /> {tenant.phone}</p>}
                             </div>
                             <label className="block lg:hidden">
@@ -943,6 +994,7 @@ function AdminCompanies({
                                 <option value="">Sem plano</option>
                                 {plans.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
                               </select>
+                              <span className="mt-2 block"><AdminToggle tenant={tenant} wide /></span>
                             </label>
                             <div className="flex flex-wrap gap-2 lg:col-start-3">
                               <a href={`/${tenant.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold" style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-700)' }}>
@@ -971,6 +1023,36 @@ function AdminCompanies({
       </section>
 
       <OrphanAccounts refreshKey={tenants.length} />
+
+      {confirmAdmin && createPortal((
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="fc-admin-geral-t"
+             style={{ background: 'rgba(15,17,23,0.6)', backdropFilter: 'blur(6px)' }} onClick={() => !adminBusy && setConfirmAdmin(null)}>
+          <div className="w-full max-w-sm rounded-3xl p-7" style={{ background: 'var(--fc-surface)', boxShadow: '0 25px 60px rgba(0,0,0,0.2)' }} onClick={(e) => e.stopPropagation()}>
+            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl" style={{ background: 'color-mix(in oklab, var(--fc-primary) 12%, transparent)' }}>
+              <ShieldCheck size={26} style={{ color: 'var(--fc-primary)' }} />
+            </div>
+            <h3 id="fc-admin-geral-t" className="mb-1 text-center text-lg font-extrabold" style={{ color: 'var(--fc-text-900)' }}>
+              {confirmAdmin.make ? 'Tornar administrador geral?' : 'Tirar acesso de administrador?'}
+            </h3>
+            <p className="mb-2 text-center text-sm" style={{ color: 'var(--fc-text-500)' }}>
+              {confirmAdmin.make
+                ? <>O login <strong>{confirmAdmin.owner.email}</strong> ({confirmAdmin.tenant.name}) vai ter os mesmos acessos que você: todas as empresas, planos, financeiro, Central do CEO, agentes e configurações, inclusive excluir empresas.</>
+                : <>O login <strong>{confirmAdmin.owner.email}</strong> volta a ver só a própria empresa ({confirmAdmin.tenant.name}).</>}
+            </p>
+            {confirmAdmin.make && <p className="mb-6 text-center text-[12.5px]" style={{ color: 'var(--fc-text-500)' }}>Dê só para quem você confia, como um sócio. Dá para tirar depois aqui mesmo.</p>}
+            {!confirmAdmin.make && <div className="mb-6" />}
+            <div className="flex gap-3">
+              <button type="button" onClick={() => setConfirmAdmin(null)} disabled={!!adminBusy}
+                      className="flex-1 rounded-xl border py-3 text-sm font-semibold" style={{ borderColor: 'var(--fc-line)', color: 'var(--fc-text-500)' }}>Cancelar</button>
+              <button type="button" onClick={applyAdmin} disabled={!!adminBusy}
+                      className="flex-1 rounded-xl py-3 text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-50"
+                      style={{ background: confirmAdmin.make ? 'var(--fc-primary)' : 'linear-gradient(135deg, #E11D48, #BE123C)' }}>
+                {adminBusy ? 'Salvando…' : confirmAdmin.make ? 'Sim, dar acesso' : 'Sim, tirar acesso'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ), document.body)}
 
       {confirmDelete && createPortal((
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4"
