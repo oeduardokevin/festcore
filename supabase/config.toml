@@ -44,3 +44,6 @@ verify_jwt = false
 
 [functions.hq-places]
 verify_jwt = false
+
+[functions.site-chat]
+verify_jwt = false

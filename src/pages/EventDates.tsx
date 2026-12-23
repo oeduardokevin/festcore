@@ -20,6 +20,7 @@ import { track } from "@/lib/track";
 import { captureUtmParams, getUtmForDb } from "@/lib/utmTracker";
 import { SiteFooter, SiteLoading, readSiteLook, saveSiteLook, useFontReady } from "@/components/site/PublicShell";
 import { PublicNotFound } from "@/components/public/PublicNotFound";
+import { SiteChat, SiteChatButton } from "@/components/site/SiteChat";
 import { designVars, ensureFont, normalizeDesign, publishedDesign, type BlockId, type SiteDesign } from "@/lib/siteDesign";
 import {
   DAY_PRICE_LABELS, formatBRL, formatEventDays, normalizeGallery, normalizePublicSite, priceForDate, specialFor, holidayFor, packageAt, tenantWhatsapp,
@@ -203,6 +204,7 @@ export default function EventDates() {
   const name = publicTenant?.name || previewInfo?.name || "Espaço para eventos";
   const logo = publicTenant?.logo_url || previewInfo?.logo_url || null;
   const whatsapp = publicTenant ? tenantWhatsapp(publicTenant) : "";
+  const [chatOpen, setChatOpen] = useState(false);
   const gallery = normalizeGallery(settings);
   const eventDays = site.event_days;
   const address = [publicTenant?.street && `${publicTenant.street}${publicTenant.number ? `, ${publicTenant.number}` : ""}`, publicTenant?.neighborhood, publicTenant?.city && `${publicTenant.city}${publicTenant.state ? ` - ${publicTenant.state}` : ""}`].filter(Boolean).join(" · ");
@@ -486,18 +488,23 @@ export default function EventDates() {
           {logo && <img src={logo} alt="" className="h-10 w-10 rounded-xl object-cover ring-1 ring-black/5" />}
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-extrabold" style={{ color: "var(--sp)", fontFamily: "var(--sfont)" }}>{name}</p>
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-stone-400">Reserve sua data</p>
+            <p className="truncate text-[10.5px] font-semibold uppercase tracking-[0.12em] text-stone-400">Reserve sua data</p>
           </div>
+          {tenantSlug && <SiteChatButton onClick={() => setChatOpen(true)} />}
           {whatsapp && design.whatsapp_button && (
             <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(date ? `Olá! Estou vendo a data ${format(date, "dd/MM/yyyy")} no site e tenho uma dúvida.` : "Olá! Vi o site e tenho uma dúvida sobre o espaço.")}`}
-               target="_blank" rel="noopener noreferrer"
-               className="flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-bold shadow-sm"
+               target="_blank" rel="noopener noreferrer" aria-label="Mensagem no WhatsApp"
+               className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 text-[13.5px] font-bold shadow-sm sm:px-3.5"
                style={{ background: "var(--sp)", color: "var(--sp-on)" }}>
-              <MessageCircle className="h-4 w-4" /> Mensagem
+              <MessageCircle className="h-4 w-4" /> <span className="hidden sm:inline">Mensagem</span>
             </a>
           )}
         </div>
       </header>
+      {tenantSlug && (
+        <SiteChat open={chatOpen} onClose={() => setChatOpen(false)} slug={tenantSlug} name={name} logo={logo} whatsapp={whatsapp}
+                  onAgenda={() => go("data")} onVisit={scheduleVisit} />
+      )}
 
       <main className={`mx-auto max-w-md px-4 pt-5 lg:max-w-6xl lg:px-8 lg:pt-8 ${step === "data" ? "pb-16" : "pb-32"}`}>
         <StepDashes current={idx} />
