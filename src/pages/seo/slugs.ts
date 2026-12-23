@@ -29,4 +29,4 @@ export const SEO_LINKS = [
   { slug: 'modelo-de-regras-para-salao-de-festas', menu: 'Modelo de regras', group: 'ferramenta' },
 ] as const;
 
-export const SEO_SLUGS: string[] = ['guias', ...SEO_LINKS.map((l) => l.slug)];
+export const SEO_SLUGS: string[] = ['guias', 'cidades', ...SEO_LINKS.map((l) => l.slug)];

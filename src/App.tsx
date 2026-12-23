@@ -65,6 +65,7 @@ const Plans = lazy(() => import("@/pages/Plans"));
 const SegmentPage = lazy(() => import("@/pages/landing/SegmentPage"));
 const SeoPage = lazy(() => import("@/pages/seo/SeoPage"));
 const GuidesHub = lazy(() => import("@/pages/seo/SeoPage").then((m) => ({ default: m.GuidesHub })));
+const CitiesHub = lazy(() => import("@/pages/seo/SeoPage").then((m) => ({ default: m.CitiesHub })));
 const SecurityPage = lazy(() => import("@/pages/landing/SecurityPage"));
 const LegalPage = lazy(() => import("@/pages/legal/LegalPage"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
@@ -173,6 +174,7 @@ function SiteRoutes() {
         <Route path="/para/:segmento" element={<SegmentPage />} />
         {SEO_LINKS.map(({ slug }) => <Route key={slug} path={`/${slug}`} element={<SeoPage slug={slug} />} />)}
         <Route path="/guias" element={<GuidesHub />} />
+        <Route path="/cidades" element={<CitiesHub />} />
         <Route path="/seguranca" element={<SecurityPage />} />
         {/* Sistema: vai para app.festcore.com.br */}
         {["/auth", "/cadastro", "/convite/:token", "/redefinir-senha", "/admin", "/admin/*"].map((p) => <Route key={p} path={p} element={<CrossHost to="app" />} />)}
@@ -417,6 +419,7 @@ function AppRoutes() {
         <Route path="/para/:segmento" element={<SegmentPage />} />
         {SEO_LINKS.map(({ slug }) => <Route key={slug} path={`/${slug}`} element={<SeoPage slug={slug} />} />)}
         <Route path="/guias" element={<GuidesHub />} />
+        <Route path="/cidades" element={<CitiesHub />} />
         <Route path="/seguranca" element={<SecurityPage />} />
         <Route path="/sign" element={<SignContract />} />
         <Route path="/assinar/:slug" element={<SignContract />} />

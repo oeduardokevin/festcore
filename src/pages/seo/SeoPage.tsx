@@ -177,7 +177,46 @@ export function GuidesHub() {
               </div>
             );
           })}
+          {SEO_PAGES.some((p) => p.group === 'cidade') && (
+            <p className="mt-10 text-[15px]" style={{ color: '#475467' }}>Procura a sua cidade? <Link to="/cidades" className="font-bold underline-offset-2 hover:underline" style={{ color: '#5B50F0' }}>Veja as páginas por cidade</Link>.</p>
+          )}
           <div className="mt-12 flex justify-center"><CTA where="seo-guias" /></div>
+        </div>
+      </section>
+      <SiteFooter />
+    </div>
+  );
+}
+
+/** festcore.com.br/cidades: índice das páginas de cidade (elas não aparecem no menu nem no rodapé). */
+export function CitiesHub() {
+  const cities = SEO_PAGES.filter((p) => p.group === 'cidade');
+  const ufs = [...new Set(cities.map((c) => c.uf || ''))].sort();
+  useEffect(() => {
+    setHead('FestCore nas cidades do Brasil | Sistema para salão de festas', 'Sistema e site de reservas para salões de festas, chácaras e espaços de eventos nas cidades do Brasil. Veja a página da sua cidade.', `${SITE_ORIGIN}/cidades`);
+    track('pagina', 'seo-cidades');
+    window.scrollTo({ top: 0 });
+  }, []);
+  return (
+    <div className="relative overflow-x-clip" style={{ background: '#FBFAFF', color: '#101828' }}>
+      <SimpleHeader />
+      <section className="px-5 pb-14 pt-24 sm:pt-32">
+        <div className="mx-auto max-w-5xl">
+          <Eyebrow>Cidades</Eyebrow>
+          <h1 className="mt-3 text-[32px] font-extrabold leading-[1.08] tracking-tight sm:text-[46px]">FestCore para espaços de festas em todo o Brasil</h1>
+          <p className="mt-4 max-w-2xl text-[16px] leading-relaxed sm:text-[18px]" style={{ color: '#475467' }}>O FestCore funciona em qualquer cidade. Nestas páginas você encontra informações para quem aluga espaço de festas em cada região.</p>
+          {cities.length === 0 && <p className="mt-8 text-[15px]" style={{ color: '#667085' }}>As páginas por cidade estão sendo preparadas.</p>}
+          {ufs.map((uf) => (
+            <div key={uf} className="mt-8">
+              <h2 className="text-[20px] font-extrabold tracking-tight">{uf}</h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {cities.filter((c) => c.uf === uf).sort((a, b) => (a.city || '').localeCompare(b.city || '', 'pt-BR')).map((c) => (
+                  <Link key={c.slug} to={`/${c.slug}`} className="rounded-full bg-white px-4 py-2 text-[14px] font-bold transition-colors hover:border-[#5B50F0]" style={{ border: '1px solid #EAECF0', color: '#344054' }}>{c.city}</Link>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="mt-12 flex justify-center"><CTA where="seo-cidades" /></div>
         </div>
       </section>
       <SiteFooter />

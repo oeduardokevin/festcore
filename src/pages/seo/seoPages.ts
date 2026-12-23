@@ -6,7 +6,10 @@ export interface SeoSection { h2: string; p?: string[]; list?: string[] }
 export interface SeoFaq { q: string; a: string }
 export interface SeoPageData {
   slug: string;
-  group: 'espaco' | 'recurso' | 'guia' | 'ferramenta';
+  group: 'espaco' | 'recurso' | 'guia' | 'ferramenta' | 'cidade';
+  /** Só páginas de cidade: nome da cidade e sigla do estado. */
+  city?: string;
+  uf?: string;
   tool?: 'calculadora' | 'contrato' | 'regras';
   menu: string;
   metaTitle: string;

@@ -9,6 +9,7 @@ const pages = JSON.parse(readFileSync(join(root, 'src/pages/seo/seo-pages.json')
 const seen = new Set();
 for (const p of pages) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.slug)) throw new Error(`slug inválido: ${p.slug}`);
+  if (p.group === 'cidade' && (!p.city || !/^[A-Z]{2}$/.test(p.uf || ''))) throw new Error(`${p.slug}: página de cidade precisa de city e uf`);
   if (seen.has(p.slug)) throw new Error(`slug repetido: ${p.slug}`);
   seen.add(p.slug);
 }
@@ -19,11 +20,11 @@ writeFileSync(join(root, 'src/pages/seo/slugs.ts'),
   `// Gerado por scripts/sync-seo-routes.mjs a partir do seo-pages.json. Não edite à mão.\n`
   + `// Endereços das páginas de SEO (festcore.com.br/<slug>); também ficam reservados para nenhum espaço usar.\n`
   + `export const SEO_LINKS = [\n${pages.map((p) => `  { slug: ${q(p.slug)}, menu: ${q(p.menu)}, group: ${q(p.group)} },`).join('\n')}\n] as const;\n\n`
-  + `export const SEO_SLUGS: string[] = ['guias', ...SEO_LINKS.map((l) => l.slug)];\n`);
+  + `export const SEO_SLUGS: string[] = ['guias', 'cidades', ...SEO_LINKS.map((l) => l.slug)];\n`);
 
 const vf = join(root, 'vercel.json');
 const v = JSON.parse(readFileSync(vf, 'utf8'));
-const rule = { source: `/:page(guias|${pages.map((p) => p.slug).join('|')})`, destination: '/:page/index.html' };
+const rule = { source: `/:page(guias|cidades|${pages.map((p) => p.slug).join('|')})`, destination: '/:page/index.html' };
 v.rewrites = [rule, ...v.rewrites.filter((r) => !r.source.startsWith('/:page('))];
 writeFileSync(vf, JSON.stringify(v, null, 2) + '\n');
 console.log(`SEO: ${pages.length} páginas sincronizadas (slugs.ts e vercel.json).`);
