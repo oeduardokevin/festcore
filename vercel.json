@@ -1,8 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/(sistema-para-salao-de-festas|sistema-para-espaco-de-eventos|sistema-para-buffet-infantil|sistema-para-chacara-e-sitio-de-eventos|sistema-para-casa-de-festas|sistema-para-espaco-de-casamento|agenda-online-para-salao-de-festas|sistema-de-reservas-para-espaco-de-festas|contrato-de-locacao-de-salao-de-festas|controle-financeiro-para-salao-de-festas|crm-para-salao-de-festas|site-para-salao-de-festas|como-aumentar-as-reservas-do-salao-de-festas)/?",
-      "destination": "/$1/index.html"
+      "source": "/:page(sistema-para-salao-de-festas|sistema-para-espaco-de-eventos|sistema-para-buffet-infantil|sistema-para-chacara-e-sitio-de-eventos|sistema-para-casa-de-festas|sistema-para-espaco-de-casamento|agenda-online-para-salao-de-festas|sistema-de-reservas-para-espaco-de-festas|contrato-de-locacao-de-salao-de-festas|controle-financeiro-para-salao-de-festas|crm-para-salao-de-festas|site-para-salao-de-festas|como-aumentar-as-reservas-do-salao-de-festas)",
+      "destination": "/:page/index.html"
     },
     {
       "source": "/((?!assets/).*)",
