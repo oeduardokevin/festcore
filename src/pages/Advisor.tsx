@@ -67,7 +67,7 @@ function AdvisorLocked() {
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full" style={{ background: '#FFFAEB', color: '#B54708' }}><Lock size={19} /></span>
         <div className="flex-1">
           <p className="text-[15px] font-bold" style={{ color: 'var(--fc-text-900)' }}>Disponível no plano Elite</p>
-          <p className="text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Junto com suporte prioritário e até 15 usuários.</p>
+          <p className="text-[13.5px]" style={{ color: 'var(--fc-text-500)' }}>Junto com suporte prioritário e você + 10 colaboradores.</p>
         </div>
         <button type="button" onClick={() => navigate(`/${slug}/settings?tab=plan`)} className="h-12 w-full rounded-full px-6 text-[15px] font-bold text-white sm:w-auto" style={{ background: 'var(--fc-primary)' }}>Ver o plano Elite</button>
       </div>

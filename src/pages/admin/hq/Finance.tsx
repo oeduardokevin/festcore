@@ -151,7 +151,7 @@ function Summary({ m, prev, onSaved }: { m: HqMetrics | null; prev: HqMetrics | 
           <ul className="mt-3 grid gap-2 text-[14px]" style={{ color: 'var(--fc-text-700)' }}>
             <li className="rounded-xl p-3" style={{ background: 'var(--fc-bg)' }}><b style={{ color: 'var(--fc-text-900)' }}>Quanto custa manter o FestCore?</b><br />{o.expenses ? <>Despesas do período: <Money v={o.expenses} cents /> (fixas <Money v={o.fixed} />, variáveis <Money v={o.variable} />).</> : 'Lance as despesas para responder.'}</li>
             <li className="rounded-xl p-3" style={{ background: 'var(--fc-bg)' }}><b style={{ color: 'var(--fc-text-900)' }}>Custo médio por cliente</b><br />{m.customers.paying && o.expenses ? <><Money v={o.expenses / m.customers.paying} cents /> por cliente pagante no período.</> : 'Precisa de clientes pagantes e despesas lançadas.'}</li>
-            <li className="rounded-xl p-3" style={{ background: 'var(--fc-bg)' }}><b style={{ color: 'var(--fc-text-900)' }}>Quantos clientes para R$ 20 mil de MRR?</b><br />{need20k ? <>{need20k} clientes com o ticket médio atual de <Money v={r.arpu} cents />.</> : <>Sem ticket médio real ainda. Com o ticket hipotético de R$ 109: {Math.ceil(20000 / 109)} clientes (hipótese).</>}</li>
+            <li className="rounded-xl p-3" style={{ background: 'var(--fc-bg)' }}><b style={{ color: 'var(--fc-text-900)' }}>Quantos clientes para R$ 20 mil de MRR?</b><br />{need20k ? <>{need20k} clientes com o ticket médio atual de <Money v={r.arpu} cents />.</> : <>Sem ticket médio real ainda. Com o ticket hipotético de R$ 149: {Math.ceil(20000 / 149)} clientes (hipótese).</>}</li>
           </ul>
         </section>
         <section className="fc-tile">
@@ -527,7 +527,7 @@ function Simulator() {
       const last3 = m.series.slice(-4, -1);
       const avgCosts = last3.length ? last3.reduce((s, x) => s + Number(x.expenses), 0) / last3.length : 0;
       const avgNew = last3.length ? last3.reduce((s, x) => s + Number(x.new_paying), 0) / last3.length : 0;
-      setV((cur) => ({ ...cur, arpu: m.revenue.arpu != null ? String(m.revenue.arpu) : '109', costs: String(Math.round(avgCosts || m.operation.expenses)), newPerMonth: avgNew ? String(Math.round(avgNew * 10) / 10) : cur.newPerMonth, churnPct: m.retention.churn_rate != null && m.retention.churn_rate > 0 ? String(m.retention.churn_rate) : cur.churnPct }));
+      setV((cur) => ({ ...cur, arpu: m.revenue.arpu != null ? String(m.revenue.arpu) : '149', costs: String(Math.round(avgCosts || m.operation.expenses)), newPerMonth: avgNew ? String(Math.round(avgNew * 10) / 10) : cur.newPerMonth, churnPct: m.retention.churn_rate != null && m.retention.churn_rate > 0 ? String(m.retention.churn_rate) : cur.churnPct }));
     }).catch(() => undefined);
   }, []);
   const n = (s: string) => Number(String(s).replace(',', '.')) || 0;
@@ -538,7 +538,7 @@ function Simulator() {
     <>
       <section className="rounded-2xl px-4 py-3 text-[13.5px] font-medium" style={{ background: TONES.info.bg, color: TONES.info.fg }}>
         Simulação: parte dos números reais de hoje ({base?.customers.paying ?? 0} pagantes, caixa {base?.cash.balance != null ? brlFmt(base.cash.balance) : 'não informado'}) e aplica as premissas abaixo. Não é previsão garantida.
-        {!arpuIsReal && ' Sem ticket médio real ainda: o ticket inicial é a hipótese de R$ 109.'}
+        {!arpuIsReal && ' Sem ticket médio real ainda: o ticket inicial é a hipótese de R$ 149.'}
       </section>
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <section className="fc-tile grid content-start gap-3">

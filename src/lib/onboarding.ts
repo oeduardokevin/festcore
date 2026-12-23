@@ -34,13 +34,13 @@ export const PLAN_UNLOCKS: Record<PlanKey, { title: string; text: string; to: st
   impulso: [
     { title: 'Orçamentos', text: 'Propostas com link para o cliente aprovar.', to: '/budgets' },
     { title: 'Relatórios em PDF', text: 'O resultado do mês pronto em 1 clique.', to: '/reports' },
-    { title: 'Equipe com até 5 usuários', text: 'Coloque seus funcionários no sistema.', to: '/settings?tab=team' },
+    { title: 'Equipe: você + 5 colaboradores', text: 'Coloque seus funcionários no sistema.', to: '/settings?tab=team' },
     { title: 'Site sem a marca FestCore', text: 'Só a marca do seu espaço para o cliente.', to: '/settings?tab=branding' },
   ],
   elite: [
     { title: 'Consultor financeiro com IA', text: 'Pergunte sobre o caixa, a agenda e os clientes.', to: '/financial-ai' },
     { title: 'Suporte prioritário', text: 'Sua mensagem é atendida primeiro.', to: '/dashboard' },
-    { title: 'Até 15 usuários', text: 'A equipe toda no sistema.', to: '/settings?tab=team' },
+    { title: 'Você + 10 colaboradores', text: 'A equipe toda no sistema.', to: '/settings?tab=team' },
   ],
 };
 
