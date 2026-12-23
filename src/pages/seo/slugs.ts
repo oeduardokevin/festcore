@@ -27,6 +27,7 @@ export const SEO_LINKS = [
   { slug: 'calculadora-valor-da-diaria-salao-de-festas', menu: 'Calculadora da diária', group: 'ferramenta' },
   { slug: 'gerador-de-contrato-de-salao-de-festas', menu: 'Gerador de contrato', group: 'ferramenta' },
   { slug: 'modelo-de-regras-para-salao-de-festas', menu: 'Modelo de regras', group: 'ferramenta' },
+  { slug: 'como-abrir-um-buffet-infantil', menu: 'Como abrir um buffet infantil', group: 'guia' },
 ] as const;
 
 export const SEO_SLUGS: string[] = ['guias', 'cidades', ...SEO_LINKS.map((l) => l.slug)];

@@ -1684,5 +1684,96 @@
       "checklist-de-vistoria-do-salao-de-festas",
       "caucao-no-aluguel-de-salao-de-festas"
     ]
+  },
+  {
+    "slug": "como-abrir-um-buffet-infantil",
+    "group": "guia",
+    "menu": "Como abrir um buffet infantil",
+    "metaTitle": "Como abrir um buffet infantil: passo a passo para começar",
+    "metaDesc": "Como abrir um buffet infantil: modelo de negócio, licenças, estrutura segura para crianças, cardápio, equipe, pacotes, contrato e organização das festas.",
+    "eyebrow": "Guia",
+    "h1": "Como abrir um buffet infantil: passo a passo para começar",
+    "lead": "Um buffet infantil é mais do que um salão com brinquedos: ele junta espaço, comida, equipe e cuidado com crianças na mesma festa. Por isso pede mais planejamento do que alugar só o espaço. Este guia mostra o que decidir antes de abrir e como se organizar para as primeiras festas.",
+    "sections": [
+      {
+        "h2": "1. Decida que tipo de buffet você vai ser",
+        "p": [
+          "Antes de comprar qualquer brinquedo, defina o que você vai vender. Essa escolha muda as licenças, a equipe e o investimento."
+        ],
+        "list": [
+          "Só o espaço: os pais trazem comida e decoração, e você aluga o salão com os brinquedos.",
+          "Espaço com buffet: você entrega comida, bebida e equipe, e os pais cuidam da decoração.",
+          "Festa completa: espaço, comida, equipe, decoração e recreação no mesmo pacote.",
+          "Começar só com o espaço e ir acrescentando serviços é um caminho comum para testar a procura com menos risco."
+        ]
+      },
+      {
+        "h2": "2. Licenças: confirme antes de investir",
+        "p": [
+          "Quem serve comida costuma ter exigências a mais do que quem só aluga o espaço, como as regras da vigilância sanitária para a cozinha. Também podem entrar alvará de funcionamento, uso do solo e a vistoria do Corpo de Bombeiros, conforme o tamanho do lugar.",
+          "As regras mudam de uma cidade para outra. Procure a prefeitura e um contador antes de assinar o aluguel do imóvel ou começar a obra: um imóvel que não pode ter essa atividade vira um prejuízo difícil de desfazer."
+        ]
+      },
+      {
+        "h2": "3. Estrutura pensada para crianças",
+        "p": [
+          "Os pais escolhem o buffet em que se sentem tranquilos deixando os filhos brincar. Segurança vende mais do que a quantidade de brinquedos."
+        ],
+        "list": [
+          "Brinquedos comprados de fornecedores que informem certificação e instruções de uso e manutenção.",
+          "Piso, cantos e tomadas protegidos na área de brincar.",
+          "Área dos brinquedos à vista dos adultos e separada da cozinha.",
+          "Banheiros que atendam crianças e adultos.",
+          "Espaço para os pais sentarem com conforto, porque são eles que voltam a contratar."
+        ]
+      },
+      {
+        "h2": "4. Cardápio e fornecedores",
+        "p": [
+          "Comece com um cardápio curto que a sua cozinha consiga repetir bem em toda festa. Salgados, bolo e doces são o básico em festa infantil; opções para crianças com restrição alimentar ajudam a fechar com famílias que precisam disso.",
+          "Se for terceirizar comida, bolo ou recreação, combine por escrito o que cada fornecedor entrega, os horários e quem responde se algo der errado. Para o cliente, quem responde é o buffet."
+        ]
+      },
+      {
+        "h2": "5. Equipe para o dia da festa",
+        "p": [
+          "Um buffet infantil precisa de gente em várias frentes ao mesmo tempo: cozinha, salão, recreação e alguém que cuide dos pais e do horário. Monitores para os brinquedos são parte importante da segurança. Defina quantas pessoas cada pacote exige e inclua esse custo no preço desde o início. Para a parte de contratação, converse com o seu contador."
+        ]
+      },
+      {
+        "h2": "6. Pacotes, preço e contrato",
+        "p": [
+          "Monte poucos pacotes, com o número de convidados, a duração, o cardápio e o que está incluído bem claros, e deixe os adicionais separados. O preço precisa cobrir comida, equipe, desgaste dos brinquedos, contas e lucro, e o sábado costuma valer mais que os outros dias.",
+          "O contrato deve trazer o pacote escolhido, o número de crianças e adultos, o horário, o valor do convidado extra, o sinal e as regras de cancelamento. Escreva uma vez e use em todas as festas."
+        ]
+      },
+      {
+        "h2": "7. Organize as festas desde o primeiro dia",
+        "p": [
+          "Buffet infantil vive de fins de semana disputados. Anotar reservas em caderno e conversas soltas de WhatsApp é o caminho mais curto para prometer a mesma data a duas famílias.",
+          "Com o FestCore, o seu buffet tem um site com as datas livres e os pacotes, os pais marcam a visita, aprovam o orçamento pelo link, assinam o contrato pelo celular e pagam o sinal no Pix. A festa entra na agenda com o saldo a receber, e o histórico de cada família fica guardado para oferecer o aniversário do ano seguinte."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Qual a diferença entre abrir um buffet infantil e um salão de festas?",
+        "a": "O salão de festas normalmente aluga só o espaço. O buffet infantil costuma entregar também comida, equipe e recreação, o que pede mais licenças, mais pessoas no dia e um cuidado maior com a segurança das crianças."
+      },
+      {
+        "q": "Buffet infantil pode ser MEI?",
+        "a": "Depende das atividades que você vai exercer e do faturamento. Confirme com um contador qual é o enquadramento certo para o seu caso antes de abrir."
+      },
+      {
+        "q": "Dá para começar só alugando o espaço?",
+        "a": "Dá. Muitos começam alugando o espaço com os brinquedos e acrescentam comida e equipe quando a procura e a estrutura permitem."
+      }
+    ],
+    "related": [
+      "sistema-para-buffet-infantil",
+      "como-montar-um-salao-de-festas",
+      "quanto-cobrar-pelo-aluguel-de-salao-de-festas",
+      "contrato-de-locacao-de-salao-de-festas"
+    ]
   }
 ]

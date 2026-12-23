@@ -31,3 +31,4 @@ Páginas novas entram no fim da lista. O sitemap (https://festcore.com.br/sitema
 - [ ] https://festcore.com.br/gerador-de-contrato-de-salao-de-festas
 - [ ] https://festcore.com.br/modelo-de-regras-para-salao-de-festas
 - [ ] https://festcore.com.br/guias
+- [ ] https://festcore.com.br/como-abrir-um-buffet-infantil

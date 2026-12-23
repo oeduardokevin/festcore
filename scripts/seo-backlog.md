@@ -11,8 +11,8 @@ Regras (diretrizes do Google sobre conteúdo útil e conteúdo em escala):
 - Título até ~60 caracteres; descrição até 160; 4 a 7 seções; 1 a 3 perguntas frequentes; 4 links internos que existam.
 
 ## Guias (gestão do espaço)
-- [ ] como-abrir-um-espaco-de-eventos — "como abrir espaço de eventos"
-- [ ] como-abrir-um-buffet-infantil — "como abrir buffet infantil"
+- [-] como-abrir-um-espaco-de-eventos — "como abrir espaço de eventos" (já coberto por como-montar-um-salao-de-festas)
+- [x] 2026-12-23 como-abrir-um-buffet-infantil — "como abrir buffet infantil"
 - [ ] como-alugar-chacara-para-eventos — "como alugar minha chácara para festas"
 - [ ] quanto-cobrar-aluguel-de-chacara-para-festa — "quanto cobrar aluguel chácara"
 - [ ] quanto-custa-montar-um-salao-de-festas — "quanto custa montar salão de festas" (sem inventar valores; mostrar como orçar)
