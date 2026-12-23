@@ -8,6 +8,7 @@ import { PLATFORM } from '@/lib/legal';
 import { SEGMENTS } from './segments';
 import { SEO_LINKS } from '@/pages/seo/slugs';
 import { PoweredByFestCore } from '@/components/site/PublicShell';
+import { FestCoreChat } from '@/components/site/FestCoreChat';
 
 export const SIGNUP = '/cadastro';
 export const EASE = [0.22, 1, 0.36, 1] as const;
@@ -49,8 +50,9 @@ export function SimpleHeader() {
           <span className="text-[17px] font-extrabold tracking-tight">FestCore</span>
         </Link>
         <div className="flex items-center gap-1 sm:gap-2">
+          <FestCoreChat where="interno" compact />
           <Link to="/auth" className="rounded-xl px-3 py-2 text-[14px] font-semibold hover:bg-black/[0.04]" style={{ color: '#344054' }}>Entrar</Link>
-          <Link to={SIGNUP} onClick={() => trackLead('topo-interno')} className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
+          <Link to={SIGNUP} onClick={() => trackLead('topo-interno')} className="whitespace-nowrap rounded-xl px-4 py-2.5 text-[14px] font-bold text-white" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
         </div>
       </div>
     </header>

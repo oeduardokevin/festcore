@@ -14,6 +14,7 @@ import { trackLead } from '@/lib/tracking';
 import { CTA, EASE, Eyebrow, Reveal, SIGNUP, SiteFooter } from './shared';
 import { SEGMENTS } from './segments';
 import { CustomerStrip, Testimonials, TESTIMONIALS } from './SocialProof';
+import { FestCoreChat } from '@/components/site/FestCoreChat';
 
 
 
@@ -174,11 +175,14 @@ export default function Landing() {
               </a>
             ))}
           </nav>
-          <div className="hidden items-center gap-2 md:flex">
-            <Link to="/auth" className="rounded-xl px-3 py-2 text-[14px] font-semibold hover:bg-black/[0.04]" style={{ color: '#344054' }}>Entrar</Link>
-            <Link to={SIGNUP} onClick={() => trackLead('topo')} className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white transition-transform hover:-translate-y-0.5" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
+          <div className="flex items-center gap-2">
+            <FestCoreChat where="topo" />
+            <div className="hidden items-center gap-2 md:flex">
+              <Link to="/auth" className="rounded-xl px-3 py-2 text-[14px] font-semibold hover:bg-black/[0.04]" style={{ color: '#344054' }}>Entrar</Link>
+              <Link to={SIGNUP} onClick={() => trackLead('topo')} className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white transition-transform hover:-translate-y-0.5" style={{ background: 'linear-gradient(135deg, #5B50F0, #7A5AF8)' }}>Testar grátis</Link>
+            </div>
+            <Burger open={menu} onClick={() => setMenu((m) => !m)} />
           </div>
-          <Burger open={menu} onClick={() => setMenu((m) => !m)} />
         </div>
         <AnimatePresence>
           {menu && (

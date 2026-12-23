@@ -129,7 +129,7 @@ export const COMPARISON: { group: string; rows: { label: string; hint?: string; 
     rows: [
       { label: 'Agenda de eventos e visitas', values: [true, true, true] },
       { label: 'Bloquear datas (manutenção, uso próprio)', values: [true, true, true] },
-      { label: 'Usuários', values: ['2', '5', '15'] },
+      { label: 'Usuários', values: ['2', '6', '11'] },
       { label: 'Funcionários e pagamentos', hint: 'Em breve', values: [false, true, true] },
     ],
   },

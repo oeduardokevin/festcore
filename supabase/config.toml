@@ -47,3 +47,6 @@ verify_jwt = false
 
 [functions.site-chat]
 verify_jwt = false
+
+[functions.festcore-chat]
+verify_jwt = false

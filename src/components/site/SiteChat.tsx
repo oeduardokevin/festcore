@@ -1,7 +1,7 @@
 // Atendimento com IA no site público do espaço: botão no topo abre o chat.
 // A IA conhece os dados do espaço (valores, dias, horários, regras, o que inclui) e ensina a usar o site.
 // Quando não sabe, mostra o botão para falar no WhatsApp do espaço. "Encerrar atendimento" limpa a conversa.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CalendarCheck, Loader2, MessageCircle, Send, Sparkles, X, MapPin } from "lucide-react";
 import { track } from "@/lib/track";
@@ -9,7 +9,7 @@ import { track } from "@/lib/track";
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-type Msg = { role: "user" | "assistant"; content: string; go?: "agenda" | "visita" | "whatsapp" | null; unsure?: boolean };
+type Msg = { role: "user" | "assistant"; content: string; go?: string | null; unsure?: boolean };
 
 const SUGGESTIONS = ["Quais são os valores?", "O que está incluso?", "Como faço para reservar?", "Quais são as regras do espaço?"];
 
@@ -24,9 +24,13 @@ export function SiteChatButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function SiteChat({ open, onClose, slug, name, logo, whatsapp, onAgenda, onVisit }: {
+export function SiteChat({ open, onClose, slug, name, logo, whatsapp, onAgenda, onVisit, endpoint = "site-chat", greeting, suggestions = SUGGESTIONS, note, waText, unsureText, renderAction }: {
   open: boolean; onClose: () => void; slug: string; name: string; logo: string | null; whatsapp: string;
-  onAgenda: () => void; onVisit: () => void;
+  onAgenda?: () => void; onVisit?: () => void;
+  /** Para reaproveitar o chat fora do site do espaço (ex.: apresentação do FestCore). */
+  endpoint?: string; greeting?: ReactNode; suggestions?: string[]; note?: string; waText?: string; unsureText?: string;
+  /** Botões de ação próprios para outros valores de "go". */
+  renderAction?: (go: string, close: () => void) => ReactNode;
 }) {
   const key = `festcore:site-chat:${slug}`;
   const [msgs, setMsgs] = useState<Msg[]>(() => {
@@ -49,7 +53,7 @@ export function SiteChat({ open, onClose, slug, name, logo, whatsapp, onAgenda, 
     return () => { window.removeEventListener("keydown", onKey); window.clearTimeout(t); };
   }, [open, onClose]);
 
-  const waHref = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Olá! Estava tirando dúvidas no site do ${name} e queria falar com vocês.`)}` : "";
+  const waHref = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(waText || `Olá! Estava tirando dúvidas no site do ${name} e queria falar com vocês.`)}` : "";
 
   const send = async (raw?: string) => {
     const q = (raw ?? text).trim();
@@ -58,7 +62,7 @@ export function SiteChat({ open, onClose, slug, name, logo, whatsapp, onAgenda, 
     const next: Msg[] = [...msgs, { role: "user", content: q }];
     setMsgs(next); setText(""); setSending(true);
     try {
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/site-chat`, {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY },
         body: JSON.stringify({ slug, messages: next.map(({ role, content }) => ({ role, content })) }),
@@ -102,11 +106,11 @@ export function SiteChat({ open, onClose, slug, name, logo, whatsapp, onAgenda, 
             <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" style={{ background: "color-mix(in oklab, var(--sp) 4%, #fafaf9)" }} aria-live="polite">
               <Bubble role="assistant">
                 {ended ? "Atendimento encerrado. Obrigado pelo contato! Se surgir outra dúvida, é só escrever aqui." :
-                  <>Oi! Eu sou o atendimento automático do <b>{name}</b>. Posso tirar dúvidas sobre valores, datas, horários, o que está incluso, regras e como reservar pelo site.</>}
+                  (greeting ?? <>Oi! Eu sou o atendimento automático do <b>{name}</b>. Posso tirar dúvidas sobre valores, datas, horários, o que está incluso, regras e como reservar pelo site.</>)}
               </Bubble>
               {msgs.length === 0 && (
                 <div className="flex flex-wrap gap-2 pt-1">
-                  {SUGGESTIONS.map((s) => (
+                  {suggestions.map((s) => (
                     <button key={s} type="button" onClick={() => send(s)}
                             className="rounded-full border bg-white px-3 py-2 text-[13px] font-semibold text-stone-700 transition hover:-translate-y-px"
                             style={{ borderColor: "color-mix(in oklab, var(--sp) 25%, transparent)" }}>{s}</button>
@@ -118,11 +122,12 @@ export function SiteChat({ open, onClose, slug, name, logo, whatsapp, onAgenda, 
                   <Bubble role={m.role}>{m.content}</Bubble>
                   {m.role === "assistant" && (m.go || m.unsure) && (
                     <div className="mt-2 flex flex-wrap gap-2 pl-1">
-                      {m.go === "agenda" && <Action icon={CalendarCheck} label="Ver datas livres" onClick={() => { onClose(); onAgenda(); }} />}
-                      {m.go === "visita" && <Action icon={MapPin} label="Agendar visita" onClick={() => { onClose(); onVisit(); }} />}
+                      {m.go === "agenda" && onAgenda && <Action icon={CalendarCheck} label="Ver datas livres" onClick={() => { onClose(); onAgenda(); }} />}
+                      {m.go === "visita" && onVisit && <Action icon={MapPin} label="Agendar visita" onClick={() => { onClose(); onVisit(); }} />}
+                      {m.go && m.go !== "whatsapp" && renderAction?.(m.go, onClose)}
                       {(m.unsure || m.go === "whatsapp") && (waHref ? (
                         <div className="w-full rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
-                          <p className="text-[13px] text-emerald-900">Para essa dúvida, o melhor é falar direto com o espaço.</p>
+                          <p className="text-[13px] text-emerald-900">{unsureText || "Para essa dúvida, o melhor é falar direto com o espaço."}</p>
                           <a href={waHref} target="_blank" rel="noopener noreferrer" onClick={() => track("whatsapp", "chat_ia")}
                              className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13.5px] font-bold text-white">
                             <MessageCircle className="h-4 w-4" /> Falar no WhatsApp
@@ -154,7 +159,7 @@ export function SiteChat({ open, onClose, slug, name, logo, whatsapp, onAgenda, 
                 </button>
               </form>
               <div className="mt-2 flex items-center justify-between gap-2 px-1">
-                <p className="text-[11px] text-stone-400">Respostas automáticas com IA, a partir das informações do espaço.</p>
+                <p className="text-[11px] text-stone-400">{note || "Respostas automáticas com IA, a partir das informações do espaço."}</p>
                 {msgs.length > 0 && (
                   <button type="button" onClick={endChat} className="shrink-0 text-[12.5px] font-bold text-stone-600 underline-offset-2 hover:underline">Encerrar atendimento</button>
                 )}
@@ -179,7 +184,7 @@ function Bubble({ role, children }: { role: "user" | "assistant"; children: Reac
   );
 }
 
-function Action({ icon: Icon, label, onClick }: { icon: typeof Send; label: string; onClick: () => void }) {
+export function Action({ icon: Icon, label, onClick }: { icon: typeof Send; label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border bg-white px-3.5 text-[13px] font-bold"
