@@ -53,7 +53,7 @@ export function unlocksBetween(from: string | null | undefined, to: PlanKey) {
 }
 
 export const PLAN_BADGE: Record<PlanKey, { from: string; to: string; label: string }> = {
-  essencial: { from: '#2E90FA', to: '#5B50F0', label: 'Essencial' },
+  essencial: { from: '#2E90FA', to: '#5B50F0', label: 'Start' },
   impulso: { from: '#7A5AF8', to: '#EC4899', label: 'Impulso' },
   elite: { from: '#F79009', to: '#7A5AF8', label: 'Elite' },
 };

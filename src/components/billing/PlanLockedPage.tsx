@@ -11,7 +11,7 @@ export function PlanLockedPage({ item, plan, plansHref }: { item: NavItem; plan:
   const isSite = item.feature === 'online_booking';
   const title = isSite && isFree ? 'Seu site de reservas está fora do ar' : `${item.label} faz parte do plano ${plan}`;
   const text = isSite && isFree
-    ? 'No plano Grátis o site fica desligado: os clientes veem um aviso para falar com você pelo WhatsApp. Tudo o que você montou continua guardado. Assine o Essencial ou outro plano e ele volta na hora.'
+    ? 'No plano Grátis o site fica desligado: os clientes veem um aviso para falar com você pelo WhatsApp. Tudo o que você montou continua guardado. Assine o Start ou outro plano e ele volta na hora.'
     : `${item.hint}. Suba para o plano ${plan} para liberar. Seus dados continuam todos guardados.`;
 
   return (

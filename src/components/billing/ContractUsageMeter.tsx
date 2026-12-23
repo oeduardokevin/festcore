@@ -17,7 +17,7 @@ export function ContractUsageMeter({ usage, compact = false }: { usage: PlanUsag
   const near = !full && pct >= 80;
   const color = full ? '#D92D20' : near ? '#DC6803' : '#5B50F0';
   const left = Math.max(0, limit - used);
-  const next = usage.plan === 'gratis' ? 'Essencial' : usage.plan === 'essencial' ? 'Impulso' : 'Elite';
+  const next = usage.plan === 'gratis' ? 'Start' : usage.plan === 'essencial' ? 'Impulso' : 'Elite';
   const href = `/${tenant?.slug ?? ''}/settings?tab=plan`;
 
   return (

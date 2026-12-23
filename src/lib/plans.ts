@@ -24,7 +24,7 @@ export interface PlanInfo {
 export const PLANS: PlanInfo[] = [
   {
     key: 'essencial',
-    name: 'Essencial',
+    name: 'Start',
     forWho: 'Para organizar o espaço e parar de responder "tem data livre?" o dia todo.',
     monthly: 99,
     yearly: 990,
@@ -53,7 +53,7 @@ export const PLANS: PlanInfo[] = [
     listYearly: 1490,
     users: 6,
     recommended: true,
-    highlights: ['Tudo do Essencial, e mais:'],
+    highlights: ['Tudo do Start, e mais:'],
     whyMore: [
       { title: 'Orçamentos', gain: 'envie propostas com link para o cliente aprovar' },
       { title: 'Relatórios em PDF', gain: 'financeiro do mês e locações futuras prontos em 1 clique' },
@@ -163,7 +163,7 @@ export const PRICING_FAQ = [
   { q: 'Tem fidelidade ou multa para cancelar?', a: 'Não. Você cancela quando quiser e continua usando até o fim do período já pago.' },
   { q: 'Quais as formas de pagamento?', a: 'Cartão de crédito ou Pix Automático, os dois com renovação automática, ou Pix avulso. No Pix Automático você autoriza uma vez no app do banco e o Pix é debitado sozinho a cada período, com aviso do banco 3 dias antes. No Pix avulso você paga 1 mês (ou 1 ano) por vez, o plano é liberado assim que o Pix cai e avisamos antes de vencer. No plano anual você ganha 2 meses grátis em todas as formas.' },
   { q: 'E se eu não pagar? Perco meus dados?', a: 'Não. Se o teste acabar ou o plano vencer sem pagamento, sua conta passa para o plano Grátis: agenda, clientes, visitas, financeiro simples e até 3 contratos novos por mês, com 1 usuário. Nada é apagado. O que sai do ar é o site de reservas e as funções pagas — assine de novo e tudo volta na hora. Depois do vencimento você ainda tem 3 dias de tolerância.' },
-  { q: 'Existe limite de contratos?', a: 'Sim, de contratos novos por mês: 30 no Essencial, 100 no Impulso e sem limite no Elite. Contratos importados de antes do FestCore não contam. Avisamos quando estiver perto do limite.' },
+  { q: 'Existe limite de contratos?', a: 'Sim, de contratos novos por mês: 30 no Start, 100 no Impulso e sem limite no Elite. Contratos importados de antes do FestCore não contam. Avisamos quando estiver perto do limite.' },
   { q: 'Posso assinar sem cartão de crédito?', a: 'Pode. Escolha "Pagar com Pix" no plano: você lê o QR Code no app do banco e o plano é liberado na hora. Não tem renovação automática, então você paga o próximo mês quando quiser, antes de vencer.' },
 ];
 

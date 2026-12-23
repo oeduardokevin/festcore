@@ -6,7 +6,7 @@ export const FREE_FEATURES = [
 ];
 export const FREE_CONTRACTS_MONTH = 3;
 
-// Plano mínimo de cada função (Grátis < Essencial < Impulso < Elite)
+// Plano mínimo de cada função (Grátis < Start < Impulso < Elite)
 const ESSENCIAL_FEATURES = ['online_booking', 'notifications_email', 'ai_receipts'];
 const IMPULSO_FEATURES = [
   'tab_budgets', 'tab_reports', 'tab_marketing', 'tab_leads', 'tab_employees',
@@ -46,8 +46,8 @@ export function usePlanFeatures() {
   const requiredPlan = (featureId: string): string => {
     if (ELITE_FEATURES.includes(featureId)) return 'Elite';
     if (IMPULSO_FEATURES.includes(featureId)) return 'Impulso';
-    if (ESSENCIAL_FEATURES.includes(featureId)) return 'Essencial';
-    return 'Essencial';
+    if (ESSENCIAL_FEATURES.includes(featureId)) return 'Start';
+    return 'Start';
   };
 
   // Limite de contratos novos por mês (null = sem limite)

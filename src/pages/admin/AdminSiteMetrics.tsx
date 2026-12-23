@@ -49,7 +49,7 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 1000) / 10}%`
 const DEVICE: Record<string, string> = { celular: 'Celular', computador: 'Computador', tablet: 'Tablet', outro: 'Outro' };
 const CTA: Record<string, string> = {
   topo: 'Menu do topo', hero: 'Capa da página', app: 'Seção do app', 'barra-celular': 'Barra fixa no celular', final: 'Final da página',
-  passos: 'Como funciona', 'site-ia': 'Seção do site com IA', 'plano-essencial': 'Plano Essencial', 'plano-impulso': 'Plano Impulso', 'plano-elite': 'Plano Elite', 'sem local': 'Sem local',
+  passos: 'Como funciona', 'site-ia': 'Seção do site com IA', 'plano-essencial': 'Plano Start', 'plano-impulso': 'Plano Impulso', 'plano-elite': 'Plano Elite', 'sem local': 'Sem local',
 };
 
 function Bars({ rows, label, value }: { rows: { k: string; v: number }[]; label: string; value: string }) {

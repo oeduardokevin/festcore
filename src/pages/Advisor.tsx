@@ -1,5 +1,5 @@
 // Consultor com IA (Etapa I). Elite e teste grátis: conversa completa.
-// Essencial e Impulso: explicação com um exemplo de conversa e o caminho para o Elite.
+// Start e Impulso: explicação com um exemplo de conversa e o caminho para o Elite.
 import { lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarChart3, CalendarDays, Lock, MessageSquareText, Sparkles, Wallet } from 'lucide-react';

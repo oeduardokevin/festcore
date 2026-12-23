@@ -131,7 +131,7 @@
       {
         "h2": "Equipe trabalhando junto",
         "p": [
-          "Os planos incluem usuários para a sua equipe: você e mais 1 colaborador no Essencial, mais 5 no Impulso e mais 10 no Elite. Cada pessoa entra com o próprio login e vê a mesma agenda."
+          "Os planos incluem usuários para a sua equipe: você e mais 1 colaborador no Start, mais 5 no Impulso e mais 10 no Elite. Cada pessoa entra com o próprio login e vê a mesma agenda."
         ]
       },
       {
@@ -370,7 +370,7 @@
     "faq": [
       {
         "q": "Quantas pessoas da equipe podem usar?",
-        "a": "Depende do plano: você e mais 1 colaborador no Essencial, mais 5 no Impulso e mais 10 no Elite."
+        "a": "Depende do plano: você e mais 1 colaborador no Start, mais 5 no Impulso e mais 10 no Elite."
       },
       {
         "q": "Consigo migrar as festas que já estão marcadas?",
