@@ -78,7 +78,7 @@ export default function AuthShowcase({ variant }: { variant: 'login' | 'signup' 
                   animate={reduce ? undefined : { x: [0, -30, 0], y: [0, -40, 0] }} transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }} />
 
       <a href="/" className="relative flex items-center gap-2.5">
-        <img src="/brand/festcore-mark-160.png" alt="" className="h-9 w-9 object-contain" />
+        <img src="/brand/festcore-mark-claro-160.png" alt="" className="h-9 w-9 object-contain" />
         <span className="text-lg font-extrabold tracking-tight text-white">FestCore</span>
       </a>
 

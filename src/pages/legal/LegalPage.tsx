@@ -47,7 +47,7 @@ export default function LegalPage({ kind }: { kind: 'termos' | 'privacidade' }) 
         <div className="max-w-5xl mx-auto px-5 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: `linear-gradient(135deg, ${BRAND}, #7A5AF8)` }}>
-              <img src="/images/festcore-logo-transparent.png" alt="" className="h-6 w-6 object-contain" />
+              <img src="/brand/festcore-mark-claro-160.png" alt="" className="h-6 w-6 object-contain" />
             </span>
             <span className="font-extrabold tracking-tight" style={{ color: '#0F1117' }}>{PLATFORM.name}</span>
           </Link>

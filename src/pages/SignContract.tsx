@@ -320,7 +320,7 @@ export default function SignContract() {
 
   // If it's a budget signature, render SignBudget component
   if (budgetData && !loading) {
-    return <SignBudget data={budgetData} tenantName={tenantDisplayName} />;
+    return <SignBudget data={budgetData} tenantName={publicTenant?.name || budgetData.tenant?.name || tenantDisplayName} />;
   }
 
   const toggleRule = (index: number) => {

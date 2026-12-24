@@ -3,7 +3,7 @@
  * - Recebe notificações push e abre a tela certa ao tocar
  * - Atualiza em silêncio: o app avisa "Nova versão disponível"
  */
-const VERSION = 'fc-2026-11-16-1';
+const VERSION = 'fc-2026-12-24-1';
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const SHELL_URLS = ['/', '/index.html', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];

@@ -77,7 +77,7 @@ export function PoweredByFestCore({ tone = 'light', source }: { tone?: 'light' |
     <a href={href} target="_blank" rel="noopener"
        className={`group mx-auto inline-flex items-center gap-2.5 rounded-full border py-1.5 pl-1.5 pr-3.5 text-left transition hover:-translate-y-0.5 ${dark ? 'border-white/15 bg-white/[0.06] hover:bg-white/10' : 'border-black/[0.07] bg-white shadow-sm hover:shadow-md'}`}
        aria-label="Feito com FestCore — conheça o sistema para espaços de festa">
-      <img src="/brand/festcore-mark-160.png" alt="" className="h-7 w-7 rounded-full" />
+      <img src={dark ? "/brand/festcore-mark-claro-160.png" : "/brand/festcore-mark-160.png"} alt="" className="h-7 w-7 rounded-full" />
       <span className="leading-tight">
         <span className={`block text-[10.5px] font-semibold uppercase tracking-[0.12em] ${dark ? 'text-white/50' : 'text-stone-400'}`}>Feito com</span>
         <span className={`block text-[13.5px] font-extrabold ${dark ? 'text-white' : 'text-stone-800'}`}>FestCore <span className={`font-semibold ${dark ? 'text-white/60' : 'text-stone-500'}`}>· reservas e contratos para espaços de festa</span></span>

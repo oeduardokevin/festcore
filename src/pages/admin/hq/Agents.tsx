@@ -456,10 +456,11 @@ function MemoryView() {
 }
 
 // ───────────── Custos e limites da IA ─────────────
+const AI_MODELS = ['gpt-6-luna', 'gpt-6-sol'];
 function Costs({ agents }: { agents: Agent[] }) {
   const [usage, setUsage] = useState<{ agent_key: string | null; cost_usd: number; input_tokens: number; output_tokens: number; created_at: string; purpose: string }[]>([]);
   const [budget, setBudget] = useState('2');
-  const [model, setModel] = useState('gpt-4o-mini');
+  const [model, setModel] = useState(AI_MODELS[0]);
   const [rate, setRate] = useState(5.5);
   useEffect(() => {
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
@@ -470,7 +471,8 @@ function Costs({ agents }: { agents: Agent[] }) {
       setUsage(u.data ?? []);
       const st = Object.fromEntries((s.data ?? []).map((r: any) => [r.key, r.value]));
       if (st.ai_daily_budget_usd?.amount != null) setBudget(String(st.ai_daily_budget_usd.amount));
-      if (st.ai_model?.model) setModel(st.ai_model.model);
+      // Modelo antigo salvo: as funções já usam o padrão no lugar dele.
+      if (AI_MODELS.includes(st.ai_model?.model)) setModel(st.ai_model.model);
       if (st.usd_brl?.rate) setRate(Number(st.usd_brl.rate));
     });
   }, []);
@@ -511,7 +513,7 @@ function Costs({ agents }: { agents: Agent[] }) {
         <SectionHead title="Limites" hint="Ao passar do limite diário, os agentes param até o dia seguinte." />
         <div className="mt-3 grid gap-3">
           <Field label="Limite diário (US$)" hint={`≈ ${brlFmt(Number(budget.replace(',', '.')) * rate, true)} por dia · 0 = sem limite`}><Input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
-          <Field label="Modelo de IA" hint="gpt-4o-mini é o mais barato; gpt-4.1 é mais forte e ~13× mais caro."><Select value={model} onChange={(e) => setModel(e.target.value)}>{['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4.1-nano', 'gpt-4o', 'gpt-4.1'].map((m) => <option key={m}>{m}</option>)}</Select></Field>
+          <Field label="Modelo de IA" hint="gpt-6-luna é o mais barato; gpt-6-sol é mais forte e 20× mais caro."><Select value={model} onChange={(e) => setModel(e.target.value)}>{AI_MODELS.map((m) => <option key={m}>{m}</option>)}</Select></Field>
           <Button variant="dark" onClick={save}><Coins size={16} /> Salvar limites</Button>
         </div>
       </section>

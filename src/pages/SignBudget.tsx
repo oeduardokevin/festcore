@@ -43,7 +43,8 @@ interface BudgetItemRow {
 async function generateBudgetSignedPDF(
   d: SignatureData & { depositValue?: number },
   items: BudgetItemRow[],
-  signatureDataUrl: string
+  signatureDataUrl: string,
+  tenantName: string
 ): Promise<string> {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -283,7 +284,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
     setError("");
     try {
       const sigDataUrl = canvasRef.current!.toDataURL("image/png");
-      const pdfDataUri = await generateBudgetSignedPDF({ ...data, depositValue }, items, sigDataUrl);
+      const pdfDataUri = await generateBudgetSignedPDF({ ...data, depositValue }, items, sigDataUrl, tenantName);
       const rawBase64 = pdfDataUri.split(",")[1];
 
       const res = await fetch(FUNC_URL, {
@@ -344,7 +345,7 @@ export default function SignBudget({ data: initialData, tenantName = 'FestCore C
         {/* Logo & Title */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4" style={{ background: "linear-gradient(135deg, #5B50F0 0%, #7A5AF8 100%)", boxShadow: "0 8px 32px rgba(91, 80, 240, 0.25)" }}>
-            <img src="/brand/festcore-mark-160.png" alt={tenantName} className="h-10 w-10 object-contain" style={{ filter: "brightness(10)" }} />
+            <img src="/brand/festcore-mark-claro-160.png" alt={tenantName} className="h-10 w-10 object-contain" />
           </div>
           <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: "10px", fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "#5B50F0", marginBottom: "4px" }}>
             {tenantName}

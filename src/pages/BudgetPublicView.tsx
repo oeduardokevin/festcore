@@ -98,7 +98,7 @@ export default function BudgetPublicView() {
         {!publicTenant && (
         <div className="text-center mb-10">
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl mb-5" style={{ background: "linear-gradient(135deg, #5B50F0 0%, #7A5AF8 100%)", boxShadow: "0 8px 32px rgba(91, 80, 240, 0.25)" }}>
-            <img src="/brand/festcore-mark-160.png" alt="Logo" className="h-12 w-12 object-contain" style={{ filter: "brightness(10)" }} />
+            <img src="/brand/festcore-mark-claro-160.png" alt="Logo" className="h-12 w-12 object-contain" />
           </div>
           <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: "32px", fontWeight: 700, color: "#111827", lineHeight: 1.2 }}>
             Proposta Comercial

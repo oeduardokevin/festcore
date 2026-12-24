@@ -30,17 +30,7 @@ export function FestCoreLogo({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <div className="relative flex-shrink-0">
-        <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
-          <rect width="34" height="34" rx="10" fill="url(#lg1)"/>
-          <defs>
-            <linearGradient id="lg1" x1="0" y1="0" x2="34" y2="34" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#7B6EF6"/>
-              <stop offset="1" stopColor="#4F46E5"/>
-            </linearGradient>
-          </defs>
-          <path d="M17 7l2.5 7.5H27l-6 4.5 2.5 7.5L17 22l-6.5 4.5 2.5-7.5-6-4.5h7.5L17 7z"
-                fill="white" fillOpacity="0.95"/>
-        </svg>
+        <img src="/brand/festcore-mark-160.png" alt="" className="h-[34px] w-[34px] object-contain" />
       </div>
       {!collapsed && (
         <span className="font-bold text-[15px] truncate" style={{ color: '#0F1117', letterSpacing: '-0.2px' }}>
