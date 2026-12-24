@@ -13,7 +13,7 @@ Regras (diretrizes do Google sobre conteúdo útil e conteúdo em escala):
 ## Guias (gestão do espaço)
 - [-] como-abrir-um-espaco-de-eventos — "como abrir espaço de eventos" (já coberto por como-montar-um-salao-de-festas)
 - [x] 2026-12-23 como-abrir-um-buffet-infantil — "como abrir buffet infantil"
-- [ ] como-alugar-chacara-para-eventos — "como alugar minha chácara para festas"
+- [x] 2026-12-24 como-alugar-chacara-para-eventos — "como alugar minha chácara para festas"
 - [ ] quanto-cobrar-aluguel-de-chacara-para-festa — "quanto cobrar aluguel chácara"
 - [ ] quanto-custa-montar-um-salao-de-festas — "quanto custa montar salão de festas" (sem inventar valores; mostrar como orçar)
 - [ ] salao-de-festas-da-dinheiro — "salão de festas dá lucro"

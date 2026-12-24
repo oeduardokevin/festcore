@@ -1775,5 +1775,104 @@
       "quanto-cobrar-pelo-aluguel-de-salao-de-festas",
       "contrato-de-locacao-de-salao-de-festas"
     ]
+  },
+  {
+    "slug": "como-alugar-chacara-para-eventos",
+    "group": "guia",
+    "menu": "Como alugar chácara para eventos",
+    "metaTitle": "Como alugar sua chácara para festas e eventos: guia prático",
+    "metaDesc": "Como alugar sua chácara para festas: o que preparar no lugar, como cobrar a diária, regras, caução, contrato, entrega das chaves e como achar clientes.",
+    "eyebrow": "Guia",
+    "h1": "Como alugar sua chácara para festas e eventos",
+    "lead": "Ter uma chácara ou um sítio parado durante a semana e pensar em alugar para festas é um caminho comum para fazer o lugar se pagar. Mas alugar para eventos é diferente de emprestar para a família: entra gente que você não conhece, com som, piscina e convidados. Este guia mostra o que preparar antes do primeiro aluguel e como se organizar para não ter dor de cabeça.",
+    "sections": [
+      {
+        "h2": "1. Decida o que você vai alugar",
+        "p": [
+          "Antes de anunciar, defina o tipo de uso que você aceita. Isso muda o preço, as regras e o cuidado que o lugar vai exigir."
+        ],
+        "list": [
+          "Só o dia: o cliente entra de manhã e sai à noite, sem pernoite.",
+          "Diária com pernoite: o cliente dorme no lugar, o que pede quartos, roupa de cama e mais atenção à limpeza.",
+          "Fim de semana ou feriado inteiro: várias diárias seguidas, normalmente as datas mais procuradas.",
+          "Que tipo de evento você aceita: aniversário, confraternização, casamento pequeno, retiro. Dizer isso desde o anúncio evita pedidos que não combinam com o lugar."
+        ]
+      },
+      {
+        "h2": "2. Prepare a chácara para receber gente de fora",
+        "p": [
+          "O cliente olha as fotos, mas é na visita e no dia da festa que ele decide se volta e se indica. Revise o lugar pensando em quem nunca esteve lá."
+        ],
+        "list": [
+          "Segurança da piscina: cerca ou portão, aviso de profundidade e uma regra clara sobre crianças sempre acompanhadas.",
+          "Parte elétrica e gás revisados por um profissional, principalmente na área da churrasqueira e da cozinha.",
+          "Banheiros em número suficiente para a quantidade de convidados que você vai aceitar.",
+          "Iluminação no caminho, no estacionamento e na área externa, porque muita festa termina à noite.",
+          "Itens que vão para o cliente separados dos seus: armários trancados e o que não pode ser usado bem sinalizado."
+        ]
+      },
+      {
+        "h2": "3. Confira a parte legal antes de começar",
+        "p": [
+          "Alugar a chácara para eventos com frequência pode exigir alvará, regras de uso do solo, vistoria do Corpo de Bombeiros e cuidado com o barulho, e isso muda de uma cidade para outra. Áreas rurais e condomínios de chácaras às vezes têm regras próprias sobre festas e som.",
+          "Procure a prefeitura para saber o que vale no seu endereço e um contador para entender como declarar o que você recebe. Se a chácara fica em condomínio, leia a convenção antes de anunciar."
+        ]
+      },
+      {
+        "h2": "4. Como cobrar a diária",
+        "p": [
+          "O preço precisa cobrir as contas do lugar (água, luz, gás), a limpeza depois de cada festa, a manutenção da piscina e do gramado, o desgaste dos móveis e ainda deixar lucro. Some esses custos do mês, divida pelo número de diárias que você espera alugar e compare com chácaras parecidas da sua região.",
+          "É comum cobrar mais no sábado, nos feriados e no fim de ano do que nos dias de semana. Deixe à parte, com preço, o que nem todo cliente usa: piscina aquecida, limpeza extra, hora a mais, roupa de cama."
+        ]
+      },
+      {
+        "h2": "5. Regras, caução e contrato",
+        "p": [
+          "Na chácara o cliente fica sozinho com o lugar por horas ou dias. Por isso as regras precisam estar escritas e aceitas antes, não explicadas na hora da entrega das chaves."
+        ],
+        "list": [
+          "Horário de entrada e de saída, e o que acontece se passar do horário.",
+          "Número máximo de pessoas, contando quem dorme e quem só vai à festa.",
+          "Horário e volume do som, respeitando os vizinhos e as regras da sua cidade.",
+          "Uso da piscina, churrasqueira e animais, e o que não pode ser levado.",
+          "Caução para cobrir danos, com prazo de devolução combinado depois da vistoria.",
+          "Sinal para garantir a data e as regras de cancelamento, inclusive por chuva."
+        ]
+      },
+      {
+        "h2": "6. Entrega e devolução das chaves",
+        "p": [
+          "Faça uma vistoria rápida na entrada e na saída, com fotos dos ambientes e do que costuma quebrar. Combine quem recebe o cliente, onde ficam as chaves e o que ele precisa conferir antes de ir embora, como desligar o gás e fechar a piscina.",
+          "Um termo de entrega de chaves assinado pelo cliente, com a data, o horário e o estado do lugar, ajuda muito se houver discussão sobre algum dano depois."
+        ]
+      },
+      {
+        "h2": "7. Achar clientes e organizar as reservas",
+        "p": [
+          "Fotos boas com luz do dia, um vídeo curto mostrando a piscina e a área de festa, o perfil no Google com endereço e as avaliações de quem já alugou costumam trazer os primeiros clientes. Indicação de quem gostou da festa vale muito nesse mercado.",
+          "Com o FestCore, a sua chácara ganha um site com as datas livres, o valor das diárias e os adicionais. O cliente escolhe os dias, o valor soma sozinho, ele assina o contrato pelo celular e paga o sinal no Pix. As datas saem da agenda na hora, o que evita prometer o mesmo feriado a duas famílias, e o termo de entrega das chaves também pode ser assinado no celular."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Preciso de alvará para alugar minha chácara para festas?",
+        "a": "Depende da sua cidade, da frequência dos aluguéis e do tamanho dos eventos. Procure a prefeitura do seu endereço e um contador antes de começar a alugar com frequência."
+      },
+      {
+        "q": "Vale a pena alugar a chácara só durante o dia?",
+        "a": "Pode valer. O aluguel só de dia exige menos estrutura, como quartos e roupa de cama, e é uma forma de começar e ver a procura antes de oferecer pernoite."
+      },
+      {
+        "q": "Como evitar que dois clientes reservem o mesmo fim de semana?",
+        "a": "Use uma agenda única para todas as reservas e só confirme a data quando o sinal for pago. No FestCore, a data sai do site assim que o sinal entra."
+      }
+    ],
+    "related": [
+      "sistema-para-chacara-e-sitio-de-eventos",
+      "quanto-cobrar-pelo-aluguel-de-salao-de-festas",
+      "caucao-no-aluguel-de-salao-de-festas",
+      "regras-para-salao-de-festas-de-aluguel"
+    ]
   }
 ]
