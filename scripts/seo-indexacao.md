@@ -14,8 +14,8 @@ Páginas novas entram no fim da lista. O sitemap (https://festcore.com.br/sitema
 - [x] 2026-12-23 https://festcore.com.br/sistema-de-reservas-para-espaco-de-festas
 - [x] 2026-12-23 https://festcore.com.br/contrato-de-locacao-de-salao-de-festas
 - [x] 2026-12-23 https://festcore.com.br/controle-financeiro-para-salao-de-festas
-- [ ] https://festcore.com.br/crm-para-salao-de-festas
-- [ ] https://festcore.com.br/site-para-salao-de-festas
+- [x] 2026-12-24 https://festcore.com.br/crm-para-salao-de-festas
+- [x] 2026-12-24 https://festcore.com.br/site-para-salao-de-festas
 - [ ] https://festcore.com.br/como-aumentar-as-reservas-do-salao-de-festas
 - [ ] https://festcore.com.br/como-montar-um-salao-de-festas
 - [ ] https://festcore.com.br/quanto-cobrar-pelo-aluguel-de-salao-de-festas
