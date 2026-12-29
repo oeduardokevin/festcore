@@ -33,4 +33,4 @@ Páginas novas entram no fim da lista. O sitemap (https://festcore.com.br/sitema
 - [x] 2026-12-29 https://festcore.com.br/guias (já estava indexada)
 - [x] 2026-12-29 https://festcore.com.br/como-abrir-um-buffet-infantil (já estava indexada)
 - [x] 2026-12-29 https://festcore.com.br/como-alugar-chacara-para-eventos
-- [ ] https://festcore.com.br/quanto-cobrar-aluguel-de-chacara-para-festa
+- [x] 2026-12-29 https://festcore.com.br/quanto-cobrar-aluguel-de-chacara-para-festa
