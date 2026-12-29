@@ -1874,5 +1874,104 @@
       "caucao-no-aluguel-de-salao-de-festas",
       "regras-para-salao-de-festas-de-aluguel"
     ]
+  },
+  {
+    "slug": "quanto-cobrar-aluguel-de-chacara-para-festa",
+    "group": "guia",
+    "menu": "Quanto cobrar pela chácara",
+    "metaTitle": "Quanto cobrar no aluguel de chácara para festa: como calcular",
+    "metaDesc": "Como definir o valor do aluguel da chácara para festas: custos da piscina e do caseiro, diária ou fim de semana, pernoite, limite de pessoas e temporada.",
+    "eyebrow": "Guia",
+    "h1": "Quanto cobrar no aluguel de chácara para festa",
+    "lead": "Chácara tem custos que um salão na cidade não tem: piscina, gramado, caseiro, pernoite e um vaivém de gente que fica o dia inteiro no lugar. Por isso o preço não pode ser só uma cópia do anúncio do vizinho. Este guia mostra como montar o valor da diária e dos pacotes a partir dos custos da sua chácara.",
+    "sections": [
+      {
+        "h2": "Liste os custos que são só da chácara",
+        "p": [
+          "Antes de pensar em preço, anote quanto a chácara gasta por mês e quanto cada aluguel gasta a mais. Muitos donos esquecem os custos que aparecem só no campo e acabam cobrando menos do que precisam."
+        ],
+        "list": [
+          "Piscina: produtos, energia da bomba e, se houver, aquecimento.",
+          "Gramado, jardim e poda das árvores, que crescem com ou sem aluguel.",
+          "Caseiro ou pessoa que recebe o cliente, entrega as chaves e confere o lugar na saída.",
+          "Água e luz, que sobem bastante com piscina, churrasqueira e muita gente.",
+          "Gás, lenha ou carvão, se você fornece.",
+          "Limpeza depois de cada festa e lavagem da roupa de cama, se tem pernoite.",
+          "Reposição de copos, cadeiras e redes, que se desgastam mais rápido ao ar livre."
+        ]
+      },
+      {
+        "h2": "Monte o valor mínimo da diária",
+        "p": [
+          "Some os custos fixos do mês e divida pelo número de diárias que você realmente aluga num mês normal, não no melhor mês do ano. Some o custo que cada aluguel gera a mais (limpeza, consumo, caseiro). O resultado é o mínimo para não perder dinheiro. Em cima dele vem o seu lucro.",
+          "Um exemplo só para mostrar a conta: se a chácara custa R$ 2.400 por mês, você aluga 6 diárias e cada aluguel gasta R$ 300 a mais, o mínimo é R$ 700 por diária. Com 40% de margem, a diária fica perto de R$ 980. Troque pelos números da sua chácara; a calculadora de valor da diária faz essa conta para você."
+        ]
+      },
+      {
+        "h2": "Diária, fim de semana ou pacote com pernoite",
+        "p": [
+          "Na chácara o cliente quase nunca quer só algumas horas. Defina formatos claros, cada um com seu preço, em vez de negociar caso a caso."
+        ],
+        "list": [
+          "Diária sem pernoite: entrada de manhã e saída à noite. É o formato mais simples de cuidar.",
+          "Diária com pernoite: cobre o horário da noite, quartos e roupa de cama, então precisa custar mais que a diária simples.",
+          "Pacote de fim de semana: sábado e domingo juntos. Costuma sair um pouco mais barato que duas diárias separadas, mas evita deixar o domingo vazio.",
+          "Feriado prolongado: pacote fechado com preço próprio, porque são as datas que mais vendem."
+        ]
+      },
+      {
+        "h2": "Cobre pelo número de pessoas",
+        "p": [
+          "Com 20 convidados ou com 80, a chácara não gasta a mesma coisa: muda o consumo de água, o uso dos banheiros, o desgaste do gramado e a limpeza. Uma forma justa é ter um preço base até um certo número de pessoas e uma faixa acima, ou um valor por pessoa a mais.",
+          "Escreva o limite máximo no contrato, contando quem dorme e quem só vai à festa, e não aceite passar dele. Além do custo, é uma questão de segurança, principalmente com piscina."
+        ]
+      },
+      {
+        "h2": "Ajuste o preço pela época do ano",
+        "p": [
+          "Chácara costuma ter muito mais procura no calor e nas férias do que no inverno, e as festas de fim de ano e feriados lotam primeiro. Acompanhe a sua própria agenda: os meses em que as datas acabam cedo pedem preço mais alto, e os meses parados pedem promoção, pacote de dia de semana ou desconto para empresas e grupos."
+        ]
+      },
+      {
+        "h2": "O que cobrar à parte",
+        "p": [
+          "Uma diária base enxuta, com os extras separados, deixa o seu anúncio competitivo e faz quem quer mais pagar por isso."
+        ],
+        "list": [
+          "Aquecimento da piscina.",
+          "Hora extra na saída.",
+          "Taxa de limpeza pesada, quando o lugar é devolvido muito sujo.",
+          "Roupa de cama e toalhas.",
+          "Lenha ou carvão, freezer extra, mesas e cadeiras adicionais."
+        ]
+      },
+      {
+        "h2": "Mostre o preço e deixe o cliente reservar",
+        "p": [
+          "Quem procura chácara compara várias. Mostrar o preço das diárias e dos adicionais logo no anúncio filtra curiosos e poupa horas de conversa no WhatsApp.",
+          "No FestCore, você cadastra o valor de cada tipo de diária e os adicionais, e o seu site mostra as datas livres. O cliente escolhe os dias, o total soma sozinho, ele assina o contrato pelo celular e paga o sinal no Pix. A data sai da agenda na hora."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Devo cobrar caução no aluguel da chácara?",
+        "a": "É comum, porque o cliente fica sozinho com o lugar por horas ou dias. Combine o valor e o prazo de devolução no contrato, e devolva depois da vistoria de saída."
+      },
+      {
+        "q": "Como saber se o meu preço está alto ou baixo?",
+        "a": "Olhe a sua agenda. Se os fins de semana fecham com meses de antecedência, o preço provavelmente está baixo. Se sobram muitas datas, reveja o valor, os pacotes ou a forma de divulgar."
+      },
+      {
+        "q": "Preciso declarar o que recebo com o aluguel da chácara?",
+        "a": "Sim, a renda de aluguel deve ser declarada. A forma certa depende do seu caso, então converse com um contador."
+      }
+    ],
+    "related": [
+      "como-alugar-chacara-para-eventos",
+      "calculadora-valor-da-diaria-salao-de-festas",
+      "sistema-para-chacara-e-sitio-de-eventos",
+      "caucao-no-aluguel-de-salao-de-festas"
+    ]
   }
 ]

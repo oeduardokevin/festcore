@@ -29,6 +29,7 @@ export const SEO_LINKS = [
   { slug: 'modelo-de-regras-para-salao-de-festas', menu: 'Modelo de regras', group: 'ferramenta' },
   { slug: 'como-abrir-um-buffet-infantil', menu: 'Como abrir um buffet infantil', group: 'guia' },
   { slug: 'como-alugar-chacara-para-eventos', menu: 'Como alugar chácara para eventos', group: 'guia' },
+  { slug: 'quanto-cobrar-aluguel-de-chacara-para-festa', menu: 'Quanto cobrar pela chácara', group: 'guia' },
 ] as const;
 
 export const SEO_SLUGS: string[] = ['guias', 'cidades', ...SEO_LINKS.map((l) => l.slug)];
