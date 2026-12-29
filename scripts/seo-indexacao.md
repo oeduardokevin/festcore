@@ -16,20 +16,20 @@ Páginas novas entram no fim da lista. O sitemap (https://festcore.com.br/sitema
 - [x] 2026-12-23 https://festcore.com.br/controle-financeiro-para-salao-de-festas
 - [x] 2026-12-24 https://festcore.com.br/crm-para-salao-de-festas
 - [x] 2026-12-24 https://festcore.com.br/site-para-salao-de-festas
-- [ ] https://festcore.com.br/como-aumentar-as-reservas-do-salao-de-festas
-- [ ] https://festcore.com.br/como-montar-um-salao-de-festas
-- [ ] https://festcore.com.br/quanto-cobrar-pelo-aluguel-de-salao-de-festas
-- [ ] https://festcore.com.br/regras-para-salao-de-festas-de-aluguel
-- [ ] https://festcore.com.br/checklist-de-vistoria-do-salao-de-festas
-- [ ] https://festcore.com.br/caucao-no-aluguel-de-salao-de-festas
-- [ ] https://festcore.com.br/sinal-e-cancelamento-de-reserva-de-salao-de-festas
-- [ ] https://festcore.com.br/como-divulgar-salao-de-festas-no-instagram
-- [ ] https://festcore.com.br/como-aparecer-no-google-salao-de-festas
-- [ ] https://festcore.com.br/planilha-para-salao-de-festas
-- [ ] https://festcore.com.br/como-atender-clientes-do-salao-de-festas-pelo-whatsapp
-- [ ] https://festcore.com.br/calculadora-valor-da-diaria-salao-de-festas
-- [ ] https://festcore.com.br/gerador-de-contrato-de-salao-de-festas
-- [ ] https://festcore.com.br/modelo-de-regras-para-salao-de-festas
-- [ ] https://festcore.com.br/guias
-- [ ] https://festcore.com.br/como-abrir-um-buffet-infantil
-- [ ] https://festcore.com.br/como-alugar-chacara-para-eventos
+- [x] 2026-12-29 https://festcore.com.br/como-aumentar-as-reservas-do-salao-de-festas (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/como-montar-um-salao-de-festas (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/quanto-cobrar-pelo-aluguel-de-salao-de-festas (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/regras-para-salao-de-festas-de-aluguel
+- [x] 2026-12-29 https://festcore.com.br/checklist-de-vistoria-do-salao-de-festas (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/caucao-no-aluguel-de-salao-de-festas (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/sinal-e-cancelamento-de-reserva-de-salao-de-festas (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/como-divulgar-salao-de-festas-no-instagram (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/como-aparecer-no-google-salao-de-festas (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/planilha-para-salao-de-festas
+- [x] 2026-12-29 https://festcore.com.br/como-atender-clientes-do-salao-de-festas-pelo-whatsapp
+- [x] 2026-12-29 https://festcore.com.br/calculadora-valor-da-diaria-salao-de-festas
+- [x] 2026-12-29 https://festcore.com.br/gerador-de-contrato-de-salao-de-festas (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/modelo-de-regras-para-salao-de-festas (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/guias (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/como-abrir-um-buffet-infantil (já estava indexada)
+- [x] 2026-12-29 https://festcore.com.br/como-alugar-chacara-para-eventos
