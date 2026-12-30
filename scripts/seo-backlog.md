@@ -15,7 +15,7 @@ Regras (diretrizes do Google sobre conteúdo útil e conteúdo em escala):
 - [x] 2026-12-23 como-abrir-um-buffet-infantil — "como abrir buffet infantil"
 - [x] 2026-12-24 como-alugar-chacara-para-eventos — "como alugar minha chácara para festas"
 - [x] 2026-12-29 quanto-cobrar-aluguel-de-chacara-para-festa — "quanto cobrar aluguel chácara"
-- [ ] quanto-custa-montar-um-salao-de-festas — "quanto custa montar salão de festas" (sem inventar valores; mostrar como orçar)
+- [x] 2026-12-30 quanto-custa-montar-um-salao-de-festas — "quanto custa montar salão de festas" (sem inventar valores; mostrar como orçar)
 - [ ] salao-de-festas-da-dinheiro — "salão de festas dá lucro"
 - [ ] mei-para-salao-de-festas — "salão de festas pode ser MEI" (geral, indicar contador)
 - [ ] alvara-para-salao-de-festas — "alvará salão de festas" (geral, indicar prefeitura)

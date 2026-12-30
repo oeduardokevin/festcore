@@ -1973,5 +1973,98 @@
       "sistema-para-chacara-e-sitio-de-eventos",
       "caucao-no-aluguel-de-salao-de-festas"
     ]
+  },
+  {
+    "slug": "quanto-custa-montar-um-salao-de-festas",
+    "group": "guia",
+    "menu": "Quanto custa montar um salão",
+    "metaTitle": "Quanto custa montar um salão de festas: como orçar",
+    "metaDesc": "Como calcular quanto custa montar um salão de festas: imóvel, reforma, móveis, documentos e capital de giro, com uma planilha simples e a conta do retorno.",
+    "eyebrow": "Guia",
+    "h1": "Quanto custa montar um salão de festas: como fazer o orçamento",
+    "lead": "Não existe um valor único para montar um salão de festas. O custo muda muito com a cidade, o tamanho, o estado do imóvel e o tipo de festa que você quer receber, e os valores médios que circulam na internet quase nunca batem com a sua realidade. Este guia mostra como montar o seu próprio orçamento, item por item, e como saber em quanto tempo o dinheiro volta.",
+    "sections": [
+      {
+        "h2": "1. O imóvel: comprar, alugar ou usar o que já tem",
+        "p": [
+          "É a decisão que mais pesa. Se o imóvel é alugado, entram no orçamento o primeiro aluguel, a garantia que o proprietário pedir (caução, fiador ou seguro-fiança) e os meses de reforma em que você paga aluguel sem ter festa ainda. Se é próprio, o custo é a reforma e o que você deixa de ganhar alugando o imóvel para outra coisa.",
+          "Antes de fechar contrato de aluguel, confirme na prefeitura se aquele endereço pode receber eventos. Descobrir isso depois da reforma é o erro mais caro de todos."
+        ]
+      },
+      {
+        "h2": "2. Reforma e adequação",
+        "p": [
+          "Peça pelo menos dois orçamentos para cada serviço e peça que venham por escrito, com material e mão de obra separados."
+        ],
+        "list": [
+          "Instalação elétrica capaz de aguentar som, iluminação, freezers e ar-condicionado ao mesmo tempo.",
+          "Banheiros em número adequado para a capacidade que você quer anunciar, incluindo um acessível.",
+          "Cozinha ou copa de apoio com pias, bancadas e pontos de água.",
+          "Piso fácil de limpar, pintura e forro.",
+          "Itens de segurança que o Corpo de Bombeiros pedir na sua cidade, como extintores, iluminação de emergência e sinalização de saída.",
+          "Ventilação ou ar-condicionado, se o clima da região pedir."
+        ]
+      },
+      {
+        "h2": "3. Móveis, equipamentos e decoração básica",
+        "p": [
+          "Aqui é fácil gastar demais. Comece com o que o cliente espera encontrar e deixe o resto para quando as reservas mostrarem o que vende."
+        ],
+        "list": [
+          "Mesas e cadeiras para a capacidade máxima.",
+          "Geladeira, freezer e, se for oferecer, fogão ou forno.",
+          "Som ambiente simples e iluminação decorativa.",
+          "Brinquedos ou área kids, se o foco for festa infantil.",
+          "Utensílios de limpeza e um estoque inicial de produtos."
+        ]
+      },
+      {
+        "h2": "4. Documentos, contador e divulgação",
+        "p": [
+          "Esses custos são menores, mas somem do orçamento com facilidade. Inclua as taxas de licença e alvará da sua cidade, a vistoria dos bombeiros quando for exigida, o contador para abrir a empresa e o que você vai gastar com fotos profissionais e anúncios nos primeiros meses. Os valores e exigências mudam por cidade, então consulte a prefeitura e um contador antes de fechar a conta."
+        ]
+      },
+      {
+        "h2": "5. Capital de giro: o item que mais falta",
+        "p": [
+          "Os primeiros meses costumam ter poucas festas, enquanto as contas chegam todo mês. Reserve dinheiro para pagar aluguel, água, luz, internet, limpeza e manutenção por alguns meses sem depender das reservas. Quem gasta tudo na reforma e não guarda essa reserva corre o risco de fechar antes de o salão ficar conhecido.",
+          "Uma forma simples de chegar a esse valor: some os custos fixos de um mês e multiplique pelo número de meses que você quer ter de folga."
+        ]
+      },
+      {
+        "h2": "Monte a planilha e calcule o retorno",
+        "p": [
+          "Com os orçamentos em mãos, monte uma planilha com quatro blocos: imóvel, reforma, móveis e equipamentos, documentos e divulgação, e capital de giro. A soma é o seu investimento total.",
+          "Depois, estime o lucro por mês: quantas diárias você espera alugar num mês normal, vezes o valor da diária, menos os custos fixos e o custo de cada festa. Divida o investimento total por esse lucro e você tem uma ideia de quantos meses leva para o dinheiro voltar. Um exemplo só para mostrar a conta: com investimento de R$ 60.000 e lucro de R$ 3.000 por mês, o retorno vem em cerca de 20 meses. Troque pelos seus números; a calculadora de valor da diária ajuda a achar o preço certo para essa conta fechar."
+        ]
+      },
+      {
+        "h2": "Depois de aberto, acompanhe se a conta está fechando",
+        "p": [
+          "O orçamento inicial é uma previsão. A partir da primeira reserva, o que importa é o número real: quantas datas foram vendidas, quanto entrou de sinal e de saldo e quanto saiu em despesas.",
+          "No FestCore, cada reserva fica na agenda com o sinal, as parcelas e o contrato assinado, e o financeiro mostra o que entrou e o que ainda falta receber. Assim você vê, mês a mês, se o salão está pagando o investimento no ritmo que você planejou."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Dá para montar um salão de festas com pouco dinheiro?",
+        "a": "Dá para começar menor: um espaço que já tem a estrutura básica, móveis em quantidade suficiente para a capacidade e divulgação nas redes sociais. O que não dá para cortar são a segurança, os documentos exigidos pela prefeitura e a reserva para os primeiros meses."
+      },
+      {
+        "q": "É melhor comprar ou alugar os móveis?",
+        "a": "Mesas e cadeiras são usadas em toda festa, então costuma valer a pena ter os seus. Itens que poucos clientes pedem, como decorações temáticas, podem ser alugados de parceiros ou vendidos como adicional."
+      },
+      {
+        "q": "Preciso de um contador para abrir o salão?",
+        "a": "É recomendável. Ele indica o enquadramento certo da empresa, os impostos e as licenças da sua cidade, o que evita multa e retrabalho."
+      }
+    ],
+    "related": [
+      "como-montar-um-salao-de-festas",
+      "quanto-cobrar-pelo-aluguel-de-salao-de-festas",
+      "planilha-para-salao-de-festas",
+      "controle-financeiro-para-salao-de-festas"
+    ]
   }
 ]
