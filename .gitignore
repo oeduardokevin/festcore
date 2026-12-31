@@ -26,3 +26,4 @@ dist-ssr
 .firebase
 supabase/.temp
 .claude/settings.local.json
+bundle-stats.html

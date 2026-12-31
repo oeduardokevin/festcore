@@ -19,12 +19,15 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
 
-      visualizer({
-        filename: "./dist/stats.html",
-        open: true,
-        gzipSize: true,
-        brotliSize: true,
-      }),
+      // Relatório de tamanho do bundle: só com ANALYZE=1 (ex.: ANALYZE=1 npm run build),
+      // gravado fora de dist/ para nunca ser publicado.
+      process.env.ANALYZE === "1" &&
+        visualizer({
+          filename: "./bundle-stats.html",
+          open: true,
+          gzipSize: true,
+          brotliSize: true,
+        }),
     ].filter(Boolean),
 
     resolve: {

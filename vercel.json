@@ -5,6 +5,14 @@
       "destination": "/:page/index.html"
     },
     {
+      "source": "/planos",
+      "destination": "/planos/index.html"
+    },
+    {
+      "source": "/para/:seg(salao-de-festas|sitio-e-chacara|buffet-infantil|casamentos|varias-unidades)",
+      "destination": "/para/:seg/index.html"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }

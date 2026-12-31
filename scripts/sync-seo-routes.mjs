@@ -25,6 +25,14 @@ writeFileSync(join(root, 'src/pages/seo/slugs.ts'),
 const vf = join(root, 'vercel.json');
 const v = JSON.parse(readFileSync(vf, 'utf8'));
 const rule = { source: `/:page(guias|cidades|${pages.map((p) => p.slug).join('|')})`, destination: '/:page/index.html' };
-v.rewrites = [rule, ...v.rewrites.filter((r) => !r.source.startsWith('/:page('))];
+// /planos e /para/<segmento> também têm HTML pronto (gerado no build); segmento desconhecido continua no app.
+const segs = [...readFileSync(join(root, 'src/pages/landing/segments.ts'), 'utf8').matchAll(/^\s+slug: '([a-z0-9-]+)',/gm)].map((m) => m[1]);
+if (!segs.length) throw new Error('segmentos não encontrados em src/pages/landing/segments.ts');
+const appRules = [
+  { source: '/planos', destination: '/planos/index.html' },
+  { source: `/para/:seg(${segs.join('|')})`, destination: '/para/:seg/index.html' },
+];
+const ours = (r) => r.source.startsWith('/:page(') || r.source === '/planos' || r.source.startsWith('/para/:seg(');
+v.rewrites = [rule, ...appRules, ...v.rewrites.filter((r) => !ours(r))];
 writeFileSync(vf, JSON.stringify(v, null, 2) + '\n');
-console.log(`SEO: ${pages.length} páginas sincronizadas (slugs.ts e vercel.json).`);
+console.log(`SEO: ${pages.length} páginas + /planos e ${segs.length} segmentos sincronizados (slugs.ts e vercel.json).`);
