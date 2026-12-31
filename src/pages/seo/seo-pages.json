@@ -2066,5 +2066,99 @@
       "planilha-para-salao-de-festas",
       "controle-financeiro-para-salao-de-festas"
     ]
+  },
+  {
+    "slug": "salao-de-festas-da-dinheiro",
+    "group": "guia",
+    "menu": "Salão de festas dá lucro?",
+    "metaTitle": "Salão de festas dá lucro? Como saber se o seu dá dinheiro",
+    "metaDesc": "Descubra se um salão de festas dá lucro: o que pesa na conta, quantas festas pagam os custos, os gastos que somem e os sinais de que o negócio vai bem.",
+    "eyebrow": "Guia",
+    "h1": "Salão de festas dá lucro? Como saber se o seu dá dinheiro",
+    "lead": "Salão de festas pode dar lucro, mas não por si só. Há espaços que pagam as contas com folga e outros, parecidos, que fecham no vermelho. A diferença quase nunca está no tamanho do salão, e sim em três coisas: quantas datas você vende, quanto sobra de cada festa e se você enxerga os gastos que não aparecem no dia a dia. Este guia mostra como fazer essa conta para o seu caso.",
+    "sections": [
+      {
+        "h2": "O que decide se o salão dá lucro",
+        "p": [
+          "O lucro de um salão de festas depende de poucos números, e todos eles você consegue medir."
+        ],
+        "list": [
+          "Ocupação: quantas datas por mês são vendidas, principalmente as sextas, sábados e domingos.",
+          "Valor médio por festa: a diária mais os adicionais que o cliente contrata.",
+          "Custos fixos: o que você paga todo mês mesmo sem nenhuma festa.",
+          "Custo de cada festa: limpeza, consumo de água, luz e gás, material e quem trabalha no dia.",
+          "Perdas: cancelamentos sem sinal, parcelas não pagas e coisas quebradas que ninguém cobrou."
+        ]
+      },
+      {
+        "h2": "Ponto de equilíbrio: quantas festas pagam as contas",
+        "p": [
+          "O primeiro número a descobrir é quantas festas por mês você precisa fazer só para empatar. A conta é simples: pegue os custos fixos do mês e divida pelo que sobra de cada festa (o valor que o cliente paga menos o custo daquela festa).",
+          "Um exemplo só para mostrar a conta: se os custos fixos são R$ 4.000 e cada festa deixa R$ 800 depois de pagar os gastos dela, você precisa de 5 festas por mês para empatar. Da sexta festa em diante é que começa o lucro. Troque pelos seus números: se o resultado for maior do que o número de fins de semana que o mês tem, o preço ou os custos precisam mudar."
+        ]
+      },
+      {
+        "h2": "Os gastos que fazem parecer que dá dinheiro",
+        "p": [
+          "Muitos donos olham só para o dinheiro que entra no Pix e acham que o salão vai bem. Alguns custos não aparecem toda semana, mas chegam:"
+        ],
+        "list": [
+          "Manutenção e troca de cadeiras, mesas, brinquedos e eletrodomésticos.",
+          "Impostos e o contador.",
+          "O seu próprio tempo: se é você quem abre, limpa e atende, esse trabalho tem valor e deve entrar na conta como um salário.",
+          "Meses fracos, quando as contas chegam iguais e as festas não.",
+          "Divulgação: anúncios, fotos e o tempo respondendo orçamentos que não fecham."
+        ]
+      },
+      {
+        "h2": "A sazonalidade muda o resultado do ano",
+        "p": [
+          "Um mês cheio não diz se o negócio dá lucro. Em muitos lugares há épocas de muita procura e outras de agenda vazia, e isso varia com a região e o tipo de festa que você recebe. Por isso, faça a conta olhando o ano inteiro: some o que sobrou em todos os meses e veja se cobre os meses ruins. Se a sua agenda já tem um ano de histórico, ela mostra exatamente quais meses precisam de promoção ou de outro tipo de evento."
+        ]
+      },
+      {
+        "h2": "Como aumentar o lucro sem aumentar o salão",
+        "list": [
+          "Vender os dias de semana para confraternizações, chás e eventos de empresa, com preço próprio.",
+          "Oferecer adicionais que fazem sentido para o seu público, como hora extra, decoração ou mesa de doces de parceiros.",
+          "Cobrar sinal na reserva e ter regras de cancelamento por escrito, para uma desistência não virar data perdida.",
+          "Cobrar caução ou ter vistoria de entrada e saída, para dano não sair do seu bolso.",
+          "Revisar o preço da diária quando os sábados lotam com muita antecedência."
+        ]
+      },
+      {
+        "h2": "Sinais de que o salão está dando lucro (ou não)",
+        "p": [
+          "Bons sinais: as datas mais procuradas são vendidas com antecedência, sobra dinheiro depois de pagar todas as contas e o seu próprio salário, e você consegue guardar uma reserva para os meses fracos.",
+          "Sinais de alerta: você não sabe dizer quanto sobrou no mês passado, precisa tirar dinheiro de fora para pagar as contas, há várias parcelas atrasadas de clientes ou o preço não muda há muito tempo."
+        ]
+      },
+      {
+        "h2": "Acompanhe os números do seu salão",
+        "p": [
+          "Só dá para responder se o salão dá lucro com os números reais dele. No FestCore, cada reserva fica na agenda com o valor, o sinal e as parcelas, e o financeiro mostra o que entrou, o que saiu e o que ainda falta receber. Assim você vê mês a mês quantas datas vendeu e quanto sobrou, sem montar planilha do zero."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Salão de festas é um bom negócio?",
+        "a": "Pode ser, quando há procura na região, o preço cobre os custos e a agenda é bem administrada. Antes de abrir ou de investir mais, faça a conta do ponto de equilíbrio com números reais da sua cidade."
+      },
+      {
+        "q": "Quantas festas por mês um salão precisa fazer?",
+        "a": "Depende dos seus custos e do seu preço. Divida os custos fixos do mês pelo que sobra de cada festa: o resultado é o número mínimo de festas para não ter prejuízo."
+      },
+      {
+        "q": "Devo contar o meu trabalho como custo?",
+        "a": "Sim. Se você trabalha no salão, defina um valor mensal para o seu trabalho e coloque nos custos fixos. Sem isso, o salão pode parecer lucrativo enquanto paga pouco ou nada pelo seu tempo."
+      }
+    ],
+    "related": [
+      "quanto-cobrar-pelo-aluguel-de-salao-de-festas",
+      "quanto-custa-montar-um-salao-de-festas",
+      "controle-financeiro-para-salao-de-festas",
+      "como-aumentar-as-reservas-do-salao-de-festas"
+    ]
   }
 ]
