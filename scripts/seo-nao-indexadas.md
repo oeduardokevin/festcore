@@ -36,3 +36,13 @@ Propostas para o Eduardo decidir (não feitas):
 1. Gerar HTML estático (título, descrição, canonical e texto) também para /planos e /para/* (5 páginas no sitemap), como já é feito nos guias. Hoje elas entregam o HTML da página inicial antes do JS.
 2. O dist/ publica /stats.html (relatório de tamanho do bundle do build). Não aparece no Search Console, mas é arquivo interno acessível; dá para não gerá-lo no build de produção.
 3. Risco conhecido: endereços inexistentes caem em `/:tenantSlug` e respondem 200 (podem virar "Soft 404"). Não mexi porque as páginas públicas dos espaços usam essa rota.
+
+### Feito em 31/12/2026 (commit ec96361)
+
+1. **HTML estático para /planos e /para/\*** (proposta 1): o build grava `dist/planos/index.html` e `dist/para/<segmento>/index.html` para os 5 segmentos (salao-de-festas, sitio-e-chacara, buffet-infantil, casamentos, varias-unidades), cada um com título, descrição, canonical absoluto, H1 único, texto da página e dados estruturados. O texto vem do próprio código (`src/lib/plans.ts`, `src/pages/landing/segments.ts`, `Plans.tsx` e as garantias de `PricingTable.tsx`), então não diverge do que o app mostra. O `vercel.json` ganhou `/planos` e `/para/:seg(<5 segmentos>)` antes do rewrite geral (regras geradas por `scripts/sync-seo-routes.mjs`). Segmento desconhecido (ex.: /para/xyz) e `/:tenantSlug` seguem para o app como antes. Build: "SEO: 38 páginas estáticas".
+2. **Links internos para os guias novos**: entraram no "related" de guias já indexados, sem mudar texto — calculadora (+ como montar um salão, controle financeiro), planilha (+ controle financeiro, CRM), como alugar chácara (+ sistema para chácara, checklist de vistoria, caução), atendimento pelo WhatsApp (+ como aumentar as reservas, divulgar no Instagram, CRM, sistema de reservas). A agenda online já estava em 8. Os 5 aparecem em /guias.
+3. **stats.html fora do site** (proposta 2): o `rollup-plugin-visualizer` só roda com `ANALYZE=1` e grava `bundle-stats.html` na raiz do projeto (no .gitignore). `/stats.html` em produção agora cai no app.
+
+Conferido no ar depois do deploy: /, /planos, /para/salao-de-festas, /para/varias-unidades, 2 guias e a página pública /victor carregam normalmente; /para/xyz-nao-existe volta para a página inicial, como antes. Nenhum pedido de indexação feito (a cota fica com a tarefa diária).
+
+Pendente: acompanhar no próximo registro se /planos e /para/salao-de-festas saem de "Rastreada"; o risco da proposta 3 (endereços inexistentes respondendo 200 em /:tenantSlug) continua sem mudança.
