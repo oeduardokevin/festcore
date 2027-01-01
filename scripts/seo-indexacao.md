@@ -36,4 +36,4 @@ Páginas novas entram no fim da lista. O sitemap (https://festcore.com.br/sitema
 - [x] 2026-12-29 https://festcore.com.br/quanto-cobrar-aluguel-de-chacara-para-festa
 - [x] 2026-12-31 https://festcore.com.br/quanto-custa-montar-um-salao-de-festas
 - [x] 2026-12-31 https://festcore.com.br/salao-de-festas-da-dinheiro
-- [ ] https://festcore.com.br/mei-para-salao-de-festas
+- [x] 2027-01-01 https://festcore.com.br/mei-para-salao-de-festas
