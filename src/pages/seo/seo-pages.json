@@ -2171,5 +2171,89 @@
       "controle-financeiro-para-salao-de-festas",
       "como-aumentar-as-reservas-do-salao-de-festas"
     ]
+  },
+  {
+    "slug": "mei-para-salao-de-festas",
+    "group": "guia",
+    "menu": "Salão de festas pode ser MEI?",
+    "metaTitle": "Salão de festas pode ser MEI? O que conferir antes de abrir",
+    "metaDesc": "Salão de festas pode ser MEI? Veja a ocupação que aparece na lista oficial, os limites do MEI, quando ele deixa de servir e o que conferir com o contador.",
+    "eyebrow": "Guia",
+    "h1": "Salão de festas pode ser MEI? O que conferir antes de abrir",
+    "lead": "Muita gente começa a alugar o salão sem CNPJ e, quando as reservas crescem, pergunta se dá para virar MEI. A resposta curta é que a atividade aparece na lista oficial de ocupações do MEI, mas isso não basta: o MEI tem limites de faturamento, de empregado e de sócios, e nem tudo o que um espaço de festas faz entra na mesma ocupação. Este guia mostra o que conferir antes de abrir e quando vale conversar com um contador. Não é orientação contábil: as regras mudam e cada caso tem detalhes.",
+    "sections": [
+      {
+        "h2": "A ocupação que aparece na lista do MEI",
+        "p": [
+          "O MEI só pode exercer as ocupações de uma lista oficial. Na lista publicada no Portal do Empreendedor (gov.br), consultada em janeiro de 2027, aparece a ocupação \"Proprietário(a) de casas de festas e eventos independente\", ligada ao CNAE 8230-0/02 (Casas de festas e eventos). É nela que costuma se encaixar quem aluga o salão para festas.",
+          "Na mesma lista aparecem ocupações vizinhas, como \"Promotor(a) de eventos independente\" e \"Locador(a) de móveis e utensílios, inclusive para festas\". Se você também aluga mesas e cadeiras para fora ou organiza eventos em outros lugares, pergunte ao contador se vale incluir mais de uma ocupação no cadastro. A lista muda de tempos em tempos, então confira a versão atual no Portal do Empreendedor antes de se formalizar."
+        ]
+      },
+      {
+        "h2": "Os limites do MEI que mais pesam para um salão",
+        "p": [
+          "Segundo o Portal do Empreendedor, para ser MEI é preciso, entre outros requisitos:"
+        ],
+        "list": [
+          "Exercer só atividades da lista de ocupações permitidas.",
+          "Ter no máximo um empregado, que receba o piso da categoria ou um salário mínimo.",
+          "Não ser titular, sócio ou administrador de outra empresa, e não ter filial.",
+          "Faturar até R$ 81.000 por ano (valor informado no portal em janeiro de 2027; confira se mudou). Quem abre o MEI depois de janeiro tem esse limite reduzido proporcionalmente aos meses de atividade."
+        ]
+      },
+      {
+        "h2": "Faça a conta do faturamento antes de decidir",
+        "p": [
+          "O limite é sobre o que entra no ano, não sobre o lucro. Some tudo o que os clientes pagam ao salão: diárias, horas extras e adicionais. Um salão que faz festas quase todo fim de semana pode chegar perto do limite mais rápido do que parece.",
+          "Uma forma simples de estimar: multiplique o valor médio de uma festa pelo número de festas que você espera fazer no ano. Se o resultado ficar perto do limite, converse com o contador antes de abrir, porque passar do teto traz regras de desenquadramento e impostos a acertar. Se o salão já funciona, olhe o que entrou nos últimos doze meses."
+        ]
+      },
+      {
+        "h2": "Quando o MEI deixa de servir",
+        "p": [
+          "Algumas situações comuns em espaços de festas esbarram nos limites do MEI. Nestes casos, peça ao contador para comparar com outros formatos de empresa:"
+        ],
+        "list": [
+          "Você precisa de mais de um funcionário fixo para limpeza, portaria ou atendimento.",
+          "O salão tem sócio, ou você já é sócio de outra empresa.",
+          "Você pensa em abrir um segundo espaço como filial.",
+          "O espaço também vai servir comida ou bebida, oferecer recreação ou outros serviços que podem ser outra atividade, com exigências próprias (inclusive da vigilância sanitária).",
+          "O faturamento previsto passa do limite anual."
+        ]
+      },
+      {
+        "h2": "Ser MEI não resolve tudo",
+        "p": [
+          "O MEI cuida do CNPJ e da forma de pagar os impostos. As regras para receber festas naquele endereço continuam valendo: uso do imóvel, segurança contra incêndio, barulho e horário de funcionamento dependem da prefeitura e do Corpo de Bombeiros da sua cidade. Confirme essas exigências antes de investir na reforma ou de anunciar.",
+          "Outro ponto do próprio Portal do Empreendedor: quem recebe algum benefício do governo, como seguro-desemprego ou BPC, deve verificar antes se a formalização pode afetar esse benefício."
+        ]
+      },
+      {
+        "h2": "Organize as contas desde o primeiro mês",
+        "p": [
+          "Como MEI ou não, o dinheiro do salão deve ficar separado do dinheiro da casa. No FestCore, cada reserva fica na agenda com o valor, o sinal e as parcelas, e o financeiro mostra o que entrou mês a mês. Com isso você acompanha o total do ano e percebe com antecedência se o faturamento está chegando perto do limite, em vez de descobrir no fim do ano. O FestCore não emite nota fiscal; ele organiza as entradas e saídas para você e para o seu contador."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "Quem aluga salão de festas pode ser MEI?",
+        "a": "A ocupação \"Proprietário(a) de casas de festas e eventos independente\" aparece na lista oficial do MEI. Mas também é preciso respeitar o limite de faturamento, ter no máximo um empregado e não ter sócio. Confirme o enquadramento com um contador."
+      },
+      {
+        "q": "Buffet dentro do salão entra no mesmo MEI?",
+        "a": "Servir comida pode ser outra atividade, com regras próprias e exigências da vigilância sanitária. Veja com o contador se ela pode entrar no seu cadastro ou se outro formato de empresa é mais adequado."
+      },
+      {
+        "q": "O que acontece se eu passar do limite de faturamento?",
+        "a": "Existem regras de desenquadramento do MEI e impostos a acertar, que variam conforme o quanto passou. Fale com um contador assim que perceber que vai ultrapassar o limite."
+      }
+    ],
+    "related": [
+      "como-montar-um-salao-de-festas",
+      "salao-de-festas-da-dinheiro",
+      "controle-financeiro-para-salao-de-festas",
+      "quanto-custa-montar-um-salao-de-festas"
+    ]
   }
 ]

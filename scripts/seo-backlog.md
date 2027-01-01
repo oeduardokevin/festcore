@@ -17,7 +17,7 @@ Regras (diretrizes do Google sobre conteúdo útil e conteúdo em escala):
 - [x] 2026-12-29 quanto-cobrar-aluguel-de-chacara-para-festa — "quanto cobrar aluguel chácara"
 - [x] 2026-12-30 quanto-custa-montar-um-salao-de-festas — "quanto custa montar salão de festas" (sem inventar valores; mostrar como orçar)
 - [x] 2026-12-31 salao-de-festas-da-dinheiro — "salão de festas dá lucro"
-- [ ] mei-para-salao-de-festas — "salão de festas pode ser MEI" (geral, indicar contador)
+- [x] 2027-01-01 mei-para-salao-de-festas — "salão de festas pode ser MEI" (geral, indicar contador)
 - [ ] alvara-para-salao-de-festas — "alvará salão de festas" (geral, indicar prefeitura)
 - [ ] avcb-salao-de-festas-bombeiros — "AVCB salão de festas" (geral)
 - [ ] lei-do-silencio-salao-de-festas — "lei do silêncio salão de festas" (geral, varia por cidade)

@@ -32,6 +32,7 @@ export const SEO_LINKS = [
   { slug: 'quanto-cobrar-aluguel-de-chacara-para-festa', menu: 'Quanto cobrar pela chácara', group: 'guia' },
   { slug: 'quanto-custa-montar-um-salao-de-festas', menu: 'Quanto custa montar um salão', group: 'guia' },
   { slug: 'salao-de-festas-da-dinheiro', menu: 'Salão de festas dá lucro?', group: 'guia' },
+  { slug: 'mei-para-salao-de-festas', menu: 'Salão de festas pode ser MEI?', group: 'guia' },
 ] as const;
 
 export const SEO_SLUGS: string[] = ['guias', 'cidades', ...SEO_LINKS.map((l) => l.slug)];
